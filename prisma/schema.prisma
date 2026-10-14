@@ -7,13 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
+enum role {
   BUYER
   SELLER
   AUTHENTICATOR
 }
 
-model User {
+model user {
   id_user       Int          @id @default(autoincrement())
   nama          String
   email         String       @unique
@@ -21,38 +21,38 @@ model User {
   no_telepon    String?
   foto_profil   String?
   biometrik_key String?
-  role          Role         @default(BUYER)
+  role          role         @default(BUYER)
   createdAt     DateTime     @default(now())
 
-  produks       Produk[]
-  transaksis    Transaksi[]
-  wishlists     Wishlist[]
-  logsAI        LogAI[]
-  saranKesan    SaranKesan[]
+  produks       produk[]
+  transaksis    transaksi[]
+  wishlists     wishlist[]
+  logsAI        log_ai[]
+  saranKesan    saran_kesan[]
 }
 
-model Produk {
-  id_produk     Int         @id @default(autoincrement())
+model produk {
+  id_produk     Int          @id @default(autoincrement())
   nama_barang   String
   harga_asli    Float
-  status_kurasi String      @default("PENDING")
+  status_kurasi String       @default("PENDING")
   foto_360      String?
   id_seller     Int
-  seller        User        @relation(fields: [id_seller], references: [id_user])
+  seller        user         @relation(fields: [id_seller], references: [id_user])
 
-  transaksis    Transaksi[]
-  wishlists     Wishlist[]
-  sertifikat    Sertifikat?
-  lelang        Lelang?
+  transaksis    transaksi[]
+  wishlists     wishlist[]
+  sertifikat    sertifikat?
+  lelang        lelang?
 }
 
-model DropOffCenter {
+model drop_off_center {
   id_lokasi     Int      @id @default(autoincrement())
   nama_tempat   String
   koordinat_gps String
 }
 
-model Transaksi {
+model transaksi {
   id_transaksi  Int      @id @default(autoincrement())
   id_buyer      Int
   id_produk     Int
@@ -61,55 +61,55 @@ model Transaksi {
   status        String   @default("SUCCESS")
   createdAt     DateTime @default(now())
 
-  buyer         User     @relation(fields: [id_buyer], references: [id_user])
-  produk        Produk   @relation(fields: [id_produk], references: [id_produk])
+  buyer         user     @relation(fields: [id_buyer], references: [id_user])
+  produk        produk   @relation(fields: [id_produk], references: [id_produk])
 }
 
-model Lelang {
+model lelang {
   id_lelang          Int      @id @default(autoincrement())
   id_produk          Int      @unique
   id_buyer_tertinggi Int?
   harga_bid          Float
   waktu_tutup_tz     DateTime
 
-  produk             Produk   @relation(fields: [id_produk], references: [id_produk])
+  produk             produk   @relation(fields: [id_produk], references: [id_produk])
 }
 
-model Sertifikat {
+model sertifikat {
   id_sertifikat    Int      @id @default(autoincrement())
   id_produk        Int      @unique
   id_authenticator Int
   hash_kripto      String
   tgl_verifikasi   DateTime @default(now())
 
-  produk           Produk   @relation(fields: [id_produk], references: [id_produk])
+  produk           produk   @relation(fields: [id_produk], references: [id_produk])
 }
 
-model Wishlist {
+model wishlist {
   id_wishlist     Int      @id @default(autoincrement())
   id_user         Int
   id_produk       Int
   tgl_ditambahkan DateTime @default(now())
 
-  user            User     @relation(fields: [id_user], references: [id_user])
-  produk          Produk   @relation(fields: [id_produk], references: [id_produk])
+  user            user     @relation(fields: [id_user], references: [id_user])
+  produk          produk   @relation(fields: [id_produk], references: [id_produk])
 }
 
-model LogAI {
+model log_ai {
   id_log       Int      @id @default(autoincrement())
   id_user      Int
   pesan_prompt String
   respon_ai    String
   createdAt    DateTime @default(now())
 
-  user         User     @relation(fields: [id_user], references: [id_user])
+  user         user     @relation(fields: [id_user], references: [id_user])
 }
 
-model SaranKesan {
+model saran_kesan {
   id_saran  Int      @id @default(autoincrement())
   id_user   Int
   isi_saran String
   rating    Int
 
-  user      User     @relation(fields: [id_user], references: [id_user])
+  user      user     @relation(fields: [id_user], references: [id_user])
 }
