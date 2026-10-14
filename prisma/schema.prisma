@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BUYER
+  SELLER
+  AUTHENTICATOR
+}
+
+model User {
+  id_user       Int          @id @default(autoincrement())
+  nama          String
+  email         String       @unique
+  password_hash String
+  no_telepon    String?
+  foto_profil   String?
+  biometrik_key String?
+  role          Role         @default(BUYER)
+  createdAt     DateTime     @default(now())
+
+  produks       Produk[]
+  transaksis    Transaksi[]
+  wishlists     Wishlist[]
+  logsAI        LogAI[]
+  saranKesan    SaranKesan[]
+}
+
+model Produk {
+  id_produk     Int         @id @default(autoincrement())
+  nama_barang   String
+  harga_asli    Float
+  status_kurasi String      @default("PENDING")
+  foto_360      String?
+  id_seller     Int
+  seller        User        @relation(fields: [id_seller], references: [id_user])
+
+  transaksis    Transaksi[]
+  wishlists     Wishlist[]
+  sertifikat    Sertifikat?
+  lelang        Lelang?
+}
+
+model DropOffCenter {
+  id_lokasi     Int      @id @default(autoincrement())
+  nama_tempat   String
+  koordinat_gps String
+}
+
+model Transaksi {
+  id_transaksi  Int      @id @default(autoincrement())
+  id_buyer      Int
+  id_produk     Int
+  total_harga   Float
+  mata_uang     String   @default("IDR")
+  status        String   @default("SUCCESS")
+  createdAt     DateTime @default(now())
+
+  buyer         User     @relation(fields: [id_buyer], references: [id_user])
+  produk        Produk   @relation(fields: [id_produk], references: [id_produk])
+}
+
+model Lelang {
+  id_lelang          Int      @id @default(autoincrement())
+  id_produk          Int      @unique
+  id_buyer_tertinggi Int?
+  harga_bid          Float
+  waktu_tutup_tz     DateTime
+
+  produk             Produk   @relation(fields: [id_produk], references: [id_produk])
+}
+
+model Sertifikat {
+  id_sertifikat    Int      @id @default(autoincrement())
+  id_produk        Int      @unique
+  id_authenticator Int
+  hash_kripto      String
+  tgl_verifikasi   DateTime @default(now())
+
+  produk           Produk   @relation(fields: [id_produk], references: [id_produk])
+}
+
+model Wishlist {
+  id_wishlist     Int      @id @default(autoincrement())
+  id_user         Int
+  id_produk       Int
+  tgl_ditambahkan DateTime @default(now())
+
+  user            User     @relation(fields: [id_user], references: [id_user])
+  produk          Produk   @relation(fields: [id_produk], references: [id_produk])
+}
+
+model LogAI {
+  id_log       Int      @id @default(autoincrement())
+  id_user      Int
+  pesan_prompt String
+  respon_ai    String
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [id_user], references: [id_user])
+}
+
+model SaranKesan {
+  id_saran  Int      @id @default(autoincrement())
+  id_user   Int
+  isi_saran String
+  rating    Int
+
+  user      User     @relation(fields: [id_user], references: [id_user])
+}
