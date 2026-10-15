@@ -1,0 +1,307 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/api_constants.dart';
+import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/currency_converter.dart';
+import '../../providers/catalog_provider.dart';
+import '../tab1_explore/product_detail_screen.dart';
+
+class Subtab3AiStylist extends StatefulWidget {
+  const Subtab3AiStylist({super.key});
+
+  @override
+  State<Subtab3AiStylist> createState() => _Subtab3AiStylistState();
+}
+
+class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
+  final _messageController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  bool _isSending = false;
+
+  final List<Map<String, dynamic>> _messages = [
+    {
+      'isUser': false,
+      'text': 'Halo! Saya AI Personal Stylist Hearts Collective. Ceritakan preferensi gaya atau acara Anda, dan saya akan merekomendasikan padu-padan terbaik langsung dari katalog preloved kami.',
+      'products': <Map<String, dynamic>>[],
+    },
+  ];
+
+  final List<String> _quickPrompts = [
+    'Rekomendasi outfit streetwear Y2K dari katalog',
+    'Outerwear vintage apa yang cocok untuk kuliah santai?',
+    'Padu-padan celana denim dengan jaket archival',
+  ];
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _sendMessage(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty || _isSending) return;
+
+    _messageController.clear();
+
+    setState(() {
+      _messages.add({
+        'isUser': true,
+        'text': clean,
+        'products': <Map<String, dynamic>>[],
+      });
+      _isSending = true;
+    });
+    _scrollToBottom();
+
+    try {
+      final response = await ApiService.post(
+        ApiConstants.aiStylistChat,
+        body: {'message': clean},
+      ) as Map<String, dynamic>?;
+
+      if (response != null) {
+        final replyText = response['reply'] as String? ?? 'Berikut rekomendasi gaya pilihan dari kami:';
+        final recProducts = response['recommendedProducts'] != null
+            ? (response['recommendedProducts'] as List)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
+            : <Map<String, dynamic>>[];
+
+        if (mounted) {
+          setState(() {
+            _messages.add({
+              'isUser': false,
+              'text': replyText,
+              'products': recProducts,
+            });
+          });
+          _scrollToBottom();
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messages.add({
+            'isUser': false,
+            'text': 'Maaf, terjadi kendala saat berkonsultasi dengan AI: $e',
+            'products': <Map<String, dynamic>>[],
+          });
+        });
+        _scrollToBottom();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        // Quick Prompt Chips
+        Container(
+          height: 38,
+          margin: const EdgeInsets.only(top: 10, bottom: 6),
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: _quickPrompts.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (ctx, i) {
+              final prompt = _quickPrompts[i];
+              return ActionChip(
+                backgroundColor: AppColors.neutral,
+                side: const BorderSide(color: AppColors.border),
+                label: Text(prompt, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                onPressed: () => _sendMessage(prompt),
+              );
+            },
+          ),
+        ),
+
+        // Chat Message List
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            itemCount: _messages.length,
+            itemBuilder: (context, index) {
+              final msg = _messages[index];
+              final bool isUser = msg['isUser'] == true;
+              final String text = msg['text'] ?? '';
+              final List<Map<String, dynamic>> products =
+                  (msg['products'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment:
+                      isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment:
+                          isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!isUser) ...[
+                          CircleAvatar(
+                            radius: 14,
+                            backgroundColor: AppColors.primary,
+                            child: const Icon(Icons.auto_awesome, size: 14, color: AppColors.neutral),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isUser ? AppColors.primary : AppColors.neutral,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: isUser ? AppColors.primary : AppColors.border,
+                              ),
+                            ),
+                            child: Text(
+                              text,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: isUser ? AppColors.neutral : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // Render recommended product cards below AI bubble (FR-28)
+                    if (!isUser && products.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 140,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(left: 36),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: products.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
+                          itemBuilder: (ctx, pIdx) {
+                            final p = products[pIdx];
+                            final String title = p['title'] ?? 'Preloved';
+                            final double price = (p['priceIdr'] as num?)?.toDouble() ?? 0.0;
+                            final String img = ApiConstants.resolveImageUrl(p['imageUrl']);
+
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
+                                );
+                              },
+                              child: Container(
+                                width: 140,
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.neutral,
+                                  borderRadius: BorderRadius.circular(AppRadius.md),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      child: CachedNetworkImage(
+                                        imageUrl: img,
+                                        height: 70,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, _, _) => const Icon(Icons.broken_image),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      title,
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      CurrencyConverter.format(price, currency: context.watch<CatalogProvider>().selectedCurrency),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+
+        // Input Row
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            color: AppColors.neutral,
+            border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    onSubmitted: (val) => _sendMessage(val),
+                    decoration: const InputDecoration(
+                      hintText: 'Tanyakan gaya, acara, atau padu padan...',
+                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.neutral,
+                  ),
+                  onPressed: _isSending ? null : () => _sendMessage(_messageController.text),
+                  icon: _isSending
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral))
+                      : const Icon(Icons.send_rounded, size: 18),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

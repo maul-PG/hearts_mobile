@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/biometric_service.dart';
+import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
@@ -261,6 +262,39 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ),
               ],
             ),
+            () {
+              final activeVouchers = HiveService.getClaimedVouchers()
+                  .where((v) => v['isClaimed'] != true)
+                  .toList();
+              if (activeVouchers.isEmpty) return const SizedBox.shrink();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
+                  const Text('Pilih voucher hasil mini-game Anda:', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: activeVouchers.map((v) {
+                      final String code = v['voucherCode'] ?? '';
+                      final double disc = (v['discountAmount'] as num?)?.toDouble() ?? 15000.0;
+                      return ActionChip(
+                        backgroundColor: AppColors.surface,
+                        side: const BorderSide(color: AppColors.statusSuccess),
+                        avatar: const Icon(Icons.confirmation_number_outlined, size: 14, color: AppColors.statusSuccess),
+                        label: Text('$code (-${CurrencyConverter.format(disc)})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                        onPressed: () {
+                          _voucherController.text = code;
+                          _applyVoucherPreview();
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              );
+            }(),
             const SizedBox(height: 16),
 
             // Payment Summary Box

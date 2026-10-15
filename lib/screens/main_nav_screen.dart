@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/offline_banner.dart';
 import 'tab1_explore/explore_screen.dart';
-import 'tabs/tab2_hub_placeholder.dart';
+import 'tab2_hub/hub_screen.dart';
 import 'tab3_sell/sell_product_screen.dart';
-import 'tabs/tab4_pam_placeholder.dart';
+import 'tab4_pam_feedback/pam_feedback_screen.dart';
 import 'tab5_profile/profile_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
@@ -19,9 +19,9 @@ class _MainNavScreenState extends State<MainNavScreen> {
 
   final List<Widget> _tabs = [
     const ExploreScreen(),
-    const Tab2HubPlaceholder(),
+    const HubScreen(),
     const SellProductScreen(),
-    const Tab4PamPlaceholder(),
+    const PamFeedbackScreen(),
     const ProfileScreen(),
   ];
 

@@ -146,4 +146,37 @@ class HiveService {
   static Future<void> saveOfflinePamFeedbacks(List<Map<String, dynamic>> list) async {
     await _pamGameBox.put('pam_feedbacks', list);
   }
+
+  // --- Mini-Game High Score & Vouchers ---
+  static int getGameHighScore() {
+    return _pamGameBox.get('game_high_score', defaultValue: 0) as int;
+  }
+
+  static Future<void> saveGameHighScore(int score) async {
+    final current = getGameHighScore();
+    if (score > current) {
+      await _pamGameBox.put('game_high_score', score);
+    }
+  }
+
+  static List<Map<String, dynamic>> getClaimedVouchers() {
+    final raw = _pamGameBox.get('claimed_vouchers', defaultValue: []) as List;
+    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  static Future<void> saveClaimedVoucher(Map<String, dynamic> voucher) async {
+    final current = getClaimedVouchers();
+    current.insert(0, voucher);
+    await _pamGameBox.put('claimed_vouchers', current);
+  }
+
+  static Future<void> markVoucherUsed(String code) async {
+    final current = getClaimedVouchers();
+    for (final v in current) {
+      if (v['voucherCode'] == code) {
+        v['isClaimed'] = true;
+      }
+    }
+    await _pamGameBox.put('claimed_vouchers', current);
+  }
 }

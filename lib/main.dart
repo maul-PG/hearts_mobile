@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/services/hive_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/time_converter.dart';
 import 'providers/auth_provider.dart';
@@ -20,6 +21,7 @@ void main() async {
   await HiveService.initHive();
   await NotificationService.init();
   TimeConverter.initTimeZones();
+  SyncService.init();
 
   runApp(
     MultiProvider(
