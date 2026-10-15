@@ -656,3 +656,53 @@ GEMINI_MODEL="gemini-2.5-flash"
   3. **AI & LLM:** Tombol *Generate AI* di Tab 3 mengisi deskripsi & *tags* otomatis; *AI Stylist* di Tab 2 membalas konsultasi *outfit* beserta rekomendasi produk katalog.
   4. **Mini-Game & Notifikasi:** Bermain 30 detik dan mengklaim skor $\ge 100$ menghasilkan voucher diskon valid yang memunculkan notifikasi di *status bar* HP dan memotong harga saat *checkout*.
   5. **Tab 4 (PAM) & Tab 5 (Profil):** Input *Saran & Kesan PAM* tersimpan di Hive saat *offline* dan tersinkronisasi ke PostgreSQL saat *online*; ganti foto profil dan tombol *Logout* berfungsi sempurna.
+
+---
+
+## 9. Functional Requirements Master Index & Milestone Traceability (FR-01 to FR-41)
+
+Tabel referensi mandiri (*self-contained*) ini memastikan setiap kode **FR-01 s.d. FR-41** dari dokumen akademik SRS terpetakan langsung ke komponen teknis dan *Milestone* di dalam `PRD.md` ini:
+
+| Kode FR | Nama Kebutuhan Fungsional | Endpoint / Komponen Teknis Terkait | Target Milestone |
+| :--- | :--- | :--- | :--- |
+| **FR-01** | Registrasi Akun dengan Enkripsi Bcrypt | `POST /api/auth/register` (`bcrypt` cost 10) | M2 (API) & M3 (UI) |
+| **FR-02** | Login Kredensial & Pencatatan Sesi Server | `POST /api/auth/login` + Tabel `user_sessions` (`tokenHash`) | M2 (API) & M3 (UI) |
+| **FR-03** | Penyimpanan Sesi Terenkripsi di Perangkat | `flutter_secure_storage` (JWT & Kunci AES Hive) | M3 |
+| **FR-04** | Otentikasi Biometrik (Fingerprint & Face ID) | `local_auth` (`BiometricService` saat buka app & checkout) | M3 & M4 |
+| **FR-05** | Logout & Pencabutan Sesi Server | `POST /api/auth/logout` (`isRevoked = true` + hapus storage) | M2 (API) & M3 (UI) |
+| **FR-06** | Manajemen Wishlist & Keranjang Luring via Hive | `wishlist_cart_box` (`HiveAesCipher` AES-256) | M3 (Init) & M4 (UI) |
+| **FR-07** | Singgahan Katalog, Kurs, & Riwayat Pencarian | `catalog_cache_box` (Cache 20 produk, kurs, & keyword) | M3 (Init) & M4 (UI) |
+| **FR-08** | Sinkronisasi Otomatis Data Lokal ke Server | `sync_service.dart` (`connectivity_plus` listener) | M4 & M5 |
+| **FR-09** | Resolusi Konflik Sinkronisasi Keranjang Belanja | `POST /api/products/sync-cart` (Tandai `SOLD OUT` di Hive) | M2 (API) & M4 (UI) |
+| **FR-10** | Pembuatan Listing Produk Preloved Baru | `POST /api/products` (`SellProductScreen`) | M2 (API) & M4 (UI) |
+| **FR-11** | Kompresi & Pengunggahan Berkas Gambar | `flutter_image_compress` ($\le 500\text{ KB}$) + `multer` `/uploads` | M2 (API) & M4 (UI) |
+| **FR-12** | Pencarian Kata Kunci Langsung (Full-Text Search) | `GET /api/products?search=` + Debounce 400ms | M2 (API) & M4 (UI) |
+| **FR-13** | Pemilihan & Penyaringan Berlapis (Multi-Filter) | `GET /api/products?category=&size=&sort=` | M2 (API) & M4 (UI) |
+| **FR-14** | Dompet Internal & Simulasi Isi Saldo (Hearts Pay) | `POST /api/users/wallet/topup` + `WalletTransaction` | M2 (API) & M4 (UI) |
+| **FR-15** | Checkout Pesanan & Penahanan Dana Escrow | `POST /api/orders/checkout` (`ESCROW_HOLD`) | M2 (API) & M4 (UI) |
+| **FR-16** | Penguncian Waktu Server & Anti-Pembelian Ganda | Validasi `dropTimeUtc` + `prisma.$transaction` (`updateMany`) | M2 (API) & M4 (UI) |
+| **FR-17** | Konfirmasi Penerimaan Barang & Pencairan Dana | `POST /api/orders/:id/complete` (`ESCROW_RELEASE`) | M2 (API) & M4 (UI) |
+| **FR-18** | Pembatalan Pesanan & Pengembalian Dana Otomatis | `POST /api/orders/:id/cancel` (`ESCROW_REFUND`) | M2 (API) & M4 (UI) |
+| **FR-19** | Penjualan Kembali Satu Klik (One-Click Relist) | `POST /api/products/:id/relist` (`productId` tetap) | M2 (API) & M4 (UI) |
+| **FR-20** | Konversi Mata Uang Terpadu (IDR, USD, GBP, EUR) | `GET /api/utils/meta` + `currency_converter.dart` | M3 (Util) & M4 (UI) |
+| **FR-21** | Konversi Zona Waktu Timed Drop (WIB, WITA, WIT, London) | Paket `timezone` (`Asia/Jakarta`, `Makassar`, `Jayapura`, `Europe/London`) | M3 (Util) & M4 (UI) |
+| **FR-22** | Kalkulator Simulasi Lelang & Kurasi Lintas Negara | `CrossBorderCalculatorSheet` (Simulasi 4 Kurs & 4 Waktu) | M4 |
+| **FR-23** | Sensor Accelerometer: Shake-to-Thrift Roulette | `accelerometerEventStream` ($\ge 15\text{ m/s}^2$) + `GET /api/products/random-roulette` | M2 (API) & M5 (UI) |
+| **FR-24** | Sensor Gyroscope: Tilt-to-Inspect & Hologram | `gyroscopeEventStream` pada foto detail & kartu Passport | M4 |
+| **FR-25** | Deteksi Koordinat GPS & Jarak Haversine | `geolocator` + `haversine.util.js` (`distanceKm`) | M1/M2 & M5 (UI) |
+| **FR-26** | Peta Interaktif Radar Penjual & Titik Temu COD | `flutter_map` (OpenStreetMap) + `cod_spots.js` | M1/M2 & M5 (UI) |
+| **FR-27** | Pembuatan Deskripsi Otomatis Penjual (AI Generator) | `POST /api/ai/generate-listing` (`@google/genai` + fallback) | M2 (API) & M4 (UI) |
+| **FR-28** | Asisten Konsultasi Busana (AI Personal Stylist) | `POST /api/ai/stylist-chat` (Konteks katalog + Gemini) | M2 (API) & M5 (UI) |
+| **FR-29** | Pencetakan Blok Awal Produk (Genesis Block #0) | `createGenesisBlockData` saat `POST /api/products` | M1/M2 & M4 (UI) |
+| **FR-30** | Pencetakan Blok Perpindahan Kepemilikan (Block #n) | Dicetak saat `POST /api/orders/:id/complete` | M2 (API) & M4 (UI) |
+| **FR-31** | Verifikasi Integritas Rantai Blok (Verify Chain) | `GET /api/blockchain/:productId/verify` (`VERIFIED`/`TAMPERED`) | M1/M2 & M4 (UI) |
+| **FR-32** | Permainan Interaktif 2D "Thrift Catch" | `StatefulWidget` Game Loop 30 detik di Tab 2 | M5 |
+| **FR-33** | Penukaran Skor Permainan Menjadi Kupon Diskon | `POST /api/game/start` & `POST /api/game/claim-reward` | M2 (API) & M5 (UI) |
+| **FR-34** | Pembatasan Kuota Harian & Validasi Anti-Exploit | Durasi $\ge 25\text{s}$, Skor $\le 600$, Maks 3/hari WIB, Diskon $\le 25\%$ | M2 (API) & M5 (UI) |
+| **FR-35** | Notifikasi Pengingat Jadwal Timed Vintage Drop | `NotificationService.scheduleDropNotification` (-5 menit) | M3 (Init) & M4 (UI) |
+| **FR-36** | Notifikasi Transaksi Escrow & Sertifikat Blockchain | `NotificationService.showInstantNotification` | M3 (Init), M4, & M5 |
+| **FR-37** | Bilah Navigasi Bawah (Bottom Navigation Bar) 5 Menu | `MainNavScreen` (Explore, Hub, Jual, Saran PAM, Profil) | M3 |
+| **FR-38** | Manajemen Profil Pengguna Bergambar | `PUT /api/users/profile` + `ProfileScreen` | M2, M3, & M4 |
+| **FR-39** | Pengelolaan Saran & Kesan Mata Kuliah PAM | `pam_and_game_box` Hive + `POST /api/pam-feedback/sync` | M2 (API) & M5 (UI) |
+| **FR-40** | Indikator Status Jaringan Daring & Luring | `ConnectivityProvider` + Global Offline Banner | M3 |
+| **FR-41** | Riwayat Transaksi & Kartu Digital Garment Passport | `HologramPassportCard` di Detail Produk & Riwayat Pesanan | M4 |
