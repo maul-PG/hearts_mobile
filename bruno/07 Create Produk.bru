@@ -1,0 +1,20 @@
+meta {
+  name: Create Produk
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/produk
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nama_barang": "Chanel Classic Flap",
+    "harga_asli": 120000000,
+    "foto_360": "https://example.com/chanel-flap-360",
+    "id_seller": 3
+  }
+}

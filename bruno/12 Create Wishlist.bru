@@ -1,0 +1,18 @@
+meta {
+  name: Create Wishlist
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/wishlist
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id_user": 1,
+    "id_produk": 4
+  }
+}

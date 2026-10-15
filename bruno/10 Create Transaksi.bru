@@ -1,0 +1,20 @@
+meta {
+  name: Create Transaksi
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/transaksi
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id_buyer": 1,
+    "id_produk": 1,
+    "total_harga": 155000000,
+    "mata_uang": "IDR"
+  }
+}

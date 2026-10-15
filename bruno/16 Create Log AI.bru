@@ -1,0 +1,19 @@
+meta {
+  name: Create Log AI
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/log-ai
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id_user": 1,
+    "pesan_prompt": "Apakah tas ini original?",
+    "respon_ai": "Tas ini memiliki sertifikat keaslian dari authenticator kami."
+  }
+}

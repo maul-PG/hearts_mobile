@@ -1,0 +1,18 @@
+meta {
+  name: Create Drop Off Center
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/dropoffcenter
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nama_tempat": "Hearts Collection Store - Yogyakarta",
+    "koordinat_gps": "-7.7956, 110.3695"
+  }
+}
