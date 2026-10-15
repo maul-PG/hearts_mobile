@@ -117,6 +117,26 @@ class HiveService {
     return Map<String, dynamic>.from(raw as Map);
   }
 
+  static List<String> getSearchHistory() {
+    final raw = _catalogBox.get('search_history', defaultValue: <dynamic>[]) as List;
+    return raw.map((e) => e.toString()).toList();
+  }
+
+  static Future<void> addSearchHistory(String query) async {
+    if (query.trim().isEmpty) return;
+    final current = getSearchHistory();
+    current.remove(query.trim());
+    current.insert(0, query.trim());
+    if (current.length > 10) {
+      current.removeRange(10, current.length);
+    }
+    await _catalogBox.put('search_history', current);
+  }
+
+  static Future<void> clearSearchHistory() async {
+    await _catalogBox.delete('search_history');
+  }
+
   // --- PAM Feedback & Game Offline Box ---
   static List<Map<String, dynamic>> getOfflinePamFeedbacks() {
     final raw = _pamGameBox.get('pam_feedbacks', defaultValue: []) as List;

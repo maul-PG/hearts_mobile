@@ -1,0 +1,194 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../core/constants/api_constants.dart';
+import '../core/services/api_service.dart';
+import '../core/services/hive_service.dart';
+
+class CatalogProvider with ChangeNotifier {
+  List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _timedDropProducts = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  String _selectedCurrency = 'IDR';
+  Map<String, dynamic> _fxRates = ApiConstants.defaultFxRates;
+  Duration _serverTimeDiff = Duration.zero;
+
+  // Filter & Search states
+  String _searchKeyword = '';
+  String _selectedCategory = 'All';
+  String _selectedSize = 'All';
+  String _selectedSort = 'latest';
+  double? _userLat;
+  double? _userLng;
+
+  Timer? _debounceTimer;
+
+  // Getters
+  List<Map<String, dynamic>> get products => _products;
+  List<Map<String, dynamic>> get timedDropProducts => _timedDropProducts;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+  String get selectedCurrency => _selectedCurrency;
+  Map<String, dynamic> get fxRates => _fxRates;
+  String get searchKeyword => _searchKeyword;
+  String get selectedCategory => _selectedCategory;
+  String get selectedSize => _selectedSize;
+  String get selectedSort => _selectedSort;
+
+  /// Returns current server-synchronized UTC time
+  DateTime get currentServerTimeUtc {
+    return DateTime.now().toUtc().add(_serverTimeDiff);
+  }
+
+  CatalogProvider() {
+    _initCurrencyAndRates();
+    loadCatalog();
+  }
+
+  void _initCurrencyAndRates() {
+    _selectedCurrency = HiveService.getSelectedCurrency();
+    final cachedFx = HiveService.getFxRatesCache();
+    if (cachedFx != null) {
+      _fxRates = cachedFx;
+    }
+  }
+
+  Future<void> loadMetaAndFxRates() async {
+    try {
+      final data = await ApiService.get(ApiConstants.utilsMeta) as Map<String, dynamic>?;
+      if (data != null) {
+        if (data['fxRates'] != null) {
+          _fxRates = Map<String, dynamic>.from(data['fxRates'] as Map);
+          await HiveService.saveFxRatesCache(_fxRates);
+        }
+        if (data['serverTimeUtc'] != null) {
+          final serverTime = DateTime.parse(data['serverTimeUtc'].toString());
+          _serverTimeDiff = serverTime.difference(DateTime.now().toUtc());
+        }
+        notifyListeners();
+      }
+    } catch (_) {
+      // Use cached FX rates when offline
+    }
+  }
+
+  Future<void> loadCatalog() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await loadMetaAndFxRates();
+
+      final queryParams = <String, String>{};
+      if (_searchKeyword.isNotEmpty) {
+        queryParams['search'] = _searchKeyword;
+      }
+      if (_selectedCategory != 'All') {
+        queryParams['category'] = _selectedCategory;
+      }
+      if (_selectedSize != 'All') {
+        queryParams['size'] = _selectedSize;
+      }
+      if (_selectedSort.isNotEmpty) {
+        queryParams['sort'] = _selectedSort;
+      }
+      if (_userLat != null && _userLng != null) {
+        queryParams['lat'] = _userLat.toString();
+        queryParams['lng'] = _userLng.toString();
+      }
+
+      final data = await ApiService.get(
+        ApiConstants.products,
+        queryParams: queryParams,
+      ) as Map<String, dynamic>?;
+
+      if (data != null && data['products'] != null) {
+        final list = (data['products'] as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+        _products = list;
+
+        // Extract timed drops
+        _timedDropProducts = list.where((p) => p['isTimedDrop'] == true).toList();
+
+        // Offline Caching (FR-07): Cache first 20 products
+        final cacheList = list.take(20).toList();
+        await HiveService.saveCatalogCache(cacheList);
+      }
+    } catch (e) {
+      // Offline fallback: load cached products from Hive
+      final cached = HiveService.getCatalogCache();
+      if (cached.isNotEmpty) {
+        _products = cached;
+        _timedDropProducts = cached.where((p) => p['isTimedDrop'] == true).toList();
+      } else {
+        _errorMessage = e.toString();
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void setCurrency(String currency) {
+    if (_selectedCurrency != currency) {
+      _selectedCurrency = currency;
+      HiveService.setSelectedCurrency(currency);
+      notifyListeners();
+    }
+  }
+
+  void onSearchChanged(String query) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
+      _searchKeyword = query.trim();
+      if (_searchKeyword.isNotEmpty) {
+        HiveService.addSearchHistory(_searchKeyword);
+      }
+      loadCatalog();
+    });
+  }
+
+  void selectSearchHistory(String keyword) {
+    _searchKeyword = keyword.trim();
+    loadCatalog();
+  }
+
+  void setCategory(String category) {
+    if (_selectedCategory != category) {
+      _selectedCategory = category;
+      loadCatalog();
+    }
+  }
+
+  void setSize(String size) {
+    if (_selectedSize != size) {
+      _selectedSize = size;
+      loadCatalog();
+    }
+  }
+
+  void setSort(String sort) {
+    if (_selectedSort != sort) {
+      _selectedSort = sort;
+      loadCatalog();
+    }
+  }
+
+  void setUserLocation(double lat, double lng) {
+    _userLat = lat;
+    _userLng = lng;
+    if (_selectedSort == 'nearest') {
+      loadCatalog();
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+}

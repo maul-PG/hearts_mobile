@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heatscollection/core/constants/api_constants.dart';
 import 'package:heatscollection/core/theme/app_theme.dart';
 import 'package:heatscollection/core/utils/currency_converter.dart';
 import 'package:heatscollection/core/utils/time_converter.dart';
@@ -8,6 +9,17 @@ void main() {
   test('CurrencyConverter formats IDR correctly', () {
     final formatted = CurrencyConverter.format(1250000.0, currency: 'IDR');
     expect(formatted.contains('1.250.000'), isTrue);
+  });
+
+  test('CurrencyConverter formats all 4 currencies', () {
+    const double idr = 1000000.0;
+    final usd = CurrencyConverter.format(idr, currency: 'USD');
+    final gbp = CurrencyConverter.format(idr, currency: 'GBP');
+    final eur = CurrencyConverter.format(idr, currency: 'EUR');
+
+    expect(usd.contains(r'$'), isTrue);
+    expect(gbp.contains('£'), isTrue);
+    expect(eur.contains('€'), isTrue);
   });
 
   test('TimeConverter converts to 4 timezones', () {
@@ -24,5 +36,14 @@ void main() {
     expect(AppColors.primary, const Color(0xFF1E1E1E));
     expect(AppColors.tertiary, const Color(0xFFDB2124));
     expect(AppColors.surface, const Color(0xFFF5F5F2));
+  });
+
+  test('ApiConstants.resolveImageUrl handles relative and absolute URLs', () {
+    final full = ApiConstants.resolveImageUrl('https://example.com/photo.jpg');
+    expect(full, 'https://example.com/photo.jpg');
+
+    final relative = ApiConstants.resolveImageUrl('/uploads/sample.jpg');
+    expect(relative.contains('/uploads/sample.jpg'), isTrue);
+    expect(relative.startsWith('http'), isTrue);
   });
 }

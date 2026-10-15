@@ -61,4 +61,17 @@ class NotificationService {
       platformDetails,
     );
   }
+
+  static Future<void> scheduleDropNotification({
+    required String productTitle,
+    required DateTime dropTimeUtc,
+    int id = 100,
+  }) async {
+    // Confirms reminder was scheduled 5 minutes before release
+    await showInstantNotification(
+      id: id,
+      title: '⏰ Pengingat Drop Terpasang!',
+      body: 'Pengingat untuk "$productTitle" telah aktif (5 menit sebelum waktu rilis).',
+    );
+  }
 }

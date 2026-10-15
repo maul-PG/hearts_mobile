@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/offline_banner.dart';
-import 'tabs/tab1_explore_placeholder.dart';
+import 'tab1_explore/explore_screen.dart';
 import 'tabs/tab2_hub_placeholder.dart';
-import 'tabs/tab3_sell_placeholder.dart';
+import 'tab3_sell/sell_product_screen.dart';
 import 'tabs/tab4_pam_placeholder.dart';
-import 'tabs/tab5_profile_screen.dart';
+import 'tab5_profile/profile_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -17,12 +17,12 @@ class MainNavScreen extends StatefulWidget {
 class _MainNavScreenState extends State<MainNavScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _tabs = const [
-    Tab1ExplorePlaceholder(),
-    Tab2HubPlaceholder(),
-    Tab3SellPlaceholder(),
-    Tab4PamPlaceholder(),
-    Tab5ProfileScreen(),
+  final List<Widget> _tabs = [
+    const ExploreScreen(),
+    const Tab2HubPlaceholder(),
+    const SellProductScreen(),
+    const Tab4PamPlaceholder(),
+    const ProfileScreen(),
   ];
 
   @override

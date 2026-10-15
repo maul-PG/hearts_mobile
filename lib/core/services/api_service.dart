@@ -163,4 +163,86 @@ class ApiService {
       );
     }
   }
+
+  static Future<dynamic> postMultipart(
+    String endpoint, {
+    Map<String, String>? fields,
+    String? fileFieldName,
+    File? file,
+  }) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final request = http.MultipartRequest('POST', uri);
+
+      final token = await getToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+
+      if (fields != null) {
+        request.fields.addAll(fields);
+      }
+
+      if (file != null && fileFieldName != null) {
+        request.files.add(await http.MultipartFile.fromPath(fileFieldName, file.path));
+      }
+
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final response = await http.Response.fromStream(streamedResponse);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Unggah berkas timeout. Pastikan ukuran file wajar dan koneksi stabil.',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
+      );
+    }
+  }
+
+  static Future<dynamic> putMultipart(
+    String endpoint, {
+    Map<String, String>? fields,
+    String? fileFieldName,
+    File? file,
+  }) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final request = http.MultipartRequest('PUT', uri);
+
+      final token = await getToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+
+      if (fields != null) {
+        request.fields.addAll(fields);
+      }
+
+      if (file != null && fileFieldName != null) {
+        request.files.add(await http.MultipartFile.fromPath(fileFieldName, file.path));
+      }
+
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final response = await http.Response.fromStream(streamedResponse);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Unggah berkas timeout. Pastikan ukuran file wajar dan koneksi stabil.',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
+      );
+    }
+  }
 }

@@ -60,4 +60,18 @@ class ApiConstants {
     'GBP': 0.000050,
     'EUR': 0.000059,
   };
+
+  /// Resolves image path into fully qualified URL for CachedNetworkImage
+  static String resolveImageUrl(String? path) {
+    if (path == null || path.isEmpty) {
+      return 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800';
+    }
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+    if (path.startsWith('/')) {
+      return '$baseUrl$path';
+    }
+    return '$baseUrl/$path';
+  }
 }
