@@ -1,30 +1,28 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:heatscollection/main.dart';
+import 'package:heatscollection/core/theme/app_theme.dart';
+import 'package:heatscollection/core/utils/currency_converter.dart';
+import 'package:heatscollection/core/utils/time_converter.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('CurrencyConverter formats IDR correctly', () {
+    final formatted = CurrencyConverter.format(1250000.0, currency: 'IDR');
+    expect(formatted.contains('1.250.000'), isTrue);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('TimeConverter converts to 4 timezones', () {
+    final utc = DateTime.utc(2026, 10, 15, 12, 0);
+    final zones = TimeConverter.formatIn4Timezones(utc);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(zones.containsKey('WIB'), isTrue);
+    expect(zones.containsKey('WITA'), isTrue);
+    expect(zones.containsKey('WIT'), isTrue);
+    expect(zones.containsKey('London'), isTrue);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('AppColors matches Vestiaire Collective Palette', () {
+    expect(AppColors.primary, const Color(0xFF1E1E1E));
+    expect(AppColors.tertiary, const Color(0xFFDB2124));
+    expect(AppColors.surface, const Color(0xFFF5F5F2));
   });
 }

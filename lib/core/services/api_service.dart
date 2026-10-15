@@ -1,0 +1,166 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import '../constants/api_constants.dart';
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String code;
+  final String message;
+
+  ApiException({
+    required this.statusCode,
+    required this.code,
+    required this.message,
+  });
+
+  @override
+  String toString() => message;
+}
+
+class ApiService {
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  static const String _tokenKey = 'jwt_token';
+  static const Duration _timeoutDuration = Duration(seconds: 10);
+
+  static Future<String?> getToken() async {
+    return await _storage.read(key: _tokenKey);
+  }
+
+  static Future<void> saveToken(String token) async {
+    await _storage.write(key: _tokenKey, value: token);
+  }
+
+  static Future<void> deleteToken() async {
+    await _storage.delete(key: _tokenKey);
+  }
+
+  static Future<Map<String, String>> _headers() async {
+    final token = await getToken();
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  static dynamic _handleResponse(http.Response response) {
+    try {
+      final jsonBody = jsonDecode(response.body) as Map<String, dynamic>;
+      final bool success = jsonBody['success'] ?? false;
+
+      if (success) {
+        return jsonBody['data'];
+      } else {
+        final error = jsonBody['error'] as Map<String, dynamic>?;
+        final code = error?['code']?.toString() ?? 'ERROR';
+        final message = error?['message']?.toString() ?? 'Terjadi kesalahan sistem.';
+
+        if (response.statusCode == 401 && (code == 'SESSION_REVOKED' || code == 'UNAUTHORIZED')) {
+          deleteToken();
+        }
+
+        throw ApiException(
+          statusCode: response.statusCode,
+          code: code,
+          message: message,
+        );
+      }
+    } on FormatException {
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: 'PARSE_ERROR',
+        message: 'Respon server tidak valid: ${response.statusCode}',
+      );
+    }
+  }
+
+  static Future<dynamic> get(String endpoint, {Map<String, String>? queryParams}) async {
+    try {
+      Uri uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      if (queryParams != null && queryParams.isNotEmpty) {
+        uri = uri.replace(queryParameters: queryParams);
+      }
+
+      final headers = await _headers();
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(_timeoutDuration);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+      );
+    }
+  }
+
+  static Future<dynamic> post(String endpoint, {dynamic body}) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final headers = await _headers();
+      final response = await http
+          .post(
+            uri,
+            headers: headers,
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_timeoutDuration);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+      );
+    }
+  }
+
+  static Future<dynamic> put(String endpoint, {dynamic body}) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final headers = await _headers();
+      final response = await http
+          .put(
+            uri,
+            headers: headers,
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_timeoutDuration);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+      );
+    }
+  }
+}

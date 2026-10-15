@@ -7,7 +7,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Heatscollection</string>
+	<string>Hearts Collective</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Hearts Collective membutuhkan lokasi Anda untuk menampilkan penjual preloved terdekat dan Safe COD Spot.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Gunakan Face ID untuk masuk ke akun Hearts Collective dengan cepat dan aman.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Aplikasi membutuhkan kamera untuk memotret barang preloved yang akan Anda jual.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pilih foto busana preloved dari galeri perangkat Anda.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
