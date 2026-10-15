@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(uuid()) @db.Uuid
+  fullName           String              @map("full_name") @db.VarChar(120)
+  username           String              @unique @db.VarChar(60)
+  email              String              @unique @db.VarChar(120)
+  passwordHash       String              @map("password_hash")
+  avatarUrl          String?             @map("avatar_url")
+  walletBalance      Decimal             @default(0.00) @map("wallet_balance") @db.Decimal(15, 2)
+  biometricEnabled   Boolean             @default(false) @map("biometric_enabled")
+  latitude           Float?
+  longitude          Float?
+  createdAt          DateTime            @default(now()) @map("created_at")
+
+  sessions           UserSession[]
+  walletTransactions WalletTransaction[]
+  products           Product[]           @relation("SellerProducts")
+  ordersBought       Order[]             @relation("BuyerOrders")
+  ordersSold         Order[]             @relation("SellerOrders")
+  gameSessions       GameSession[]
+  gameRewards        GameReward[]
+  pamFeedbacks       PamFeedback[]
+
+  @@map("users")
+}
+
+model UserSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash") @db.VarChar(64) // SHA-256 hash of JWT, never store raw JWT
+  deviceName String?  @map("device_name") @db.VarChar(100)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  isRevoked  Boolean  @default(false) @map("is_revoked")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRevoked])
+  @@map("user_sessions")
+}
+
+model WalletTransaction {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  orderId      String?  @map("order_id") @db.Uuid
+  type         String   @db.VarChar(30) // TOPUP, ESCROW_HOLD, ESCROW_RELEASE, ESCROW_REFUND
+  amountIdr    Decimal  @map("amount_idr") @db.Decimal(15, 2) // Positive for credit, Negative for debit
+  balanceAfter Decimal  @map("balance_after") @db.Decimal(15, 2)
+  description  String   @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("wallet_transactions")
+}
+
+model Product {
+  id              String             @id @default(uuid()) @db.Uuid
+  sellerId        String             @map("seller_id") @db.Uuid
+  title           String             @db.VarChar(150)
+  description     String
+  category        String             @db.VarChar(50) // Tops, Outerwear, Pants, Footwear, Archive
+  size            String             @db.VarChar(20) // S, M, L, XL
+  conditionRating String             @map("condition_rating") @db.VarChar(30)
+  priceIdr        Decimal            @map("price_idr") @db.Decimal(15, 2)
+  imageUrl        String             @map("image_url")
+  styleTags       String[]           @map("style_tags")
+  isTimedDrop     Boolean            @default(false) @map("is_timed_drop")
+  dropTimeUtc     DateTime?          @map("drop_time_utc")
+  latitude        Float?
+  longitude       Float?
+  status          String             @default("AVAILABLE") @db.VarChar(20) // AVAILABLE, IN_ESCROW, SOLD
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  seller          User               @relation("SellerProducts", fields: [sellerId], references: [id])
+  orders          Order[]
+  blockchain      BlockchainLedger[]
+
+  @@index([status, category])
+  @@index([sellerId])
+  @@map("products")
+}
+
+model Order {
+  id           String      @id @default(uuid()) @db.Uuid
+  productId    String      @map("product_id") @db.Uuid
+  buyerId      String      @map("buyer_id") @db.Uuid
+  sellerId     String      @map("seller_id") @db.Uuid
+  gameRewardId String?     @map("game_reward_id") @db.Uuid
+  amountIdr    Decimal     @map("amount_idr") @db.Decimal(15, 2)   // Original product price at checkout
+  discountIdr  Decimal     @default(0.00) @map("discount_idr") @db.Decimal(15, 2)
+  netPaidIdr   Decimal     @map("net_paid_idr") @db.Decimal(15, 2) // amountIdr - discountIdr
+  currencyUsed String      @default("IDR") @map("currency_used") @db.VarChar(10)
+  status       String      @default("PAID_IN_ESCROW") @db.VarChar(30) // PAID_IN_ESCROW, COMPLETED, CANCELLED
+  createdAt    DateTime    @default(now()) @map("created_at")
+  completedAt  DateTime?   @map("completed_at")
+
+  product      Product     @relation(fields: [productId], references: [id])
+  buyer        User        @relation("BuyerOrders", fields: [buyerId], references: [id])
+  seller       User        @relation("SellerOrders", fields: [sellerId], references: [id])
+  gameReward   GameReward? @relation(fields: [gameRewardId], references: [id])
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([productId])
+  @@map("orders")
+}
+
+model BlockchainLedger {
+  id                String   @id @default(uuid()) @db.Uuid
+  productId         String   @map("product_id") @db.Uuid
+  blockIndex        Int      @map("block_index")
+  timestamp         DateTime // MUST be set explicitly in JS code (new Date(timestampIso)), NOT @default(now())
+  sellerId          String   @map("seller_id") @db.Uuid
+  buyerId           String?  @map("buyer_id") @db.Uuid
+  priceIdr          Decimal  @map("price_idr") @db.Decimal(15, 2)
+  conditionSnapshot String   @map("condition_snapshot") @db.VarChar(30)
+  previousHash      String   @map("previous_hash") @db.VarChar(64)
+  currentHash       String   @unique @map("current_hash") @db.VarChar(64)
+
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, blockIndex])
+  @@index([productId])
+  @@map("blockchain_ledgers")
+}
+
+model GameSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  startedAt   DateTime  @default(now()) @map("started_at")
+  expiresAt   DateTime  @map("expires_at")
+  isUsed      Boolean   @default(false) @map("is_used")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isUsed])
+  @@map("game_sessions")
+}
+
+model GameReward {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  score          Int
+  voucherCode    String   @unique @map("voucher_code") @db.VarChar(40)
+  discountAmount Decimal  @map("discount_amount") @db.Decimal(15, 2)
+  isClaimed      Boolean  @default(false) @map("is_claimed")
+  claimedDayWib  String   @map("claimed_day_wib") @db.VarChar(10) // Format: "YYYY-MM-DD" in Asia/Jakarta
+  playedAt       DateTime @default(now()) @map("played_at")
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders         Order[]
+
+  @@index([userId, claimedDayWib])
+  @@map("game_rewards")
+}
+
+model PamFeedback {
+  id             String   @id @default(uuid()) @db.Uuid
+  clientId       String   @unique @map("client_id") @db.Uuid // Generated by Flutter Hive for idempotent sync
+  userId         String   @map("user_id") @db.Uuid
+  studentName    String   @map("student_name") @db.VarChar(120)
+  studentNim     String   @map("student_nim") @db.VarChar(30)
+  impressionText String   @map("impression_text")
+  suggestionText String   @map("suggestion_text")
+  rating         Int      // Validated 1..5 in Zod & PostgreSQL
+  updatedAt      DateTime @map("updated_at") // Explicitly passed from client or server for Last-Write-Wins
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("pam_feedbacks")
+}
