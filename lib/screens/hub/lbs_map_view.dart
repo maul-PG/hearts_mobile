@@ -9,7 +9,7 @@ import '../../core/services/location_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
-import '../tab1_explore/product_detail_screen.dart';
+import '../catalog/product_detail_screen.dart';
 
 class Subtab1LbsMap extends StatefulWidget {
   const Subtab1LbsMap({super.key});
@@ -18,18 +18,38 @@ class Subtab1LbsMap extends StatefulWidget {
   State<Subtab1LbsMap> createState() => _Subtab1LbsMapState();
 }
 
-class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
+class _Subtab1LbsMapState extends State<Subtab1LbsMap> with SingleTickerProviderStateMixin {
   final MapController _mapController = MapController();
   LatLng _userPosition = const LatLng(LocationService.defaultLat, LocationService.defaultLng);
   bool _isLoadingLocation = true;
 
   List<Map<String, dynamic>> _codSpots = [];
-  double? _selectedRadiusKm; // null for All, 5.0, 15.0
+  double? _selectedRadiusKm; // null for Semua, 5.0, 10.0, 25.0 (FR-66)
+
+  // Pulsing blue dot radar animation (FR-66)
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
 
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat();
+    _pulseAnimation = CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeOut,
+    );
+
     _fetchLocationAndSpots();
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _mapController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchLocationAndSpots() async {
@@ -211,7 +231,7 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
     final catalog = context.watch<CatalogProvider>();
     final products = catalog.products;
 
-    // Filter products with valid coordinates and within radius
+    // Filter products with valid coordinates and within radius (FR-66)
     final geoProducts = products.where((p) {
       if (p['latitude'] == null || p['longitude'] == null) return false;
       final dist = LocationService.calculateDistanceKm(
@@ -219,6 +239,21 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
         _userPosition.longitude,
         (p['latitude'] as num).toDouble(),
         (p['longitude'] as num).toDouble(),
+      );
+      if (_selectedRadiusKm != null && dist > _selectedRadiusKm!) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    // Filter Safe COD Spots within active radius (FR-66)
+    final geoCodSpots = _codSpots.where((spot) {
+      if (spot['latitude'] == null || spot['longitude'] == null) return false;
+      final dist = LocationService.calculateDistanceKm(
+        _userPosition.latitude,
+        _userPosition.longitude,
+        (spot['latitude'] as num).toDouble(),
+        (spot['longitude'] as num).toDouble(),
       );
       if (_selectedRadiusKm != null && dist > _selectedRadiusKm!) {
         return false;
@@ -242,24 +277,80 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
               userAgentPackageName: 'id.heartscollective.app',
             ),
 
-            // Markers Layer (FR-25, FR-26)
+            // Radar Visual Radius Circle Layer (FR-66)
+            if (_selectedRadiusKm != null)
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: _userPosition,
+                    radius: _selectedRadiusKm! * 1000,
+                    useRadiusInMeter: true,
+                    color: const Color(0x331D9BF0),
+                    borderColor: const Color(0xFF1D9BF0),
+                    borderStrokeWidth: 1.5,
+                  ),
+                ],
+              ),
+
+            // Markers Layer (FR-25, FR-26, FR-66)
             MarkerLayer(
               markers: [
-                // 1. Current User Marker
+                // 1. Current User Marker with Pulsing Blue Dot (FR-66)
                 Marker(
                   point: _userPosition,
-                  width: 50,
-                  height: 50,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.neutral, width: 3),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 6),
-                      ],
-                    ),
-                    child: const Icon(Icons.person_pin_circle_rounded, color: AppColors.neutral, size: 24),
+                  width: 60,
+                  height: 60,
+                  child: AnimatedBuilder(
+                    animation: _pulseAnimation,
+                    builder: (context, child) {
+                      final double progress = _pulseAnimation.value;
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Outer pulsing radar wave
+                          Container(
+                            width: 24 + (34 * progress),
+                            height: 24 + (34 * progress),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF1D9BF0).withValues(
+                                alpha: (0.45 * (1.0 - progress)).clamp(0.0, 1.0),
+                              ),
+                              border: Border.all(
+                                color: const Color(0xFF1D9BF0).withValues(
+                                  alpha: (0.8 * (1.0 - progress)).clamp(0.0, 1.0),
+                                ),
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          // Inner core distinct radar blue dot
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1D9BF0),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF1D9BF0).withValues(alpha: 0.5),
+                                  blurRadius: 8,
+                                  spreadRadius: 2,
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.navigation_rounded,
+                                color: Colors.white,
+                                size: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
 
@@ -298,7 +389,7 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
                 }),
 
                 // 3. Safe COD Spot Markers (FR-26)
-                ..._codSpots.map((spot) {
+                ...geoCodSpots.map((spot) {
                   final pt = LatLng(
                     (spot['latitude'] as num).toDouble(),
                     (spot['longitude'] as num).toDouble(),
@@ -335,7 +426,7 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
           ],
         ),
 
-        // Top Radius Filter Chips
+        // Top Radius Filter Chips (FR-66)
         Positioned(
           top: 14,
           left: 16,
@@ -349,18 +440,27 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
             ),
             child: Row(
               children: [
-                const Text('Radius:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.radar_rounded, size: 14, color: Color(0xFF1D9BF0)),
+                    SizedBox(width: 4),
+                    Text('Radius:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                  ],
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        _buildRadiusChip('5 km', 5.0),
+                        const SizedBox(width: 6),
+                        _buildRadiusChip('10 km', 10.0),
+                        const SizedBox(width: 6),
+                        _buildRadiusChip('25 km', 25.0),
+                        const SizedBox(width: 6),
                         _buildRadiusChip('Semua', null),
-                        const SizedBox(width: 6),
-                        _buildRadiusChip('< 5 km', 5.0),
-                        const SizedBox(width: 6),
-                        _buildRadiusChip('< 15 km', 15.0),
                       ],
                     ),
                   ),
@@ -397,15 +497,15 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
               borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(color: AppColors.border),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.checkroom_rounded, size: 12, color: AppColors.tertiary),
-                SizedBox(width: 4),
-                Text('Penjual', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                SizedBox(width: 10),
-                Icon(Icons.shield_rounded, size: 12, color: AppColors.statusSuccess),
-                SizedBox(width: 4),
-                Text('Safe COD Spot', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                const Icon(Icons.checkroom_rounded, size: 12, color: AppColors.tertiary),
+                const SizedBox(width: 4),
+                Text('Penjual (${geoProducts.length})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 10),
+                const Icon(Icons.shield_rounded, size: 12, color: AppColors.statusSuccess),
+                const SizedBox(width: 4),
+                Text('Safe COD Spot (${geoCodSpots.length})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -419,10 +519,25 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> {
     return ChoiceChip(
       label: Text(label, style: TextStyle(fontSize: 10, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
       selected: isSelected,
+      selectedColor: const Color(0xFF1D9BF0).withValues(alpha: 0.15),
+      labelStyle: TextStyle(
+        fontSize: 10,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+        color: isSelected ? const Color(0xFF1D9BF0) : AppColors.primary,
+      ),
       onSelected: (_) {
         setState(() {
           _selectedRadiusKm = radius;
         });
+        if (radius != null) {
+          double zoom = 12.8;
+          if (radius >= 25.0) {
+            zoom = 10.5;
+          } else if (radius >= 10.0) {
+            zoom = 11.8;
+          }
+          _mapController.move(_userPosition, zoom);
+        }
       },
     );
   }

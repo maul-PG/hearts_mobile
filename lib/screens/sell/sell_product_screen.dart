@@ -20,7 +20,7 @@ class SellProductScreen extends StatefulWidget {
 
 class _SellProductScreenState extends State<SellProductScreen> {
   final _picker = ImagePicker();
-  File? _selectedImage;
+  final List<File> _selectedImages = [];
   bool _isCompressing = false;
   bool _isAiGenerating = false;
   bool _isSubmitting = false;
@@ -58,21 +58,47 @@ class _SellProductScreenState extends State<SellProductScreen> {
     super.dispose();
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _pickImages(ImageSource source) async {
+    final remainingSlots = 5 - _selectedImages.length;
+    if (remainingSlots <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maksimal 5 foto produk yang diperbolehkan.')),
+      );
+      return;
+    }
+
     try {
-      final picked = await _picker.pickImage(source: source);
-      if (picked != null) {
-        setState(() {
-          _isCompressing = true;
-        });
-
-        final rawFile = File(picked.path);
-        final compressed = await ImageCompressUtil.compressImage(rawFile);
-
-        setState(() {
-          _selectedImage = compressed;
-          _isCompressing = false;
-        });
+      if (source == ImageSource.gallery) {
+        final pickedFiles = await _picker.pickMultiImage(limit: remainingSlots);
+        if (pickedFiles.isNotEmpty) {
+          setState(() {
+            _isCompressing = true;
+          });
+          final filesToCompress = pickedFiles.take(remainingSlots);
+          for (final xFile in filesToCompress) {
+            final compressed = await ImageCompressUtil.compressImage(File(xFile.path));
+            if (_selectedImages.length < 5) {
+              _selectedImages.add(compressed);
+            }
+          }
+          setState(() {
+            _isCompressing = false;
+          });
+        }
+      } else {
+        final picked = await _picker.pickImage(source: source);
+        if (picked != null) {
+          setState(() {
+            _isCompressing = true;
+          });
+          final compressed = await ImageCompressUtil.compressImage(File(picked.path));
+          if (_selectedImages.length < 5) {
+            _selectedImages.add(compressed);
+          }
+          setState(() {
+            _isCompressing = false;
+          });
+        }
       }
     } catch (e) {
       setState(() {
@@ -84,6 +110,46 @@ class _SellProductScreenState extends State<SellProductScreen> {
         );
       }
     }
+  }
+
+  void _removeImageAt(int index) {
+    if (index >= 0 && index < _selectedImages.length) {
+      setState(() {
+        _selectedImages.removeAt(index);
+      });
+    }
+  }
+
+  void _showImageSourcePicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.neutral,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Ambil dari Kamera'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImages(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari Galeri'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickImages(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _generateWithAi() async {
@@ -190,7 +256,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
       return;
     }
 
-    if (_selectedImage == null) {
+    if (_selectedImages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Wajib memilih foto produk untuk verifikasi kondisi.')),
       );
@@ -227,7 +293,9 @@ class _SellProductScreenState extends State<SellProductScreen> {
         ApiConstants.products,
         fields: fields,
         fileFieldName: 'image',
-        file: _selectedImage,
+        file: _selectedImages.first,
+        filesFieldName: 'images',
+        files: _selectedImages,
       );
 
       // Instant notification on Genesis Block creation (FR-29, FR-36)
@@ -243,7 +311,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
 
       // Reset form
       setState(() {
-        _selectedImage = null;
+        _selectedImages.clear();
         _titleController.clear();
         _brandController.clear();
         _descriptionController.clear();
@@ -299,76 +367,166 @@ class _SellProductScreenState extends State<SellProductScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Photo Picker Section (FR-11)
-            const Text(
-              'FOTO BARANG (OTENTIKASI KONDISI)',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  backgroundColor: AppColors.neutral,
-                  builder: (ctx) => SafeArea(
-                    child: Wrap(
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.camera_alt_outlined),
-                          title: const Text('Ambil dari Kamera'),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _pickImage(ImageSource.camera);
-                          },
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.photo_library_outlined),
-                          title: const Text('Pilih dari Galeri'),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _pickImage(ImageSource.gallery);
-                          },
-                        ),
-                      ],
-                    ),
+            // 1. Photo Picker Section (FR-11, FR-61)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'FOTO BARANG (OTENTIKASI KONDISI)',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    border: Border.all(color: AppColors.border),
                   ),
-                );
-              },
-              child: Container(
-                height: 180,
+                  child: Text(
+                    '${_selectedImages.length}/5 Foto',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Unggah hingga 5 foto (Depan, Belakang, Wash-tag, Detail/Minus) untuk memaksimalkan daya tarik.',
+              style: TextStyle(fontSize: 11, color: AppColors.secondary),
+            ),
+            const SizedBox(height: 10),
+            if (_isCompressing)
+              Container(
+                height: 160,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: AppColors.neutral,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: _isCompressing
-                    ? const Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                            SizedBox(height: 10),
-                            Text('Mengompresi gambar (≤ 500 KB)...', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
-                          ],
-                        ),
-                      )
-                    : _selectedImage != null
-                        ? ClipRRect(
+                child: const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      SizedBox(height: 10),
+                      Text('Mengompresi gambar (≤ 500 KB)...', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                    ],
+                  ),
+                ),
+              )
+            else if (_selectedImages.isEmpty)
+              GestureDetector(
+                onTap: _showImageSourcePicker,
+                child: Container(
+                  height: 160,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined, size: 36, color: AppColors.secondary),
+                      SizedBox(height: 8),
+                      Text('Sentuh untuk Unggah Foto Produk (Maks 5 Foto)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text('Kamera / Galeri • Otomatis dikompresi ≤ 500 KB', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                    ],
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 160,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _selectedImages.length + (_selectedImages.length < 5 ? 1 : 0),
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    if (index == _selectedImages.length) {
+                      return GestureDetector(
+                        onTap: _showImageSourcePicker,
+                        child: Container(
+                          width: 115,
+                          decoration: BoxDecoration(
+                            color: AppColors.neutral,
                             borderRadius: BorderRadius.circular(AppRadius.md),
-                            child: Image.file(_selectedImage!, fit: BoxFit.cover, width: double.infinity),
-                          )
-                        : const Column(
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_a_photo_outlined, size: 36, color: AppColors.secondary),
-                              SizedBox(height: 8),
-                              Text('Sentuh untuk Unggah Foto Produk', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                              Text('Kamera / Galeri • Otomatis dikompresi ≤ 500 KB', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                              Icon(Icons.add_photo_alternate_outlined, size: 28, color: AppColors.secondary),
+                              SizedBox(height: 6),
+                              Text('+ Tambah Foto', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                              Text('Maks 5', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
                             ],
                           ),
+                        ),
+                      );
+                    }
+
+                    final file = _selectedImages[index];
+                    final labels = ['1. Depan', '2. Belakang', '3. Wash-tag', '4. Minus/Detail', '5. Detail'];
+                    final label = index < labels.length ? labels[index] : 'Foto ${index + 1}';
+
+                    return Stack(
+                      children: [
+                        Container(
+                          width: 115,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                              color: index == 0 ? AppColors.primary : AppColors.border,
+                              width: index == 0 ? 2 : 1,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            child: Image.file(file, fit: BoxFit.cover, width: 115, height: 160),
+                          ),
+                        ),
+                        Positioned(
+                          left: 4,
+                          bottom: 4,
+                          right: 4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              label,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => _removeImageAt(index),
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
             const SizedBox(height: 20),
 
             // 2. Title & Brand
@@ -495,11 +653,12 @@ class _SellProductScreenState extends State<SellProductScreen> {
             const SizedBox(height: 20),
 
             // 5. Timed Vintage Drop Switch & Timezone Preview (FR-10, FR-21)
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.neutral,
+            Material(
+              color: AppColors.neutral,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.border),
+                side: const BorderSide(color: AppColors.border),
               ),
               child: SwitchListTile(
                 title: const Text('Jadikan Exclusive Timed Vintage Drop', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),

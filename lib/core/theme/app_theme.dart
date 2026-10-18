@@ -33,6 +33,7 @@ class AppRadius {
   static const double lg = 24.0;
   static const double xl = 32.0;
   static const double full = 9999.0;
+  static const double pill = 9999.0;
 }
 
 class AppTheme {

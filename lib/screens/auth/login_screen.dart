@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import 'forgot_password_sheet.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -147,6 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // Input Email / Username
               TextField(
+                key: const Key('input_identifier'),
                 controller: _identifierController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
@@ -158,6 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // Input Password
               TextField(
+                key: const Key('input_password'),
                 controller: _passwordController,
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
@@ -177,10 +180,47 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 6),
+
+              // Lupa Kata Sandi Link (FR-44)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    final res = await showModalBottomSheet<String>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => ForgotPasswordSheet(
+                        initialIdentifier: _identifierController.text.trim(),
+                      ),
+                    );
+                    if (res != null && res.isNotEmpty) {
+                      setState(() {
+                        _identifierController.text = res;
+                        _passwordController.clear();
+                      });
+                    }
+                  },
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text(
+                    'Lupa Kata Sandi?',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.secondary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
 
               // Tombol Login
               ElevatedButton(
+                key: const Key('btn_login'),
                 onPressed: isLoading ? null : _handleLogin,
                 child: isLoading
                     ? const SizedBox(
@@ -224,6 +264,55 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 20),
+
+              // Divider "ATAU"
+              const Row(
+                children: [
+                  Expanded(child: Divider(color: AppColors.border)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('ATAU', style: TextStyle(fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.w600)),
+                  ),
+                  Expanded(child: Divider(color: AppColors.border)),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Google Sign-In Button (FR-68 & FR-45)
+              OutlinedButton.icon(
+                key: const Key('btn_google_signin'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.border),
+                  backgroundColor: AppColors.neutral,
+                  minimumSize: const Size(double.infinity, 46),
+                ),
+                onPressed: isLoading
+                    ? null
+                    : () async {
+                        try {
+                          await context.read<AuthProvider>().loginWithGoogle();
+                        } catch (e) {
+                          if (!mounted) return;
+                          setState(() {
+                            _errorMessage = e.toString().replaceFirst('Exception: ', '');
+                          });
+                        }
+                      },
+                icon: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
+                  child: const Icon(Icons.g_mobiledata_rounded, size: 22, color: Color(0xFF4285F4)),
+                ),
+                label: const Text(
+                  'Lanjutkan dengan Google',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
               const SizedBox(height: 36),
 
               // Quick Demo Fill Section
@@ -252,6 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       runSpacing: 8,
                       children: [
                         ActionChip(
+                          key: const Key('chip_quickfill_buyer1'),
                           label: const Text('buyer1@hearts.id'),
                           onPressed: () => _quickFill('buyer1@hearts.id'),
                           backgroundColor: AppColors.surface,

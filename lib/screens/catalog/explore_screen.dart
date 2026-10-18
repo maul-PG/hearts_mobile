@@ -10,8 +10,12 @@ import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
+import '../../providers/chat_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../chat/conversation_list_screen.dart';
 import 'cart_sheet.dart';
 import 'cross_border_sheet.dart';
+import 'notification_center_screen.dart';
 import 'product_detail_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -28,6 +32,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ChatProvider>().loadConversations();
+    });
     // 1-second countdown ticker for Timed Drops
     _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -177,8 +184,59 @@ class _ExploreScreenState extends State<ExploreScreen> {
             },
           ),
 
+          // Notification Center Icon with Badge (FR-69)
+          Consumer<NotificationProvider>(
+            builder: (context, notif, _) {
+              final unread = notif.unreadCount;
+              return IconButton(
+                key: const Key('btn_notification_center_header'),
+                tooltip: 'Pusat Notifikasi',
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text('$unread'),
+                  backgroundColor: AppColors.tertiary,
+                  child: const Icon(Icons.notifications_outlined, size: 22),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationCenterScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+
+          // C2C Chat Inbox Icon with Badge (FR-46)
+          Consumer<ChatProvider>(
+            builder: (context, chat, _) {
+              final unread = chat.totalUnreadCount;
+              return IconButton(
+                key: const Key('btn_chat_inbox_header'),
+                tooltip: 'Pesan & Negosiasi',
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text('$unread'),
+                  backgroundColor: AppColors.primary,
+                  child: const Icon(Icons.chat_bubble_outline_rounded, size: 21),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ConversationListScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+
           // Cart Icon with Badge (FR-06)
           IconButton(
+            key: const Key('btn_cart_header'),
             tooltip: 'Keranjang Offline Hive',
             icon: Badge(
               isLabelVisible: cartWishlist.cartCount > 0,
@@ -212,6 +270,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   children: [
                     Expanded(
                       child: TextField(
+                        key: const Key('input_search_catalog'),
                         controller: _searchController,
                         onChanged: (val) => catalog.onSearchChanged(val),
                         decoration: InputDecoration(
@@ -314,9 +373,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ? dropTime.difference(catalog.currentServerTimeUtc)
                           : Duration.zero;
 
+                      final String itemStatus = (item['status'] ?? 'AVAILABLE').toString().toUpperCase();
+                      final bool itemIsSold = itemStatus == 'SOLD' || itemStatus == 'IN_ESCROW';
+
                       final countdownStr = isLocked
                           ? '${timeDiff.inHours.toString().padLeft(2, '0')}h : ${(timeDiff.inMinutes % 60).toString().padLeft(2, '0')}m : ${(timeDiff.inSeconds % 60).toString().padLeft(2, '0')}s'
-                          : 'Rilis Sekarang!';
+                          : (itemIsSold ? (itemStatus == 'IN_ESCROW' ? 'SEDANG DIBELI' : 'TERJUAL') : 'Rilis Sekarang!');
 
                       final tzMap = dropTime != null ? TimeConverter.formatIn4Timezones(dropTime) : {};
 
@@ -483,8 +545,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     final String condition = p['conditionRating'] ?? '';
                     final double? distanceKm = (p['distanceKm'] as num?)?.toDouble();
                     final bool isWish = cartWishlist.isWishlisted(pid);
+                    final seller = p['seller'] as Map<String, dynamic>?;
+                    final bool isSellerVerified = seller?['isKycVerified'] == true;
+                    final String status = (p['status'] ?? 'AVAILABLE').toString().toUpperCase();
+                    final bool isSold = status == 'SOLD' || status == 'IN_ESCROW';
 
                     return GestureDetector(
+                      key: Key('product_card_$index'),
                       onTap: () {
                         Navigator.push(
                           context,
@@ -495,7 +562,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.neutral,
                           borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: isSold ? AppColors.tertiary.withValues(alpha: 0.4) : AppColors.border),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,6 +581,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                       errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image)),
                                     ),
                                   ),
+                                  // Sold Out Masking (FR-62)
+                                  if (isSold)
+                                    Positioned.fill(
+                                      child: Container(
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.tertiary,
+                                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                                              border: Border.all(color: Colors.white, width: 1.5),
+                                            ),
+                                            child: Text(
+                                              status == 'IN_ESCROW' ? 'SEDANG DIBELI' : 'TERJUAL',
+                                              style: const TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w900,
+                                                color: Colors.white,
+                                                letterSpacing: 1,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   Positioned(
                                     top: 8,
                                     right: 8,
@@ -549,6 +645,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                         ),
                                       ),
                                     ),
+                                  if (isSellerVerified)
+                                    Positioned(
+                                      top: 8,
+                                      left: 8,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.neutral.withValues(alpha: 0.9),
+                                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                                          border: Border.all(color: const Color(0xFF1D9BF0).withValues(alpha: 0.4), width: 0.8),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.verified_rounded, size: 10, color: Color(0xFF1D9BF0)),
+                                            SizedBox(width: 3),
+                                            Text(
+                                              'VERIFIED',
+                                              style: TextStyle(
+                                                fontSize: 8,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF1D9BF0),
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -559,11 +684,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    condition,
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          condition,
+                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (isSellerVerified)
+                                        const Tooltip(
+                                          message: 'Verified Seller',
+                                          child: Icon(Icons.verified_rounded, size: 12, color: Color(0xFF1D9BF0)),
+                                        ),
+                                    ],
                                   ),
                                   const SizedBox(height: 2),
                                   Text(

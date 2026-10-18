@@ -34,24 +34,44 @@ class ApiConstants {
   static const String authRegister = '/api/auth/register';
   static const String authLogin = '/api/auth/login';
   static const String authLogout = '/api/auth/logout';
+  static const String authOtpSend = '/api/auth/otp/send';
+  static const String authPasswordReset = '/api/auth/password/reset';
+  static const String authGoogle = '/api/auth/google';
+  static const String authGoogleLogin = '/api/auth/google-login';
   static const String usersMe = '/api/users/me';
   static const String usersProfile = '/api/users/profile';
+  static const String usersKycVerify = '/api/users/kyc/verify';
   static const String walletTopup = '/api/users/wallet/topup';
+  static const String walletWithdraw = '/api/users/wallet/withdraw';
   static const String walletTransactions = '/api/users/wallet/transactions';
+  static const String userAddresses = '/api/users/addresses';
   static const String products = '/api/products';
+  static const String myListings = '/api/products/my-listings';
   static const String randomRoulette = '/api/products/random-roulette';
   static const String syncCart = '/api/products/sync-cart';
   static const String orders = '/api/orders';
   static const String myOrders = '/api/orders/my-orders';
   static const String checkout = '/api/orders/checkout';
+  static const String bundleCheckout = '/api/orders/bundle-checkout';
   static const String blockchainVerify = '/api/blockchain';
   static const String aiGenerateListing = '/api/ai/generate-listing';
   static const String aiStylistChat = '/api/ai/stylist-chat';
   static const String gameStart = '/api/game/start';
   static const String gameClaim = '/api/game/claim-reward';
+  static const String gameStatus = '/api/game/status';
   static const String utilsMeta = '/api/utils/meta';
   static const String pamFeedback = '/api/pam-feedback';
   static const String pamFeedbackSync = '/api/pam-feedback/sync';
+  static const String chatConversations = '/api/chat/conversations';
+
+  // Indonesian Region API (Emsifa Public Open API)
+  static const String emsifaProvinces = 'https://emsifa.github.io/api-wilayah-indonesia/api/provinces.json';
+  static String emsifaRegencies(String provinceId) => 'https://emsifa.github.io/api-wilayah-indonesia/api/regencies/$provinceId.json';
+  static String emsifaDistricts(String regencyId) => 'https://emsifa.github.io/api-wilayah-indonesia/api/districts/$regencyId.json';
+
+  // QR Code Generator API
+  static String qrCodeUrl(String payload, {int size = 250}) =>
+      'https://api.qrserver.com/v1/create-qr-code/?size=${size}x$size&data=${Uri.encodeComponent(payload)}';
 
   // Fallback Foreign Exchange rates (1 IDR = X foreign currency)
   static const Map<String, double> defaultFxRates = {

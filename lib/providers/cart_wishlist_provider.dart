@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
+import '../core/services/notification_service.dart';
+import '../core/utils/currency_converter.dart';
 
 class CartWishlistProvider with ChangeNotifier {
   List<Map<String, dynamic>> _wishlist = [];
@@ -123,5 +125,71 @@ class CartWishlistProvider with ChangeNotifier {
       _isSyncing = false;
       notifyListeners();
     }
+  }
+
+  /// FR-56: Price Drop Alert to Wishlist Holders
+  /// Detects price drops on products currently saved in Wishlist Hive box
+  /// and triggers instant local notification.
+  Future<void> checkWishlistPriceDrops(List<Map<String, dynamic>> freshProducts) async {
+    if (_wishlist.isEmpty || freshProducts.isEmpty) return;
+
+    bool hasUpdates = false;
+
+    for (final fresh in freshProducts) {
+      final pid = fresh['id'];
+      final freshPrice = (fresh['priceIdr'] as num?)?.toDouble();
+      if (pid == null || freshPrice == null) continue;
+
+      final idx = _wishlist.indexindexWhereOrNull(pid);
+      if (idx != null) {
+        final savedItem = _wishlist[idx];
+        final savedPrice = (savedItem['priceIdr'] as num?)?.toDouble() ?? 0.0;
+
+        if (freshPrice < savedPrice) {
+          final diff = savedPrice - freshPrice;
+          final title = fresh['title'] ?? savedItem['title'] ?? 'Barang Wishlist';
+
+          // Fire local notification (FR-56)
+          await NotificationService.showInstantNotification(
+            title: '🔥 Penurunan Harga Wishlist!',
+            body: '$title turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
+          );
+
+          // Update cached item with fresh price
+          _wishlist[idx] = Map<String, dynamic>.from(savedItem)
+            ..['priceIdr'] = freshPrice;
+          hasUpdates = true;
+        }
+      }
+    }
+
+    if (hasUpdates) {
+      await HiveService.saveWishlist(_wishlist);
+      notifyListeners();
+    }
+  }
+
+  /// FR-58: Bundle & Save Helper
+  /// Groups cart items by sellerId to check for multi-item bundle opportunities
+  Map<String, List<Map<String, dynamic>>> getCartGroupedBySeller() {
+    final Map<String, List<Map<String, dynamic>>> groups = {};
+
+    for (final item in _cart) {
+      if (item['status'] != 'AVAILABLE') continue;
+
+      final sellerId = item['sellerId'] ?? item['seller']?['id'] ?? 'unknown_seller';
+      groups.putIfAbsent(sellerId.toString(), () => []).add(item);
+    }
+
+    return groups;
+  }
+}
+
+extension _ListSearchExt on List<Map<String, dynamic>> {
+  int? indexindexWhereOrNull(dynamic id) {
+    for (int i = 0; i < length; i++) {
+      if (this[i]['id'] == id) return i;
+    }
+    return null;
   }
 }

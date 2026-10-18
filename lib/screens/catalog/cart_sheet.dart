@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
+import 'bundle_checkout_sheet.dart';
 import 'checkout_sheet.dart';
 
 class CartSheet extends StatefulWidget {
@@ -78,7 +79,94 @@ class _CartSheetState extends State<CartSheet> {
             'Tersimpan aman di Hive box lokal terenkripsi AES-256. Tetap dapat diakses saat Mode Pesawat.',
             style: TextStyle(fontSize: 12, color: AppColors.secondary),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          // FR-58: Bundle & Save Promotion Banner if cart has 2+ items from same seller
+          () {
+            final sellerGroups = cartProvider.getCartGroupedBySeller();
+            final bundleCandidates = sellerGroups.entries.where((e) => e.value.length >= 2).toList();
+            if (bundleCandidates.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.tertiary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.tertiary.withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.inventory_2_outlined, size: 16, color: AppColors.tertiary),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'BUNDLE & SAVE TERSEDIA!',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                              color: AppColors.tertiary,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.tertiary,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: const Text('HEMAT 10%', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Gabung pesanan dari penjual yang sama: nikmati 1x ongkir tunggal dan diskon otomatis 10%.',
+                        style: TextStyle(fontSize: 11, color: AppColors.primary, height: 1.3),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: bundleCandidates.map((entry) {
+                          final items = entry.value;
+                          final sellerUsername = items.first['seller']?['username'] ?? 'seller';
+                          return OutlinedButton.icon(
+                            key: Key('btn_bundle_${entry.key}'),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: AppColors.tertiary),
+                              foregroundColor: AppColors.tertiary,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            onPressed: () {
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (_) => BundleCheckoutSheet(
+                                  items: items,
+                                  sellerUsername: sellerUsername,
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.bolt, size: 14),
+                            label: Text('Beli Borongan @$sellerUsername (${items.length} item)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            );
+          }(),
 
           if (cartItems.isEmpty)
             Expanded(
@@ -187,6 +275,7 @@ class _CartSheetState extends State<CartSheet> {
                         ),
                         if (isAvailable)
                           ElevatedButton(
+                            key: Key('btn_cart_buy_$index'),
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(60, 36),
                               padding: const EdgeInsets.symmetric(horizontal: 12),

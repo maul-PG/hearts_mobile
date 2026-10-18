@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
@@ -55,6 +56,45 @@ class WalletOrderProvider with ChangeNotifier {
     }
   }
 
+  /// Tarik Saldo Dompet Hearts Pay (FR-67)
+  Future<double?> withdraw({
+    required double amountIdr,
+    required String destinationType,
+    required String destinationName,
+    required String accountNumber,
+    required String accountHolderName,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await ApiService.post(
+        ApiConstants.walletWithdraw,
+        body: {
+          'amountIdr': amountIdr,
+          'destinationType': destinationType,
+          'destinationName': destinationName,
+          'accountNumber': accountNumber,
+          'accountHolderName': accountHolderName,
+        },
+      ) as Map<String, dynamic>?;
+
+      if (response != null && response['walletBalance'] != null) {
+        final newBalance = (response['walletBalance'] as num).toDouble();
+        await loadWalletTransactions();
+        return newBalance;
+      }
+      return null;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> loadOrders() async {
     _isLoading = true;
     notifyListeners();
@@ -91,11 +131,15 @@ class WalletOrderProvider with ChangeNotifier {
     }
   }
 
-  /// Atomic Escrow Checkout (FR-15)
+  /// Atomic Escrow Checkout (FR-15, FR-49, FR-47)
   Future<Map<String, dynamic>> checkoutOrder({
     required String productId,
     String? voucherCode,
     String? currencyUsed,
+    String? shippingAddressId,
+    String? courierName,
+    double shippingCostIdr = 0.0,
+    String? offerId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -104,12 +148,180 @@ class WalletOrderProvider with ChangeNotifier {
     try {
       final body = <String, dynamic>{
         'productId': productId,
-        if (voucherCode != null && voucherCode.isNotEmpty) 'voucherCode': voucherCode,
         'currencyUsed': currencyUsed ?? 'IDR',
+        'shippingCostIdr': shippingCostIdr,
       };
+
+      if (voucherCode != null && voucherCode.isNotEmpty) {
+        body['voucherCode'] = voucherCode;
+      }
+      if (shippingAddressId != null) {
+        body['shippingAddressId'] = shippingAddressId;
+      }
+      if (courierName != null) {
+        body['courierName'] = courierName;
+      }
+      if (offerId != null) {
+        body['offerId'] = offerId;
+      }
 
       final response = await ApiService.post(
         ApiConstants.checkout,
+        body: body,
+      ) as Map<String, dynamic>;
+
+      await loadOrders();
+      await loadWalletTransactions();
+      return response;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Seller Ships Order with Tracking Number & Packing Proof Safeguard (FR-50 & FR-59)
+  Future<Map<String, dynamic>> shipOrder(
+    String orderId,
+    String trackingNumber, {
+    File? packingProofFile,
+    String? packingProofUrl,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      Map<String, dynamic> response;
+      if (packingProofFile != null) {
+        response = await ApiService.postMultipart(
+          '${ApiConstants.orders}/$orderId/ship',
+          fileFieldName: 'packingProof',
+          file: packingProofFile,
+          fields: {'trackingNumber': trackingNumber.trim()},
+        ) as Map<String, dynamic>;
+      } else {
+        response = await ApiService.post(
+          '${ApiConstants.orders}/$orderId/ship',
+          body: {
+            'trackingNumber': trackingNumber.trim(),
+            'packingProofUrl': ?packingProofUrl,
+          },
+        ) as Map<String, dynamic>;
+      }
+
+      await loadOrders();
+      return response;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// FR-52: Buyer files a complaint / dispute, freezing escrow
+  Future<Map<String, dynamic>> disputeOrder(String orderId, String reason) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await ApiService.post(
+        '${ApiConstants.orders}/$orderId/dispute',
+        body: {'reason': reason.trim()},
+      ) as Map<String, dynamic>;
+
+      await loadOrders();
+      return response;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// FR-53: Two-Way C2C Review System (Rating 1-5 + Comment)
+  Future<Map<String, dynamic>> submitReview({
+    required String orderId,
+    required int rating,
+    required String comment,
+    File? photoFile,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      Map<String, dynamic> response;
+      if (photoFile != null) {
+        response = await ApiService.postMultipart(
+          '${ApiConstants.orders}/$orderId/review',
+          fileFieldName: 'photo',
+          file: photoFile,
+          fields: {
+            'rating': rating.toString(),
+            'comment': comment.trim(),
+          },
+        ) as Map<String, dynamic>;
+      } else {
+        response = await ApiService.post(
+          '${ApiConstants.orders}/$orderId/review',
+          body: {
+            'rating': rating,
+            'comment': comment.trim(),
+          },
+        ) as Map<String, dynamic>;
+      }
+
+      await loadOrders();
+      return response;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// FR-58: Bundle & Save Multi-item Checkout (10% Discount + 1x Shipping)
+  Future<Map<String, dynamic>> bundleCheckout({
+    required List<String> productIds,
+    String? voucherCode,
+    String? currencyUsed,
+    String? shippingAddressId,
+    String? courierName,
+    double shippingCostIdr = 0.0,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final body = <String, dynamic>{
+        'productIds': productIds,
+        'currencyUsed': currencyUsed ?? 'IDR',
+        'shippingCostIdr': shippingCostIdr,
+      };
+
+      if (voucherCode != null && voucherCode.isNotEmpty) {
+        body['voucherCode'] = voucherCode;
+      }
+      if (shippingAddressId != null) {
+        body['shippingAddressId'] = shippingAddressId;
+      }
+      if (courierName != null) {
+        body['courierName'] = courierName;
+      }
+
+      final response = await ApiService.post(
+        ApiConstants.bundleCheckout,
         body: body,
       ) as Map<String, dynamic>;
 

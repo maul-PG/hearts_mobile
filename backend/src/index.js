@@ -15,6 +15,7 @@ const aiRoutes = require('./routes/ai.routes');
 const gameRoutes = require('./routes/game.routes');
 const utilRoutes = require('./routes/util.routes');
 const pamRoutes = require('./routes/pam.routes');
+const chatRoutes = require('./routes/chat.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -56,6 +57,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/game', gameRoutes);
 app.use('/api/utils', utilRoutes);
 app.use('/api/pam-feedback', pamRoutes);
+app.use('/api/chat', chatRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {
@@ -82,8 +84,8 @@ app.use((err, req, res, next) => {
 
 // Only listen if not imported by test suite
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`🚀 Hearts Collective API running on http://localhost:${PORT}`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Hearts Collective API running on http://0.0.0.0:${PORT}`);
   });
 }
 

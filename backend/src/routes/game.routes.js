@@ -10,7 +10,8 @@ const router = express.Router();
 
 const claimRewardSchema = z.object({
   gameSessionId: z.string().uuid('Format gameSessionId tidak valid'),
-  score: z.number().int('Skor harus berupa bilangan bulat'),
+  score: z.number().int('Skor harus berupa bilangan bulat').optional(),
+  rarityTier: z.enum(['COMMON', 'RARE', 'GRAIL']).optional(),
 });
 
 // Helper for Asia/Jakarta date string (YYYY-MM-DD)
@@ -18,11 +19,52 @@ function getTodayWib() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 }
 
+// 20. GET /api/game/status (Check daily 1 ticket quota)
+router.get('/status', requireAuth, async (req, res) => {
+  try {
+    const todayWib = getTodayWib();
+    const todayClaim = await prisma.gameReward.findFirst({
+      where: {
+        userId: req.user.id,
+        claimedDayWib: todayWib,
+      },
+    });
+
+    return sendSuccess(res, {
+      canPlayToday: !todayClaim,
+      todayWib,
+      todayClaim: todayClaim
+        ? {
+            voucherCode: todayClaim.voucherCode,
+            discountAmount: Number(todayClaim.discountAmount),
+            score: todayClaim.score,
+            playedAt: todayClaim.playedAt,
+          }
+        : null,
+    });
+  } catch (error) {
+    console.error('GET /game/status error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat status tiket game.');
+  }
+});
+
 // 21. POST /api/game/start
 router.post('/start', requireAuth, async (req, res) => {
   try {
+    const todayWib = getTodayWib();
+    const existingReward = await prisma.gameReward.findFirst({
+      where: {
+        userId: req.user.id,
+        claimedDayWib: todayWib,
+      },
+    });
+
+    if (existingReward) {
+      return sendError(res, 429, 'DAILY_TICKET_EXHAUSTED', 'Tiket harian Mystery Vault (1 tiket/hari WIB) Anda sudah digunakan. Silakan kembali lagi besok!');
+    }
+
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 120 * 1000); // 120 seconds expiry
+    const expiresAt = new Date(now.getTime() + 180 * 1000); // 180 seconds expiry
 
     const session = await prisma.gameSession.create({
       data: {
@@ -36,6 +78,7 @@ router.post('/start', requireAuth, async (req, res) => {
     return sendSuccess(res, {
       gameSessionId: session.id,
       expiresAt: session.expiresAt,
+      dailyTicketAvailable: true,
     }, 201);
   } catch (error) {
     console.error('POST /game/start error:', error);
@@ -46,7 +89,7 @@ router.post('/start', requireAuth, async (req, res) => {
 // 22. POST /api/game/claim-reward
 router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async (req, res) => {
   try {
-    const { gameSessionId, score } = req.body;
+    const { gameSessionId, score, rarityTier } = req.body;
     const now = new Date();
 
     const result = await prisma.$transaction(async (tx) => {
@@ -63,18 +106,13 @@ router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async
         throw new ApiError(400, 'SESSION_EXPIRED', 'Sesi permainan telah kedaluwarsa.');
       }
 
-      // 2. Duration check (min 25 seconds for a 30s game)
+      // 2. Duration check (min 3 seconds anti-exploit check)
       const durationMs = now.getTime() - new Date(session.startedAt).getTime();
-      if (durationMs < 25000) {
-        throw new ApiError(400, 'INVALID_GAME_DURATION', 'Durasi bermain terlalu singkat untuk klaim voucher. Minimal 25 detik.');
+      if (durationMs < 3000) {
+        throw new ApiError(400, 'INVALID_GAME_DURATION', 'Durasi bermain terlalu singkat untuk klaim voucher.');
       }
 
-      // 3. Score cap check (100 <= score <= 600)
-      if (score < 100 || score > 600) {
-        throw new ApiError(400, 'IMPOSSIBLE_SCORE', 'Skor tidak memenuhi kualifikasi reward (wajib antara 100 dan 600 poin).');
-      }
-
-      // 4. Daily limit check (max 3 claims per day WIB)
+      // 3. Daily limit check (max 1 claim per day WIB - FR-34)
       const todayWib = getTodayWib();
       const dailyCount = await tx.gameReward.count({
         where: {
@@ -83,22 +121,39 @@ router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async
         },
       });
 
-      if (dailyCount >= 3) {
-        throw new ApiError(429, 'DAILY_VOUCHER_LIMIT_REACHED', 'Batas maksimal harian klaim voucher game (3x per hari) telah tercapai.');
+      if (dailyCount >= 1) {
+        throw new ApiError(429, 'DAILY_VOUCHER_LIMIT_REACHED', 'Batas maksimal harian klaim voucher game (1 tiket per hari WIB) telah tercapai.');
       }
 
-      // 5. Calculate discount amount based on score
-      let discountAmount = 15000;
-      if (score >= 400) {
-        discountAmount = 50000;
-      } else if (score >= 250) {
-        discountAmount = 25000;
+      // 4. Determine rarity tier and discount amount (FR-32 & FR-33)
+      let tier = rarityTier;
+      if (!tier) {
+        if (score !== undefined) {
+          tier = score >= 400 ? 'GRAIL' : score >= 250 ? 'RARE' : 'COMMON';
+        } else {
+          // Weighted random fallback: 60% COMMON, 30% RARE, 10% GRAIL
+          const rand = Math.random();
+          tier = rand < 0.60 ? 'COMMON' : rand < 0.90 ? 'RARE' : 'GRAIL';
+        }
       }
 
+      let discountAmount = 10000;
+      let finalScore = score ?? (tier === 'GRAIL' ? 500 : tier === 'RARE' ? 300 : 150);
       const voucherSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const voucherCode = `THRIFT-${Math.round(discountAmount / 1000)}K-${voucherSuffix}`;
+      let voucherCode = '';
 
-      // 6. Mark session used & create GameReward
+      if (tier === 'GRAIL') {
+        discountAmount = 50000; // 25% discount cap
+        voucherCode = `GRAIL-25PCT-${voucherSuffix}`;
+      } else if (tier === 'RARE') {
+        discountAmount = 25000; // Voucher 25k + Free Ongkir
+        voucherCode = `RARE-25K-${voucherSuffix}`;
+      } else {
+        discountAmount = 10000; // Voucher 10k
+        voucherCode = `COMMON-10K-${voucherSuffix}`;
+      }
+
+      // 5. Mark session used & create GameReward
       await tx.gameSession.update({
         where: { id: session.id },
         data: { isUsed: true },
@@ -107,7 +162,7 @@ router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async
       const reward = await tx.gameReward.create({
         data: {
           userId: req.user.id,
-          score,
+          score: finalScore,
           voucherCode,
           discountAmount,
           isClaimed: false,
@@ -123,6 +178,14 @@ router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async
           discountAmount: Number(reward.discountAmount),
           claimedDayWib: reward.claimedDayWib,
           score: reward.score,
+          rarityTier: tier,
+          badge: tier === 'GRAIL' ? 'Grail Hunter' : null,
+          freeShipping: tier === 'RARE',
+          perks: tier === 'GRAIL'
+            ? 'Diskon 25% + Badge Profil "Grail Hunter"'
+            : tier === 'RARE'
+              ? 'Voucher Rp 25.000 + Kupon Bebas Ongkir'
+              : 'Voucher Diskon Rp 10.000',
         },
       };
     });

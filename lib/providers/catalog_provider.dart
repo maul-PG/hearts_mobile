@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
+import '../core/services/notification_service.dart';
+import '../core/utils/currency_converter.dart';
 
 class CatalogProvider with ChangeNotifier {
   List<Map<String, dynamic>> _products = [];
@@ -117,6 +119,34 @@ class CatalogProvider with ChangeNotifier {
         // Offline Caching (FR-07): Cache first 20 products
         final cacheList = list.take(20).toList();
         await HiveService.saveCatalogCache(cacheList);
+
+        // Price Drop Alert for Wishlist Holders (FR-56)
+        final wishlist = HiveService.getWishlist();
+        if (wishlist.isNotEmpty) {
+          bool updatedWishlist = false;
+          for (final product in list) {
+            final pid = product['id'];
+            final freshPrice = (product['priceIdr'] as num?)?.toDouble();
+            if (pid == null || freshPrice == null) continue;
+
+            final idx = wishlist.indexWhere((w) => w['id'] == pid);
+            if (idx != -1) {
+              final oldPrice = (wishlist[idx]['priceIdr'] as num?)?.toDouble() ?? 0.0;
+              if (freshPrice < oldPrice) {
+                final diff = oldPrice - freshPrice;
+                await NotificationService.showInstantNotification(
+                  title: '🔥 Penurunan Harga!',
+                  body: '${product['title']} turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
+                );
+                wishlist[idx] = Map<String, dynamic>.from(wishlist[idx])..['priceIdr'] = freshPrice;
+                updatedWishlist = true;
+              }
+            }
+          }
+          if (updatedWishlist) {
+            await HiveService.saveWishlist(wishlist);
+          }
+        }
       }
     } catch (e) {
       // Offline fallback: load cached products from Hive

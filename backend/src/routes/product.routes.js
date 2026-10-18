@@ -1,4 +1,5 @@
 const express = require('express');
+const multer = require('multer');
 const { z } = require('zod');
 const prisma = require('../config/prisma');
 const { sendSuccess, sendError } = require('../utils/response.util');
@@ -9,6 +10,21 @@ const { createGenesisBlockData } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
 
 const router = express.Router();
+
+const uploadListingImages = (req, res, next) => {
+  upload.fields([
+    { name: 'images', maxCount: 5 },
+    { name: 'image', maxCount: 1 },
+  ])(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_UNEXPECTED_FILE') {
+        return sendError(res, 400, 'UPLOAD_LIMIT_EXCEEDED', 'Maksimal 5 foto yang diperbolehkan.');
+      }
+      return sendError(res, 400, 'UPLOAD_ERROR', err.message || 'Gagal mengupload gambar.');
+    }
+    next();
+  });
+};
 
 const relistSchema = z.object({
   priceIdr: z.number().positive('Harga harus lebih dari 0'),
@@ -23,9 +39,17 @@ const syncCartSchema = z.object({
 // 8. GET /api/products
 router.get('/', async (req, res) => {
   try {
-    const { search, category, size, sort, lat, lng } = req.query;
+    const { search, category, size, sort, lat, lng, status } = req.query;
 
     const where = {};
+
+    if (status === 'ALL') {
+      // no status filter, display all products
+    } else if (status) {
+      where.status = status;
+    } else {
+      where.status = 'AVAILABLE';
+    }
 
     if (category && category !== 'All') {
       where.category = category;
@@ -58,7 +82,11 @@ router.get('/', async (req, res) => {
           select: {
             id: true,
             username: true,
+            fullName: true,
             avatarUrl: true,
+            isKycVerified: true,
+            isVacationMode: true,
+            vacationMessage: true,
           },
         },
       },
@@ -81,6 +109,7 @@ router.get('/', async (req, res) => {
         size: p.size,
         conditionRating: p.conditionRating,
         imageUrl: p.imageUrl,
+        imageUrls: (p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls : [p.imageUrl],
         styleTags: p.styleTags,
         isTimedDrop: p.isTimedDrop,
         dropTimeUtc: p.dropTimeUtc,
@@ -126,7 +155,11 @@ router.get('/random-roulette', requireAuth, async (req, res) => {
           select: {
             id: true,
             username: true,
+            fullName: true,
             avatarUrl: true,
+            isKycVerified: true,
+            isVacationMode: true,
+            vacationMessage: true,
           },
         },
       },
@@ -149,6 +182,7 @@ router.get('/random-roulette', requireAuth, async (req, res) => {
         size: chosen.size,
         conditionRating: chosen.conditionRating,
         imageUrl: chosen.imageUrl,
+        imageUrls: (chosen.imageUrls && chosen.imageUrls.length > 0) ? chosen.imageUrls : [chosen.imageUrl],
         styleTags: chosen.styleTags,
         isTimedDrop: chosen.isTimedDrop,
         dropTimeUtc: chosen.dropTimeUtc,
@@ -159,6 +193,63 @@ router.get('/random-roulette', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('GET /products/random-roulette error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memproses Shake Roulette.');
+  }
+});
+
+// 9b. GET /api/products/my-listings (FR-63: Seller My Listings)
+router.get('/my-listings', requireAuth, async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    const where = {
+      sellerId: req.user.id,
+    };
+
+    if (status && ['AVAILABLE', 'IN_ESCROW', 'SOLD'].includes(status.toUpperCase())) {
+      where.status = status.toUpperCase();
+    }
+
+    const products = await prisma.product.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        seller: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatarUrl: true,
+            isKycVerified: true,
+          },
+        },
+      },
+    });
+
+    const formatted = products.map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      category: p.category,
+      size: p.size,
+      conditionRating: p.conditionRating,
+      priceIdr: Number(p.priceIdr),
+      imageUrl: p.imageUrl,
+      imageUrls: (p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls : [p.imageUrl],
+      styleTags: p.styleTags,
+      isTimedDrop: p.isTimedDrop,
+      dropTimeUtc: p.dropTimeUtc,
+      status: p.status,
+      createdAt: p.createdAt,
+      seller: p.seller,
+    }));
+
+    return sendSuccess(res, {
+      products: formatted,
+      total: formatted.length,
+    });
+  } catch (error) {
+    console.error('GET /products/my-listings error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat barang jualan saya.');
   }
 });
 
@@ -176,8 +267,19 @@ router.get('/:id', async (req, res) => {
             username: true,
             fullName: true,
             avatarUrl: true,
+            isKycVerified: true,
             latitude: true,
             longitude: true,
+            isVacationMode: true,
+            vacationMessage: true,
+          },
+        },
+        reviews: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            reviewer: {
+              select: { id: true, username: true, fullName: true, avatarUrl: true },
+            },
           },
         },
         blockchain: {
@@ -190,10 +292,32 @@ router.get('/:id', async (req, res) => {
       return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Produk tidak ditemukan.');
     }
 
+    // Get seller aggregate rating
+    const sellerReviewAgg = await prisma.review.aggregate({
+      where: { sellerId: product.sellerId },
+      _avg: { rating: true },
+      _count: { rating: true },
+    });
+
+    const sellerRating = sellerReviewAgg._avg.rating
+      ? Number(sellerReviewAgg._avg.rating.toFixed(1))
+      : 5.0;
+    const totalSellerReviews = sellerReviewAgg._count.rating || 0;
+
     return sendSuccess(res, {
       product: {
         ...product,
         priceIdr: Number(product.priceIdr),
+        imageUrls: (product.imageUrls && product.imageUrls.length > 0) ? product.imageUrls : [product.imageUrl],
+        seller: {
+          ...product.seller,
+          sellerRating,
+          totalReviews: totalSellerReviews,
+        },
+        reviews: product.reviews.map((r) => ({
+          ...r,
+          reviewer: r.reviewer,
+        })),
         blockchain: product.blockchain.map((b) => ({
           ...b,
           priceIdr: Number(b.priceIdr),
@@ -207,7 +331,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // 11. POST /api/products
-router.post('/', requireAuth, upload.single('image'), async (req, res) => {
+router.post('/', requireAuth, uploadListingImages, async (req, res) => {
   try {
     const {
       title,
@@ -238,9 +362,36 @@ router.post('/', requireAuth, upload.single('image'), async (req, res) => {
       parsedTags = styleTags;
     }
 
-    const imageUrl = req.file
-      ? `/uploads/${req.file.filename}`
-      : req.body.imageUrl || 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800';
+    let uploadedFiles = [];
+    if (req.files) {
+      if (Array.isArray(req.files.images)) {
+        uploadedFiles.push(...req.files.images);
+      }
+      if (Array.isArray(req.files.image)) {
+        uploadedFiles.push(...req.files.image);
+      }
+    } else if (req.file) {
+      uploadedFiles.push(req.file);
+    }
+
+    let imageUrls = [];
+    if (uploadedFiles.length > 0) {
+      imageUrls = uploadedFiles.map((f) => `/uploads/${f.filename}`);
+    } else if (req.body.imageUrls) {
+      try {
+        imageUrls = typeof req.body.imageUrls === 'string'
+          ? JSON.parse(req.body.imageUrls)
+          : req.body.imageUrls;
+      } catch (e) {
+        imageUrls = [req.body.imageUrls];
+      }
+    } else if (req.body.imageUrl) {
+      imageUrls = [req.body.imageUrl];
+    } else {
+      imageUrls = ['https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800'];
+    }
+
+    const imageUrl = imageUrls[0];
 
     const numericPrice = parseFloat(priceIdr);
     if (isNaN(numericPrice) || numericPrice <= 0) {
@@ -261,6 +412,7 @@ router.post('/', requireAuth, upload.single('image'), async (req, res) => {
           conditionRating,
           priceIdr: numericPrice,
           imageUrl,
+          imageUrls,
           styleTags: parsedTags,
           isTimedDrop: isDrop,
           dropTimeUtc: dropTime,
@@ -356,6 +508,108 @@ router.post('/:id/relist', requireAuth, validateBody(relistSchema), async (req, 
   } catch (error) {
     console.error('POST /products/:id/relist error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mere-list produk.');
+  }
+});
+
+// 12b. PUT /api/products/:id (FR-56: Update product details / Price Drop)
+router.put('/:id', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { priceIdr, title, description, conditionRating } = req.body;
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!product) {
+      return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+
+    if (product.sellerId !== req.user.id) {
+      return sendError(res, 403, 'FORBIDDEN', 'Hanya penjual produk yang berhak memperbarui informasi produk.');
+    }
+
+    const oldPrice = Number(product.priceIdr);
+    const updateData = {};
+    let priceDropped = false;
+    let newPrice = oldPrice;
+
+    if (priceIdr !== undefined && priceIdr !== null) {
+      const parsed = parseFloat(priceIdr);
+      if (isNaN(parsed) || parsed <= 0) {
+        return sendError(res, 400, 'VALIDATION_ERROR', 'Harga produk tidak valid.');
+      }
+      updateData.priceIdr = parsed;
+      newPrice = parsed;
+      if (newPrice < oldPrice) {
+        priceDropped = true;
+      }
+    }
+
+    if (title && title.trim()) updateData.title = title.trim();
+    if (description && description.trim()) updateData.description = description.trim();
+    if (conditionRating) updateData.conditionRating = conditionRating;
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: updateData,
+    });
+
+    return sendSuccess(res, {
+      product: {
+        ...updated,
+        priceIdr: Number(updated.priceIdr),
+      },
+      priceDropped,
+      oldPrice,
+      newPrice,
+      dropAmount: priceDropped ? oldPrice - newPrice : 0,
+    });
+  } catch (error) {
+    console.error('PUT /products/:id error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memperbarui produk.');
+  }
+});
+
+// 12c. DELETE /api/products/:id (FR-63: Delete Product Listing)
+router.delete('/:id', requireAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!product) {
+      return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+
+    if (product.sellerId !== req.user.id) {
+      return sendError(res, 403, 'FORBIDDEN', 'Hanya penjual produk yang berhak menghapus produk ini.');
+    }
+
+    if (product.status !== 'AVAILABLE') {
+      return sendError(
+        res,
+        400,
+        'CANNOT_DELETE_ACTIVE_OR_SOLD_PRODUCT',
+        'Tidak dapat menghapus produk yang sedang dalam transaksi atau telah terjual.'
+      );
+    }
+
+    await prisma.product.delete({
+      where: { id },
+    });
+
+    console.log(`[DELETE_PRODUCT] Product ${id} ("${product.title}") deleted by seller ${req.user.id}`);
+
+    return sendSuccess(res, {
+      message: 'Produk berhasil dihapus dari etalase.',
+      id,
+    });
+  } catch (error) {
+    console.error('DELETE /products/:id error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menghapus produk dari etalase.');
   }
 });
 

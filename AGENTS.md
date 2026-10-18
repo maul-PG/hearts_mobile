@@ -66,7 +66,7 @@ For every non-trivial task, follow this exact loop:
   - **Mobile:** Feature-First / Layered Architecture:
     - `lib/core/` — Constants (`api_constants.dart`), Services (`api_service.dart`, `hive_service.dart`, `biometric_service.dart`, `location_service.dart`, `notification_service.dart`, `sync_service.dart`), Theme (`app_theme.dart` matching Vestiaire Collective design tokens), Utils (`currency_converter.dart`, `time_converter.dart`).
     - `lib/providers/` — ChangeNotifier Providers (`auth_provider.dart`, `catalog_provider.dart`, `cart_wishlist_provider.dart`, `wallet_order_provider.dart`, `connectivity_provider.dart`).
-    - `lib/screens/` — Modular screens by tab (`tab1_explore/`, `tab2_hub/`, `tab3_sell/`, `tab4_pam_feedback/`, `tab5_profile/`, `auth/`).
+    - `lib/screens/` — Clean Feature-First modular screens (`catalog/`, `hub/`, `sell/`, `feedback/`, `profile/`, `auth/`).
     - `lib/widgets/` — Shared reusable widgets (`offline_banner.dart`, etc.).
   - **Backend:** Modular Route-Controller-Service-Middleware:
     - `backend/src/routes/` — Endpoint definitions (`auth`, `product`, `ai`, `game`, `pam`, `user`, `utils`).

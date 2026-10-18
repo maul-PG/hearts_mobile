@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/offline_banner.dart';
-import 'tab1_explore/explore_screen.dart';
-import 'tab2_hub/hub_screen.dart';
-import 'tab3_sell/sell_product_screen.dart';
-import 'tab4_pam_feedback/pam_feedback_screen.dart';
-import 'tab5_profile/profile_screen.dart';
+import 'catalog/explore_screen.dart';
+import 'hub/hub_screen.dart';
+import 'sell/sell_product_screen.dart';
+import 'feedback/pam_feedback_screen.dart';
+import 'profile/profile_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});

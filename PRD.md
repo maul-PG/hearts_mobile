@@ -84,11 +84,11 @@ hearts-collective/
         └── screens/
             ├── auth/               # LoginScreen, RegisterScreen, BiometricLockScreen
             ├── main_nav_screen.dart# 5-Tab Persistent BottomNavigationBar
-            ├── tab1_explore/       # ExploreScreen, ProductDetailScreen (Gyroscope Tilt), CheckoutSheet
-            ├── tab2_hub/           # HubScreen (LBS Radar Map, Shake Roulette, AI Stylist, Thrift Catch Game)
-            ├── tab3_sell/          # SellProductScreen (Image Compress, AI Generator, Timed Drop Picker)
-            ├── tab4_pam_feedback/  # PamFeedbackScreen (Offline Hive CRUD + PostgreSQL Last-Write-Wins Sync)
-            └── tab5_profile/       # ProfileScreen (Avatar, Hearts Pay Ledger, Wishlist, Orders/Relist, Logout)
+            ├── catalog/            # ExploreScreen, ProductDetailScreen (Gyroscope Tilt), CheckoutSheet
+            ├── hub/                # HubScreen (LBS Radar Map, Shake Roulette, AI Stylist, Vintage Mystery Vault)
+            ├── sell/               # SellProductScreen (Image Compress, AI Generator, Timed Drop Picker)
+            ├── feedback/           # PamFeedbackScreen (Offline Hive CRUD + PostgreSQL Last-Write-Wins Sync)
+            └── profile/            # ProfileScreen (Avatar, Hearts Pay Ledger, Wishlist, Orders/Relist, Logout)
 ```
 
 ---
@@ -179,10 +179,15 @@ Seluruh desain visual, warna, tipografi, dan gaya komponen antarmuka aplikasi **
   - Menampilkan visual mesin *roulette* / gantungan baju interaktif dan indikator kekuatan guncangan ($m/s^2$). Saat pengguna menggoyangkan ponsel ($\ge 15\text{ m/s}^2$, *debounce* 1500ms), aplikasi memanggil `GET /api/products/random-roulette` dan memunculkan *modal card* produk *Hidden Gem*.
 - **Sub-Tab 3: AI Personal Thrift Stylist Chatbot (Gemini LLM):**
   - Antarmuka *chat bubble* tempat pembeli mengetik pertanyaan gaya busana. Memanggil `POST /api/ai/stylist-chat` dan menampilkan balasan teks AI beserta kartu produk katalog yang direkomendasikan (bisa langsung diklik ke halaman detail).
-- **Sub-Tab 4: Mini-Game 2D "Thrift Catch: Vintage Hunter":**
-  - Kanvas permainan berdurasi 30 detik. Saat menekan tombol *"Mulai Main"*, aplikasi wajib memanggil `POST /api/game/start` untuk mendapatkan `gameSessionToken`.
-  - Pemain menggeser keranjang di bawah layar untuk menangkap baju vintage (+10 poin) dan menghindari baju berjamur (-15 poin).
-  - Saat waktu habis dan skor $\ge 100$, tombol *"Klaim Voucher Diskon"* mengirimkan `{ gameSessionToken, score }` ke `POST /api/game/claim-reward` dan memicu notifikasi lokal.
+- **Sub-Tab 4: Mini-Game Imersif "Vintage Mystery Vault / Gacha Unboxing":**
+  - Permainan pembuka brankas arsip vintage (*Mystery Vault Unboxing*) menggantikan game tangkap kotak 2D yang membosankan.
+  - Saat menekan *"Buka Brankas Vault"*, aplikasi memanggil `POST /api/game/start` untuk validasi kuota 1 tiket harian WIB dan mengambil `gameSessionToken`.
+  - **Mekanisme Interaksi Hibrida (Gyro & Touch Dial):** Pemain memutar kenop brankas kombinasi (*safe dial*) dengan sensor Gyroscope (memiringkan HP) atau gesture putaran jari pada dial layar dengan efek suara *click* getaran haptik presisi.
+  - **Animasi Unboxing & Rarity Tier Drops:** Saat kombinasi terbuka, brankas memancarkan kilau partikel dengan 3 tingkatan hadiah acak:
+    1. *Common Drop (Peluang 60%):* Voucher Diskon Rp 10.000.
+    2. *Rare Drop (Peluang 30%):* Voucher Diskon Rp 25.000 + Kupon Bebas Ongkir.
+    3. *Grail / Ultra-Rare Drop (Peluang 10%):* Voucher Diskon 25% + Badge Profil Eksklusif "Grail Hunter".
+  - Klaim hadiah mengirimkan `{ gameSessionToken, rarityTier }` ke `POST /api/game/claim-reward` dan memicu notifikasi lokal perayaan.
 
 #### D. Tab 3 — `SellProductScreen`
 - **Komponen Utama:** Pemilih foto kamera/galeri (`image_picker` + kompresi `flutter_image_compress` $\le 500\text{ KB}$), input Judul, Kategori, Ukuran, Kondisi, Brand, dan tombol **"✨ Generate Deskripsi & Harga dengan AI"** (`POST /api/ai/generate-listing`).
@@ -393,6 +398,89 @@ model PamFeedback {
 
   @@index([userId])
   @@map("pam_feedbacks")
+}
+
+// ==========================================
+// MILESTONE 6: REAL C2C EXTENSION MODELS
+// ==========================================
+
+model UserAddress {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  label        String   @db.VarChar(50) // Rumah, Kantor, Kos
+  recipient    String   @db.VarChar(120)
+  phone        String   @db.VarChar(25)
+  province     String   @db.VarChar(100)
+  city         String   @db.VarChar(100)
+  district     String   @db.VarChar(100)
+  postalCode   String   @map("postal_code") @db.VarChar(10)
+  street       String
+  isDefault    Boolean  @default(false) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_addresses")
+}
+
+model ChatConversation {
+  id           String        @id @default(uuid()) @db.Uuid
+  productId    String?       @map("product_id") @db.Uuid
+  buyerId      String        @map("buyer_id") @db.Uuid
+  sellerId     String        @map("seller_id") @db.Uuid
+  lastMessage  String?       @map("last_message")
+  lastSenderId String?       @map("last_sender_id") @db.Uuid
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  buyer        User          @relation("BuyerConversations", fields: [buyerId], references: [id])
+  seller       User          @relation("SellerConversations", fields: [sellerId], references: [id])
+  messages     ChatMessage[]
+
+  @@unique([buyerId, sellerId, productId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  senderId       String           @map("sender_id") @db.Uuid
+  messageType    String           @default("TEXT") @map("message_type") @db.VarChar(20) // TEXT, OFFER, IMAGE
+  content        String
+  offerPriceIdr  Decimal?         @map("offer_price_idr") @db.Decimal(15, 2)
+  offerStatus    String?          @map("offer_status") @db.VarChar(20) // PENDING, ACCEPTED, DECLINED
+  isRead         Boolean          @default(false) @map("is_read")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User             @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@map("chat_messages")
+}
+
+model ProductReview {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @unique @map("order_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  reviewerId  String   @map("reviewer_id") @db.Uuid
+  sellerId    String   @map("seller_id") @db.Uuid
+  rating      Int      // 1 to 5
+  comment     String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+  reviewer    User     @relation("BuyerReviews", fields: [reviewerId], references: [id])
+  seller      User     @relation("SellerReviews", fields: [sellerId], references: [id])
+
+  @@index([sellerId])
+  @@index([productId])
+  @@map("product_reviews")
 }
 ```
 
@@ -696,9 +784,9 @@ Tabel referensi mandiri (*self-contained*) ini memastikan setiap kode **FR-01 s.
 | **FR-29** | Pencetakan Blok Awal Produk (Genesis Block #0) | `createGenesisBlockData` saat `POST /api/products` | M1/M2 & M4 (UI) |
 | **FR-30** | Pencetakan Blok Perpindahan Kepemilikan (Block #n) | Dicetak saat `POST /api/orders/:id/complete` | M2 (API) & M4 (UI) |
 | **FR-31** | Verifikasi Integritas Rantai Blok (Verify Chain) | `GET /api/blockchain/:productId/verify` (`VERIFIED`/`TAMPERED`) | M1/M2 & M4 (UI) |
-| **FR-32** | Permainan Interaktif 2D "Thrift Catch" | `StatefulWidget` Game Loop 30 detik di Tab 2 | M5 |
-| **FR-33** | Penukaran Skor Permainan Menjadi Kupon Diskon | `POST /api/game/start` & `POST /api/game/claim-reward` | M2 (API) & M5 (UI) |
-| **FR-34** | Pembatasan Kuota Harian & Validasi Anti-Exploit | Durasi $\ge 25\text{s}$, Skor $\le 600$, Maks 3/hari WIB, Diskon $\le 25\%$ | M2 (API) & M5 (UI) |
+| **FR-32** | Vintage Mystery Vault / Gacha Unboxing Game | Gyro/Touch dial combo + 3 Tier Rarity Drop di Tab 2 | M5 |
+| **FR-33** | Penukaran Hadiah Mystery Vault (Voucher & Badge) | `POST /api/game/start` & `POST /api/game/claim-reward` | M2 (API) & M5 (UI) |
+| **FR-34** | Pembatasan Kuota Vault Harian & Anti-Exploit | 1 Tiket Vault / Hari WIB, Verifikasi Token Sesi Server | M2 (API) & M5 (UI) |
 | **FR-35** | Notifikasi Pengingat Jadwal Timed Vintage Drop | `NotificationService.scheduleDropNotification` (-5 menit) | M3 (Init) & M4 (UI) |
 | **FR-36** | Notifikasi Transaksi Escrow & Sertifikat Blockchain | `NotificationService.showInstantNotification` | M3 (Init), M4, & M5 |
 | **FR-37** | Bilah Navigasi Bawah (Bottom Navigation Bar) 5 Menu | `MainNavScreen` (Explore, Hub, Jual, Saran PAM, Profil) | M3 |
@@ -706,3 +794,156 @@ Tabel referensi mandiri (*self-contained*) ini memastikan setiap kode **FR-01 s.
 | **FR-39** | Pengelolaan Saran & Kesan Mata Kuliah PAM | `pam_and_game_box` Hive + `POST /api/pam-feedback/sync` | M2 (API) & M5 (UI) |
 | **FR-40** | Indikator Status Jaringan Daring & Luring | `ConnectivityProvider` + Global Offline Banner | M3 |
 | **FR-41** | Riwayat Transaksi & Kartu Digital Garment Passport | `HologramPassportCard` di Detail Produk & Riwayat Pesanan | M4 |
+| **FR-42** | Registrasi No. HP & Verifikasi OTP Pop-up Instan | `POST /api/auth/otp/send` + Local Push Notification + Zod Phone Regex | M6 |
+| **FR-43** | Verifikasi Identitas Penjual (KYC KTP) via Gemini AI | `POST /api/users/kyc/verify` (AI OCR KTP) + Centang Biru Penjual | M6 |
+| **FR-44** | Pemulihan Akun & Lupa Kata Sandi via OTP | `POST /api/auth/password/reset` (Verifikasi OTP 6 digit) | M6 |
+| **FR-45** | Autentikasi Cepat Google Sign-In Simulator | `POST /api/auth/google-login` (Auto-fill profil & token instant) | M6 |
+| **FR-46** | In-App C2C Chat Engine Langsung Pembeli-Penjual | `GET/POST /api/chat` + Tabel `conversations` & `messages` | M6 |
+| **FR-47** | Negosiasi & Tawar Harga Produk (Make an Offer) | Endpoint tawaran harga di chat + tombol "Terima/Tolak" penjual | M6 |
+| **FR-48** | Buku Alamat Terintegrasi API Wilayah Indonesia | Free Open API Emsifa (Provinsi, Kota, Kecamatan) + Kode Pos | M6 |
+| **FR-49** | Kurir Logistik Multi-Opsi & Estimasi Ongkir Jarak | Kalkulasi JNE, SiCepat, atau COD Lokal pada `CheckoutSheet` | M6 |
+| **FR-50** | Siklus Pengiriman Resi & Status Lengkap Escrow | Transisi `PAID_IN_ESCROW` $\to$ `SHIPPED` (Input Resi) $\to$ `COMPLETED` | M6 |
+| **FR-51** | Payment Gateway Simulator (QRIS Scannable & VA) | Integrasi QRServer API + Virtual Account BCA/Mandiri + Timer 15m | M6 |
+| **FR-52** | Pusat Resolusi Komplain & Pembekuan Escrow | Tombol `Ajukan Sengketa` saat barang cacat $\to$ Status `DISPUTED` | M6 |
+| **FR-53** | Ulasan & Reputasi Bintang Transaksi C2C | Rating 1-5 bintang + komentar ulasan penjual pasca pesanan selesai | M6 |
+| **FR-54** | Animasi Roda Putar Roulette Hibrida & Haptic | Wheel of Fortune grafis + haptic tick + tombol putar manual | M6 |
+| **FR-55** | Shader Hologram 3D Reflektif Garment Passport | Transformasi matriks 3D & efek foil gradien saat HP dimiringkan | M6 |
+| **FR-56** | Notifikasi Penurunan Harga (Price Drop Alert) | Push notification otomatis ke semua akun yang me-wishlist produk | M6 |
+| **FR-57** | Tawar Balik (Counter-Offer) & Filter Lowball | Penjual tawar balik + auto-decline tawaran di bawah ambang batas | M6 |
+| **FR-58** | Beli Borongan Hemat Ongkir (Bundle & Save) | Multi-item checkout dari 1 seller: 1x ongkir + diskon kombo 10% | M6 |
+| **FR-59** | Bukti Pengepakan Sebelum Kirim (Packing Proof) | Wajib unggah 1 foto paket terbungkus sebelum input nomor resi | M6 |
+| **FR-60** | Mode Libur Toko Penjual (Seller Vacation Mode) | Sakelar profil: bekukan tombol checkout sementara + pengumuman | M6 |
+
+---
+
+## 10. Milestone 6: Real-World C2C Marketplace Maturity & Trust Architecture (FR-42 to FR-60)
+
+Bagian ini mendefinisikan spesifikasi detail dari **19 Kebutuhan Fungsional Lanjutan (FR-42 s.d. FR-60)** yang mengangkat aplikasi dari prototype akademik menjadi **Marketplace C2C Nyata** berstandar industri dengan pilar *Trust, Safety, Communication, dan Humanized Experience*.
+
+### 10.1 Pilar Kepercayaan & Identitas (Trust & Identity)
+- **FR-42 (Registrasi No. HP & OTP Push Simulator):**
+  - Input form pendaftaran mewajibkan nomor ponsel berformat Indonesia (`+62` atau `08...`).
+  - Saat pendaftaran, backend men-generate 6-digit cryptographic OTP acak dengan masa berlaku 5 menit.
+  - Untuk kenyamanan uji coba di perangkat fisik tanpa biaya SMS gateway berbayar, OTP ditembakkan langsung ke layar ponsel penguji via `NotificationService.showInstantNotification` ("*Kode OTP Verifikasi Hearts Collective Anda: XXXXXX*").
+- **FR-43 (Verifikasi Seller KYC via Gemini AI Vision):**
+  - Penjual dapat mengunggah foto kartu identitas (KTP/Passport) di tab Profil.
+  - Backend memanggil Google Gemini Vision (`@google/genai`) untuk mengekstrak dan memverifikasi keabsahan dokumen (deteksi NIK dan nama).
+  - Akun yang terverifikasi mendapatkan **Trust Badge "Centang Biru / Verified Seller"** di profil dan kartu katalog produk.
+- **FR-44 (Lupa Kata Sandi & Pemulihan Akun via OTP):**
+  - Alur reset password di LoginScreen: Masukkan email/no HP $\to$ terima OTP $\to$ input kata sandi baru $\to$ perbarui hash bcrypt di database.
+- **FR-45 (Social Sign-in Google Simulator):**
+  - Tombol *"Lanjutkan dengan Google"* di Login & Register screen yang mensimulasikan login satu sentuhan dengan profil terstandarisasi.
+
+### 10.2 Pilar Komunikasi & Transaksi C2C (Communication & Negotiation)
+- **FR-46 (In-App C2C Chat Engine):**
+  - Pembeli dapat mengetuk tombol *"Tanya Penjual"* di `ProductDetailScreen` untuk langsung membuka ruang percakapan dengan penjual barang tersebut.
+  - Riwayat obrolan tersimpan persisten di PostgreSQL (`ChatConversation` & `ChatMessage`).
+  - Menampilkan ringkasan kartu produk di bagian atas obrolan (*pinned product preview*), timestamp pesan, dan badge jumlah pesan belum dibaca.
+- **FR-47 (Fitur Tawar Menawar Harga / Make an Offer):**
+  - Di dalam ruang obrolan, pembeli dapat mengirimkan tawaran harga resmi (misal: Produk Rp 500.000 ditawar Rp 420.000).
+  - Penjual memiliki tombol aksi interaktif: *"Terima Tawaran"* atau *"Tolak"*.
+  - Jika diterima, status pesanan dapat langsung diarahkan ke *Checkout Sheet* dengan harga diskon yang telah disepakati.
+
+### 10.3 Pilar Logistik & Pengiriman Manusiawi (Logistics & Shipping)
+- **FR-48 (Buku Alamat Terintegrasi API Wilayah Indonesia):**
+  - Mengintegrasikan API Publik terbuka bebas biaya (`https://emsifa.github.io/api-wilayah-indonesia/`).
+  - Pembeli memilih Provinsi $\to$ Kabupaten/Kota $\to$ Kecamatan secara bertingkat, lalu memasukkan alamat jalan detail dan kode pos.
+  - Alamat pengiriman tersimpan di database dan otomatis terpilih saat checkout.
+- **FR-49 (Kurir Logistik Multi-Opsi & Dynamic Shipping Cost):**
+  - Pada `CheckoutSheet`, pembeli dapat memilih jenis pengiriman:
+    1. *Reguler (JNE / SiCepat)*: Estimasi 2-3 hari.
+    2. *Instant / Same-Day (GoSend / GrabExpress)*: Untuk seller dalam satu kota.
+    3. *Safe COD / Local Pickup*: Gratis ongkir, bertransaksi di Safe COD Spot terverifikasi LBS.
+  - Ongkos kirim otomatis ditambahkan ke total kalkulasi pembayaran escrow.
+- **FR-50 (Siklus Pengiriman Resi & Lifecycle Escrow Lengkap):**
+  - Transisi status transaksi diperjelas menjadi 4 tahap aman:
+    1. `PAID_IN_ESCROW`: Pembeli telah membayar, dana ditahan di Hearts Pay Escrow.
+    2. `SHIPPED`: Penjual menginput nomor resi pengiriman kurir (misal: `JNE-8829104921`).
+    3. `COMPLETED`: Pembeli menerima barang dan menekan *"Konfirmasi Terima Barang"*, dana escrow dicairkan ke saldo penjual (`ESCROW_RELEASE`) dan Blok Kepemilikan Blockchain dicetak.
+    4. `DISPUTED`: Pembeli melaporkan barang tidak sesuai sebelum batas waktu konfirmasi.
+
+### 10.4 Pilar Transparansi Finansial & Perlindungan Pembeli
+- **FR-51 (Payment Gateway Simulator dengan Scannable QRIS & Virtual Account):**
+  - Alur Top-Up dompet Hearts Pay tidak lagi otomatis masuk begitu saja, melainkan memunculkan antarmuka simulator payment gateway:
+    - *QRIS Dinamis*: Dihasilkan via API QRServer publik dengan payload nominal asli yang dapat di-scan aplikasi e-wallet.
+    - *Virtual Account (BCA / Mandiri / BRI)*: Menampilkan nomor VA 16-digit unik dengan tombol copy clipboard dan batas waktu pembayaran 15 menit.
+    - Tombol *"Simulasikan Pembayaran Berhasil"* untuk menguji alur verifikasi webhook.
+- **FR-52 (Pusat Resolusi Sengketa / Dispute Management):**
+  - Jika barang yang diterima rusak, palsu, atau tidak terkirim, pembeli dapat mengetuk *"Ajukan Komplain"*.
+  - Status pesanan berubah menjadi `DISPUTED`, dana escrow otomatis dibekukan dan tidak dapat dicairkan penjual sampai ada kesepakatan solusi (retur atau refund otomatis `ESCROW_REFUND`).
+- **FR-53 (Sistem Ulasan & Reputasi Bintang C2C):**
+  - Setelah pesanan berstatus `COMPLETED`, pembeli dapat memberikan rating 1-5 bintang beserta foto dan ulasan testimoni kondisi preloved.
+  - Skor reputasi toko penjual (misal: ⭐ 4.9 / 5.0) ditampilkan secara transparan di profil penjual dan halaman produk.
+
+### 10.5 Pilar Ergonomi Sensor & Estetika Gamifikasi
+- **FR-54 (Animasi Roda Putar Roulette Hibrida & Haptic Feedback):**
+  - Fitur Thrift Roulette kini menampilkan visual roda keberuntungan (*Wheel of Fortune*) yang berputar mulus.
+  - Pengguna memiliki dua opsi: menggoyang ponsel (*shake sensor*) ATAU menekan tombol *"Putar Roda"* secara manual.
+  - Terdapat efek haptic vibration (getaran mikro) di setiap putaran sektor roda.
+- **FR-55 (Hologram Paspor Digital 3D Reflektif):**
+  - Kartu *Digital Garment Passport* dilengkapi shader gradien holografik yang merespons perubahan sudut kemiringan ponsel via sensor giroskop secara dinamis, menciptakan ilusi optik stiker otentikasi mewah anti-pemalsuan.
+
+### 10.6 Pilar Kedewasaan Ekosistem C2C Nyata (Maturity & Retention)
+- **FR-56 (Price Drop Alert ke Pemegang Wishlist):**
+  - Di pasar preloved, pembeli kerap menyimpan pakaian incaran di Wishlist sambil menunggu penjual menurunkan harga.
+  - Ketika penjual mengedit harga jual barang menjadi lebih murah (`newPrice < oldPrice`), backend otomatis memicu notifikasi push instan (`NotificationService.showInstantNotification`) kepada seluruh pengguna yang menyimpan produk tersebut di `wishlist_cart_box`: *"🔥 Penurunan Harga! [Judul Barang] turun harga menjadi [Harga Baru]!"*.
+- **FR-57 (Fitur Tawar Balik / Counter-Offer & Auto-Decline Lowball):**
+  - Di ruang obrolan C2C, penjual tidak hanya memiliki opsi menerima atau menolak tawaran pembeli, tetapi dapat mengirimkan **Tawar Balik (Counter-Offer)** secara resmi (misal: Tawaran Rp 400.000 ditawar balik menjadi Rp 430.000).
+  - Penjual juga dapat mengaktifkan proteksi filter *Auto-Decline Lowball* di form produk: tawaran yang berada di bawah ambang batas (misal: $<70\%$ harga asli) otomatis ditolak sistem dengan pesan ramah agar penjual tidak diganggu oleh tawaran tidak realistis.
+- **FR-58 (Beli Borongan Hemat Ongkir / Bundle & Save):**
+  - Pembeli yang menambahkan lebih dari satu item pakaian dari penjual yang sama ke dalam keranjang dapat melakukan checkout sekaligus (*Bundle Checkout*).
+  - Sistem otomatis menggabungkan pengiriman menjadi 1 kali ongkir tunggal (bukan dihitung terpisah per item) serta memberikan diskon apresiasi borongan otomatis sebesar 10% dari total belanjaan.
+- **FR-59 (Bukti Pengepakan Sebelum Pengiriman / Packing Proof Safeguard):**
+  - Untuk memitigasi sengketa klaim sepihak *"barang rusak saat sampai padahal kurir yang membanting"* atau tuduhan barang cacat dari awal, penjual diwajibkan mengunggah 1 foto bukti paket yang sudah dibungkus rapi dengan nomor resi tertempel sebelum status pesanan dapat dipindahkan ke `SHIPPED`.
+  - Foto bukti pengepakan ini tersimpan aman di pesanan dan dapat diakses bersama oleh pembeli dan pusat resolusi sengketa.
+- **FR-60 (Mode Libur Toko Penjual / Seller Vacation Mode):**
+  - Karena penjual C2C adalah individu perorangan yang bisa memiliki kesibukan pribadi (ujian, liburan, sakit), penjual dapat mengaktifkan toggle *"Mode Libur"* di profil.
+  - Saat aktif, tombol *Checkout* dan *Tawar Harga* pada seluruh barang milik penjual tersebut dinonaktifkan sementara dengan spanduk informasi: *"Penjual sedang libur sementara dan akan kembali melayani pesanan segera"*. Listing tetap dapat dilihat dan di-wishlist oleh calon pembeli.
+
+---
+
+## 11. Milestone 6 Extended: Complete Marketplace Polish & Production Grade (FR-61 to FR-70)
+
+### 11.1 Functional Requirements (FR-61 to FR-70)
+- **FR-61 (Multi-Image Product Gallery & Interactive Full-Screen Pinch-to-Zoom):**
+  - Penjual dapat mengunggah hingga 5 foto pakaian (Tampak Depan, Belakang, Tag/Label Keaslian, dan Detail Minus/Cacat).
+  - Skema database `Product` mendukung array string foto `imageUrls String[]` dengan fallback kompatibilitas ke `imageUrl`.
+  - Di halaman detail produk, gambar ditampilkan dalam format carousel slider horizontal dengan dot indicator pagination.
+  - Mengetuk gambar membuka interactive fullscreen image viewer berlatar hitam pekat dengan gestur *pinch-to-zoom*, *pan*, *double-tap to reset*, dan swipe antar foto secara mulus.
+- **FR-62 (Sanitasi Katalog, Sold Out Masking, & Self-Purchase Lock):**
+  - Query eksplorasi katalog (`GET /api/products`) secara bawaan memfilter hanya barang dengan `status: 'AVAILABLE'`.
+  - Jika produk berstatus `IN_ESCROW` atau `SOLD` dibuka via tautan langsung/riwayat, antarmuka wajib menampilkan overlay gelap dan badge tegas *"TERJUAL / SOLD OUT"*.
+  - Validasi ketat mencegah penjual membeli barang dagangannya sendiri (`sellerId !== buyerId`). Tombol "Beli Sekarang" diganti menjadi tombol *"Kelola Barang Jualan Anda"*.
+- **FR-63 (Etalase Penjual & Manajemen Penuh Barang Dagangan / My Listings CRUD):**
+  - Menu khusus *"Barang Jualan Saya"* yang dapat diakses langsung dari Tab Profil.
+  - Menampilkan daftar produk yang diunggah pengguna dengan 3 filter status: *Aktif (Tersedia)*, *Sedang Dalam Transaksi (In Escrow)*, dan *Terjual (Sold)*.
+  - Penjual dapat melakukan aksi edit harga & deskripsi (`PUT /api/products/:id`) atau tarik/hapus listing (`DELETE /api/products/:id` — hanya berlaku jika status masih `AVAILABLE`).
+- **FR-64 (Edit Profil Lengkap & Buku Alamat Mandiri / Address Book):**
+  - Dialog modal *"Ubah Profil"* di `profile_screen.dart` untuk memperbarui Nama Lengkap, Nomor WhatsApp, dan Bio profil pengguna (`PUT /api/users/profile`).
+  - Halaman manajemen *"Daftar Alamat Saya"* mandiri di Profil, memungkinkan pengguna menambah, mengubah, menghapus, dan memilih alamat pengiriman utama.
+- **FR-65 (Interactive Courier Tracking Timeline & Auto-Release Escrow Timer):**
+  - Mengetuk nomor resi pengiriman (oleh pembeli maupun penjual) membuka bottom sheet *"Status Pelacakan Kurir Interaktif"* dengan visual step indicator tahapan logistik (*Drop Point* -> *Sorting Hub* -> *Kurir Mengantar* -> *Paket Diterima*).
+  - Penghitung waktu mundur otomatis (*Auto-Release Countdown* 2x24 jam): Jika pesanan sudah berstatus `SHIPPED` dan pembeli tidak mengajukan komplain dalam 48 jam, sistem otomatis mencairkan dana escrow ke dompet penjual.
+- **FR-66 (Peta LBS Radar Visual dengan Radius Transparan):**
+  - Peta OpenStreetMap di Tab Hub dilengkapi layer `CircleLayer` berwarna biru transparan (`Color(0x331D9BF0)`) dengan garis tepi halus di sekeliling koordinat GPS pengguna.
+  - Pilihan jangkauan radius interaktif (5 km, 10 km, 25 km, atau Semua Area).
+  - Marker titik lokasi pengguna memiliki efek animasi berdenyut (*pulsing blue dot*).
+- **FR-67 (Tarik Saldo Dompet Hearts Pay / Wallet Withdrawal):**
+  - Penjual yang telah mengumpulkan saldo Hearts Pay dapat mencairkan dana ke Rekening Bank (BCA, Mandiri, BRI, BNI) atau E-Wallet (GoPay, OVO).
+  - Backend mencatat mutasi debit `type: 'WITHDRAWAL'` dengan nomor rekening tujuan dan mengurangi saldo penjual secara real-time.
+- **FR-68 (Integrasi Pengiriman Email Asli & Otentikasi Google Terverifikasi):**
+  - Integrasi `nodemailer` dengan Gmail SMTP App Password di backend untuk mengirimkan email HTML berformat elegan berisi kode OTP 6-digit ke inbox Gmail asli pengguna.
+  - Integrasi autentikasi Google menggunakan plugin `google_sign_in` di Flutter dan verifikasi token resmi via `google-auth-library` di backend (`POST /api/auth/google`).
+- **FR-69 (Pusat Notifikasi Terpadu / Notification Center):**
+  - Ikon Lonceng di AppBar dengan penanda lencana merah angka belum dibaca (*unread count badge*).
+  - Notifikasi terarsip rapi ke dalam 3 tab: *Transaksi* (Status Escrow, Resi Diinput, Dana Cair), *Tawaran & Chat* (Nego Masuk), dan *Promo/Drop* (Penurunan Harga di Wishlist).
+- **FR-70 (Stabilisasi Wheel of Fortune & Jaminan Pop-up Hadiah):**
+  - Perbaikan alur putaran roda roulette agar tidak pernah terjadi deadlock atau dialog gagal muncul.
+  - Jika katalog online sedang kosong atau terjadi timeout jaringan, sistem otomatis beralih ke kurasi lokal (*offline fallback*) sehingga modal kartu pemenang selalu muncul di akhir putaran.
+
+### 11.2 Non-Functional Requirements (NFR-11 to NFR-13)
+- **NFR-11 (Media Optimization & Memory Safety):** Penanganan galeri multi-foto di perangkat Android RAM rendah wajib menggunakan memory-efficient thumbnail caching dan dispose controller otomatis untuk mencegah out-of-memory crash (OOM).
+- **NFR-12 (Concurrency & Atomic Transaction Safety):** Seluruh transaksi pemesanan dan checkout multi-item wajib diisolasi menggunakan `prisma.$transaction` dengan tingkat isolasi serializable agar tidak ada 2 pembeli yang bisa men-checkout item pakaian yang sama secara bersamaan.
+- **NFR-13 (Mail Delivery SLA & Reliability):** Pengiriman email OTP melalui SMTP Gmail wajib berjalan secara asynchronous (non-blocking) dengan batas waktu timeout 10 detik dan fallback notifikasi lokal jika server SMTP Google sedang lambat.
+
+

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
-import 'subtab1_lbs_map.dart';
-import 'subtab2_shake_roulette.dart';
-import 'subtab3_ai_stylist.dart';
-import 'subtab4_mini_game.dart';
+import 'lbs_map_view.dart';
+import 'shake_roulette_view.dart';
+import 'ai_stylist_view.dart';
+import 'mini_game_view.dart';
 
 class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
@@ -52,7 +52,7 @@ class _HubScreenState extends State<HubScreen> with SingleTickerProviderStateMix
             Tab(text: 'LBS Radar'),
             Tab(text: 'Shake Roulette'),
             Tab(text: 'AI Stylist'),
-            Tab(text: 'Thrift Catch'),
+            Tab(text: 'Vintage Vault'),
           ],
         ),
       ),

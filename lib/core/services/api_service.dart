@@ -164,11 +164,40 @@ class ApiService {
     }
   }
 
+  static Future<dynamic> patch(String endpoint, {dynamic body}) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final headers = await _headers();
+      final response = await http
+          .patch(
+            uri,
+            headers: headers,
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_timeoutDuration);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+      );
+    }
+  }
+
   static Future<dynamic> postMultipart(
     String endpoint, {
     Map<String, String>? fields,
     String? fileFieldName,
     File? file,
+    List<File>? files,
+    String filesFieldName = 'images',
   }) async {
     try {
       final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
@@ -187,7 +216,13 @@ class ApiService {
         request.files.add(await http.MultipartFile.fromPath(fileFieldName, file.path));
       }
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      if (files != null && files.isNotEmpty) {
+        for (final f in files) {
+          request.files.add(await http.MultipartFile.fromPath(filesFieldName, f.path));
+        }
+      }
+
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 35));
       final response = await http.Response.fromStream(streamedResponse);
       return _handleResponse(response);
     } on TimeoutException {
@@ -242,6 +277,29 @@ class ApiService {
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
         message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
+      );
+    }
+  }
+
+  static Future<dynamic> delete(String endpoint) async {
+    try {
+      final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      final headers = await _headers();
+      final response = await http
+          .delete(uri, headers: headers)
+          .timeout(_timeoutDuration);
+      return _handleResponse(response);
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
       );
     }
   }

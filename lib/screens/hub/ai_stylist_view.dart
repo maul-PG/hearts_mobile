@@ -6,7 +6,7 @@ import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
-import '../tab1_explore/product_detail_screen.dart';
+import '../catalog/product_detail_screen.dart';
 
 class Subtab3AiStylist extends StatefulWidget {
   const Subtab3AiStylist({super.key});

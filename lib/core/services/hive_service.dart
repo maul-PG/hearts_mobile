@@ -179,4 +179,32 @@ class HiveService {
     }
     await _pamGameBox.put('claimed_vouchers', current);
   }
+
+  static bool hasGrailHunterBadge() {
+    if (_pamGameBox.get('badge_grail_hunter', defaultValue: false) == true) {
+      return true;
+    }
+    final vouchers = getClaimedVouchers();
+    return vouchers.any((v) => v['badge'] == 'Grail Hunter' || v['rarityTier'] == 'GRAIL');
+  }
+
+  static Future<void> setGrailHunterBadge(bool value) async {
+    await _pamGameBox.put('badge_grail_hunter', value);
+  }
+
+  // --- Notification Center Stored Cache (FR-69) ---
+  static List<Map<String, dynamic>> getStoredNotifications() {
+    try {
+      final raw = _pamGameBox.get('user_notifications', defaultValue: []) as List;
+      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveStoredNotifications(List<Map<String, dynamic>> list) async {
+    try {
+      await _pamGameBox.put('user_notifications', list);
+    } catch (_) {}
+  }
 }

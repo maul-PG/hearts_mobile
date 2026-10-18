@@ -10,6 +10,8 @@ import 'providers/cart_wishlist_provider.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/connectivity_provider.dart';
 import 'providers/wallet_order_provider.dart';
+import 'providers/chat_provider.dart';
+import 'providers/notification_provider.dart';
 import 'screens/auth/biometric_lock_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/main_nav_screen.dart';
@@ -31,6 +33,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => CatalogProvider()),
         ChangeNotifierProvider(create: (_) => CartWishlistProvider()),
         ChangeNotifierProvider(create: (_) => WalletOrderProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: const HeartsCollectiveApp(),
     ),

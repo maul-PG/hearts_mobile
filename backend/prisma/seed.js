@@ -10,6 +10,7 @@ async function main() {
 
   // 1. Clean existing records in safe foreign-key order
   console.log('🧹 Cleaning existing records...');
+  await prisma.otpCode.deleteMany();
   await prisma.pamFeedback.deleteMany();
   await prisma.blockchainLedger.deleteMany();
   await prisma.walletTransaction.deleteMany();
@@ -31,6 +32,8 @@ async function main() {
       fullName: 'Archie Vintage Curator',
       username: 'archie_vintage',
       email: 'seller1@hearts.id',
+      phone: '+6281234567890',
+      isKycVerified: true,
       passwordHash,
       avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
       walletBalance: initialBalance,
@@ -53,6 +56,8 @@ async function main() {
       fullName: 'Santosa Adhi Nugroho',
       username: 'santosa_thrift',
       email: 'buyer1@hearts.id',
+      phone: '+6281987654321',
+      isKycVerified: false,
       passwordHash,
       avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
       walletBalance: initialBalance,
@@ -75,6 +80,8 @@ async function main() {
       fullName: 'Camden Archive London',
       username: 'camden_archive',
       email: 'curator.london@hearts.id',
+      phone: '+447911123456',
+      isKycVerified: true,
       passwordHash,
       avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400',
       walletBalance: initialBalance,
