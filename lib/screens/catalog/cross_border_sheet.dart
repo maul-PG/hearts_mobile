@@ -78,7 +78,7 @@ class _CrossBorderSheetState extends State<CrossBorderSheet> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Simulasi konversi harga real-time di 4 mata uang dan jadwal rilis di 4 zona waktu (WIB, WITA, WIT, London).',
+              'Konversi nilai tukar dan jadwal peluncuran koleksi dalam berbagai zona waktu internasional.',
               style: TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
             ),
             const SizedBox(height: 16),

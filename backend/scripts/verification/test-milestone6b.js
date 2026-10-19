@@ -1,7 +1,7 @@
 const http = require('http');
 const assert = require('assert');
-const app = require('./index');
-const prisma = require('./config/prisma');
+const app = require('../../src/index');
+const prisma = require('../../src/config/prisma');
 
 let server;
 let baseUrl;
@@ -170,6 +170,7 @@ async function run() {
       headers: { Authorization: `Bearer ${sellerToken}` },
       body: {
         trackingNumber: 'JNE-8829104921X',
+        packingProofUrl: '/uploads/packing_proof_sample.jpg',
       },
     });
     assert.strictEqual(shipRes.status, 200);
@@ -218,6 +219,7 @@ async function run() {
     if (server) {
       server.close();
     }
+    await prisma.$disconnect();
     console.log(`\n========================================`);
     console.log(`Tests Passed: ${testsPassed}`);
     console.log(`Tests Failed: ${testsFailed}`);

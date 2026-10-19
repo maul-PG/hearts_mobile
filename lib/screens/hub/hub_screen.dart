@@ -36,7 +36,7 @@ class _HubScreenState extends State<HubScreen> with SingleTickerProviderStateMix
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('THRIFT HUB', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
-            Text('Sensor Hardware, LBS Map, AI Stylist, & Mini-Game', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
+            Text('Eksplorasi Kurasi, Peta Lokal & Hadiah Harian', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
           ],
         ),
         bottom: TabBar(

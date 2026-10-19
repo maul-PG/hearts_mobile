@@ -1,7 +1,9 @@
+process.env.NODE_ENV = 'test';
+
 const http = require('http');
 const assert = require('assert');
-const app = require('./index');
-const prisma = require('./config/prisma');
+const app = require('../../src/index');
+const prisma = require('../../src/config/prisma');
 
 let server;
 let baseUrl;
@@ -153,21 +155,22 @@ async function run() {
     assert.strictEqual(newLoginRes.data.success, true);
     pass('Login with updated password succeeds');
 
-    // --- 3. FR-45: Google Sign-In Simulator ---
-    console.log('\n--- 3. FR-45: One-Touch Google Sign-In Simulator ---');
+    // --- 3. POST /api/auth/change-password ---
+    console.log('\n--- 3. Authenticated Change Password Endpoint ---');
 
-    const googleRes = await request('/api/auth/google-login', {
+    const changePwRes = await request('/api/auth/change-password', {
       method: 'POST',
+      headers: {
+        Authorization: `Bearer ${newLoginRes.data.data.token}`,
+      },
       body: {
-        email: 'alex.curator.google@gmail.com',
-        fullName: 'Alex Google Simulator',
+        currentPassword: 'newsecurepassword123',
+        newPassword: 'updatedSecurePass456#',
       },
     });
-    assert.strictEqual(googleRes.status, 200);
-    assert.strictEqual(googleRes.data.success, true);
-    assert.strictEqual(googleRes.data.data.user.email, 'alex.curator.google@gmail.com');
-    assert.ok(googleRes.data.data.token);
-    pass('POST /api/auth/google-login returns instant authenticated profile and JWT');
+    assert.strictEqual(changePwRes.status, 200);
+    assert.strictEqual(changePwRes.data.success, true);
+    pass('POST /api/auth/change-password successfully updates authenticated user password');
 
     // --- 4. FR-43: Seller KYC Verification with Gemini AI Vision ---
     console.log('\n--- 4. FR-43: Seller KYC Verification with Gemini AI Vision ---');
@@ -225,6 +228,7 @@ async function run() {
     if (server) {
       server.close();
     }
+    await prisma.$disconnect();
   }
 }
 

@@ -1,0 +1,235 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/api_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/currency_converter.dart';
+import '../../providers/cart_wishlist_provider.dart';
+import '../../providers/catalog_provider.dart';
+import 'product_detail_screen.dart';
+
+class WishlistSheet extends StatelessWidget {
+  const WishlistSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cartWishlist = context.watch<CartWishlistProvider>();
+    final catalog = context.watch<CatalogProvider>();
+    final wishlistItems = cartWishlist.wishlist;
+    final currency = catalog.selectedCurrency;
+    final fxRates = catalog.fxRates;
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: const BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'DAFTAR KEINGINAN',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                      fontFamily: 'serif',
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      '${wishlistItems.length}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Barang preloved impian Anda. Notifikasi otomatis aktif jika terjadi penurunan harga.',
+            style: TextStyle(fontSize: 12, color: AppColors.secondary),
+          ),
+          const SizedBox(height: 16),
+
+          // Content
+          if (wishlistItems.isEmpty)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Icon(Icons.favorite_border_rounded, size: 30, color: AppColors.secondary),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Daftar Keinginan Kosong', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Tekan ikon hati pada produk di katalog untuk menyimpannya ke sini.',
+                      style: TextStyle(fontSize: 12, color: AppColors.secondary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: ListView.separated(
+                itemCount: wishlistItems.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final item = wishlistItems[index];
+                  final String id = item['id'] ?? '';
+                  final String title = item['title'] ?? 'Preloved Item';
+                  final String imageUrl = ApiConstants.resolveImageUrl(item['imageUrl']);
+                  final double priceIdr = (item['priceIdr'] as num?)?.toDouble() ?? 0.0;
+                  final String status = item['status'] ?? 'AVAILABLE';
+                  final bool isAvailable = status == 'AVAILABLE';
+                  final bool inCart = cartWishlist.isInCart(id);
+
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProductDetailScreen(product: item),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isAvailable ? AppColors.surface : AppColors.muted,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: isAvailable ? AppColors.border : AppColors.tertiary.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            child: CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => Container(
+                                width: 64,
+                                height: 64,
+                                color: AppColors.border,
+                                child: const Icon(Icons.broken_image, size: 24),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                if (!isAvailable)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.tertiary,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                    ),
+                                    child: Text(
+                                      status == 'IN_ESCROW' ? 'SEDANG DIPROSES' : 'TERJUAL',
+                                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.secondary),
+                            tooltip: 'Hapus dari Wishlist',
+                            onPressed: () => cartWishlist.toggleWishlist(item),
+                          ),
+                          if (isAvailable)
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(60, 36),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                backgroundColor: inCart ? AppColors.surface : AppColors.primary,
+                                foregroundColor: inCart ? AppColors.primary : AppColors.neutral,
+                                side: inCart ? const BorderSide(color: AppColors.border) : null,
+                              ),
+                              onPressed: inCart
+                                  ? null
+                                  : () async {
+                                      await cartWishlist.addToCart(item);
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('"$title" telah dimasukkan ke keranjang belanja.'),
+                                            duration: const Duration(seconds: 2),
+                                          ),
+                                        );
+                                      }
+                                    },
+                              child: Text(inCart ? 'Ada di Keranjang' : '+ Keranjang', style: const TextStyle(fontSize: 11)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

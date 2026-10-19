@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { z } = require('zod');
 const prisma = require('../config/prisma');
 const { sendSuccess, sendError, ApiError } = require('../utils/response.util');
@@ -375,12 +376,12 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
         data: { status: 'SOLD' },
       });
 
-      // Release Escrow to Seller (Product amount + shipping cost reimbursement)
+      // Release Escrow to Seller (Net paid amount)
       const seller = await tx.user.findUnique({
         where: { id: order.sellerId },
       });
 
-      const releaseAmount = Number(order.amountIdr) + Number(order.shippingCostIdr);
+      const releaseAmount = Number(order.netPaidIdr);
       const sellerNewBalance = Number(seller.walletBalance) + releaseAmount;
 
       await tx.user.update({
@@ -395,7 +396,7 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
           type: 'ESCROW_RELEASE',
           amountIdr: releaseAmount,
           balanceAfter: sellerNewBalance,
-          description: `Pencairan dana penjualan pesanan #${order.id.slice(0, 8)} (Harga Barang + Ongkir)`,
+          description: `Pencairan dana penjualan pesanan #${order.id.slice(0, 8)}`,
         },
       });
 
@@ -650,8 +651,7 @@ router.post('/bundle-checkout', requireAuth, async (req, res) => {
       });
 
       // Create Orders linked by bundleId
-      const { v4: uuidv4 } = require('uuid');
-      const bundleId = uuidv4();
+      const bundleId = crypto.randomUUID();
       const createdOrders = [];
 
       for (let i = 0; i < products.length; i++) {
@@ -854,7 +854,7 @@ router.post('/:id/resolve-dispute', requireAuth, async (req, res) => {
         });
 
         const seller = await tx.user.findUnique({ where: { id: order.sellerId } });
-        const releaseAmount = Number(order.amountIdr) + Number(order.shippingCostIdr);
+        const releaseAmount = Number(order.netPaidIdr);
         const newBalance = Number(seller.walletBalance) + releaseAmount;
 
         await tx.user.update({
@@ -870,6 +870,45 @@ router.post('/:id/resolve-dispute', requireAuth, async (req, res) => {
             amountIdr: releaseAmount,
             balanceAfter: newBalance,
             description: `Pencairan sengketa pesanan #${order.id.slice(0, 8)}`,
+          },
+        });
+
+        const lastBlock = await tx.blockchainLedger.findFirst({
+          where: { productId: order.productId },
+          orderBy: { blockIndex: 'desc' },
+        });
+
+        const product = await tx.product.findUnique({
+          where: { id: order.productId },
+        });
+
+        const newBlockIndex = (lastBlock ? lastBlock.blockIndex : 0) + 1;
+        const now = new Date();
+        const timestampIso = now.toISOString();
+        const prevHash = lastBlock ? lastBlock.currentHash : '0'.repeat(64);
+
+        const blockHash = calculateBlockHash({
+          blockIndex: newBlockIndex,
+          timestampIso,
+          productId: order.productId,
+          sellerId: order.sellerId,
+          buyerId: order.buyerId,
+          priceIdr: Number(order.amountIdr),
+          conditionSnapshot: product ? product.conditionRating : 'GOOD',
+          previousHash: prevHash,
+        });
+
+        await tx.blockchainLedger.create({
+          data: {
+            productId: order.productId,
+            blockIndex: newBlockIndex,
+            timestamp: now,
+            sellerId: order.sellerId,
+            buyerId: order.buyerId,
+            priceIdr: Number(order.amountIdr),
+            conditionSnapshot: product ? product.conditionRating : 'GOOD',
+            previousHash: prevHash,
+            currentHash: blockHash,
           },
         });
 

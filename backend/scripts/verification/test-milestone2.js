@@ -3,8 +3,8 @@
  * Validates all 23 Endpoints, Middlewares, Escrow State Machine, Blockchain Tamper Check, AI, Game, and PAM Sync
  */
 
-const app = require('./index');
-const prisma = require('./config/prisma');
+const app = require('../../src/index');
+const prisma = require('../../src/config/prisma');
 
 let server;
 let baseUrl;
@@ -137,7 +137,7 @@ async function runTests() {
       headers: { Authorization: `Bearer ${sellerToken}` },
       body: { productId: nirvanaTee.id },
     });
-    assert(selfBuy.status === 400 && selfBuy.body.error.code === 'CANNOT_BUY_OWN_PRODUCT', 'Seller cannot buy own product (400 CANNOT_BUY_OWN_PRODUCT)');
+    assert(selfBuy.status === 403 && selfBuy.body.error.code === 'CANNOT_BUY_OWN_PRODUCT', 'Seller cannot buy own product (403 CANNOT_BUY_OWN_PRODUCT)');
 
     // Buyer1 purchases Nirvana Tee
     const checkout = await request('/api/orders/checkout', {
@@ -159,6 +159,16 @@ async function runTests() {
 
     // 7. Order Complete & Blockchain Block Minting
     console.log('\n--- 7. Order Complete & Blockchain Block #(n+1) Minting ---');
+    // Seller marks shipped first (shipping safeguard)
+    await request(`/api/orders/${orderId}/ship`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${sellerToken}` },
+      body: {
+        trackingNumber: 'M2-TEST-TRACKING',
+        packingProofUrl: '/uploads/packing_proof_sample.jpg',
+      },
+    });
+
     // Only buyer can complete
     const sellerCompleteAttempt = await request(`/api/orders/${orderId}/complete`, {
       method: 'POST',

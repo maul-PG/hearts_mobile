@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/hive_service.dart';
-import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
@@ -16,6 +15,7 @@ import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../chat/conversation_list_screen.dart';
 import '../catalog/cart_sheet.dart';
+import '../catalog/wishlist_sheet.dart';
 import 'ledger_transactions_sheet.dart';
 import 'my_orders_sheet.dart';
 import 'topup_sheet.dart';
@@ -24,6 +24,7 @@ import 'kyc_sheet.dart';
 import 'edit_profile_dialog.dart';
 import 'my_listings_screen.dart';
 import 'address_management_screen.dart';
+import 'change_password_sheet.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -131,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. User Avatar & Info Card
+              // User Profile Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -318,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 16),
 
-              // 2. Hearts Pay Wallet Balance Card (FR-14)
+              // Hearts Pay Wallet Balance Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -431,9 +432,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 24),
 
-              // 3. Transactions & Hive Management Shortcuts
+              // Activity & Offline Storage Shortcuts
               const Text(
-                'AKTIVITAS & PENYIMPANAN OFFLINE',
+                'AKTIVITAS & PENYIMPANAN',
                 style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
               ),
               const SizedBox(height: 8),
@@ -532,8 +533,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
-                      title: const Text('Keranjang Belanja Offline (Hive)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: Text('${cartWishlist.cartCount} item tersimpan di box lokal terenkripsi AES-256', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+                      title: const Text('Keranjang Belanja', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: Text('${cartWishlist.cartCount} item tersimpan di keranjang', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         showModalBottomSheet(
@@ -547,12 +548,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(Icons.favorite_outline_rounded, color: AppColors.primary),
-                      title: const Text('Daftar Keinginan (Wishlist Hive)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      title: const Text('Daftar Keinginan (Wishlist)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       subtitle: Text('${cartWishlist.wishlistCount} produk tersimpan di wishlist', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Wishlist menyimpan ${cartWishlist.wishlistCount} item di Hive box.')),
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (_) => const WishlistSheet(),
                         );
                       },
                     ),
@@ -561,7 +565,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 24),
 
-              // 4. Seller KYC Verification Section (FR-43)
+              // Seller KYC Verification Section
               const Text(
                 'VERIFIKASI IDENTITAS PENJUAL (AI KYC)',
                 style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
@@ -619,7 +623,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 24),
 
-              // 5. Security & Biometrics Section (FR-04)
+              // Security & Biometrics Section
               const Text(
                 'KEAMANAN & AUTENTIKASI',
                 style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
@@ -632,19 +636,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   side: const BorderSide(color: AppColors.border),
                 ),
-                child: SwitchListTile(
-                  title: const Text('Login Sidik Jari / Biometrik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                  subtitle: const Text('Kunci aplikasi dengan sensor biometrik saat dibuka kembali', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
-                  value: auth.biometricEnabled,
-                  activeThumbColor: AppColors.primary,
-                  onChanged: (val) async {
-                    await auth.toggleBiometric(val);
-                  },
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('Login Sidik Jari / Biometrik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text('Kunci aplikasi dengan sensor biometrik saat dibuka kembali', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                      value: auth.biometricEnabled,
+                      activeThumbColor: AppColors.primary,
+                      onChanged: (val) async {
+                        await auth.toggleBiometric(val);
+                      },
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    ListTile(
+                      leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
+                      title: const Text('Ubah Kata Sandi Akun', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text('Ganti kata sandi lama Anda untuk menjaga keamanan akun', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => ChangePasswordSheet.show(context),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 24),
 
-              // 6. Seller Vacation Mode Section (FR-60)
+              // Seller Vacation Mode Section
               const Text(
                 'STATUS TOKO PENJUAL (VACATION MODE)',
                 style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
@@ -704,42 +720,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-
-              // 5. Local Notification Test
-              const Text(
-                'UJI COBA NOTIFIKASI LOKAL',
-                style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
-              ),
-              const SizedBox(height: 8),
-              Material(
-                color: AppColors.neutral,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  side: const BorderSide(color: AppColors.border),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.notifications_active_outlined, color: AppColors.primary),
-                  title: const Text('Picu Notifikasi Drop / Voucher', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                  subtitle: const Text('Test flutter_local_notifications instan di ponsel Anda', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    await NotificationService.showInstantNotification(
-                      title: '🔥 Exclusive Drop Dimulai!',
-                      body: 'Helmut Lang 1999 Astro Biker Jacket kini tersedia untuk dibeli di Hearts Collective.',
-                    );
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Notifikasi lokal berhasil dipicu ke status bar.'), duration: Duration(seconds: 2)),
-                      );
-                    }
-                  },
-                ),
-              ),
               const SizedBox(height: 36),
 
-              // 6. Logout Button
+              // Logout Action
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.tertiary,

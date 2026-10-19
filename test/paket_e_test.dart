@@ -7,14 +7,14 @@ import 'package:heatscollection/screens/auth/register_screen.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  group('Paket E Test Suite (FR-68: Email OTP & Google Authentication)', () {
-    test('FR-68: ApiConstants endpoints for Google Auth and OTP are properly configured', () {
-      expect(ApiConstants.authGoogle, equals('/api/auth/google'));
-      expect(ApiConstants.authGoogleLogin, equals('/api/auth/google-login'));
+  group('Paket E Test Suite (Email OTP & Password Management)', () {
+    test('ApiConstants endpoints for Password Management and OTP are properly configured', () {
+      expect(ApiConstants.authChangePassword, equals('/api/auth/change-password'));
+      expect(ApiConstants.authPasswordReset, equals('/api/auth/password/reset'));
       expect(ApiConstants.authOtpSend, equals('/api/auth/otp/send'));
     });
 
-    test('FR-68: OTP SLA expiration window adheres to 5-minute requirement', () {
+    test('OTP SLA expiration window adheres to 5-minute requirement', () {
       final now = DateTime.now();
       final expiresAt = now.add(const Duration(minutes: 5));
       final duration = expiresAt.difference(now);
@@ -23,7 +23,7 @@ void main() {
       expect(duration.inSeconds, equals(300));
     });
 
-    testWidgets('FR-68: LoginScreen renders "Lanjutkan dengan Google" authentic button', (tester) async {
+    testWidgets('LoginScreen renders email/phone input and Masuk button', (tester) async {
       await tester.pumpWidget(
         ChangeNotifierProvider(
           create: (_) => AuthProvider(),
@@ -35,14 +35,11 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final googleBtnFinder = find.byKey(const Key('btn_google_signin'));
-      expect(googleBtnFinder, findsOneWidget);
-
-      final labelFinder = find.text('Lanjutkan dengan Google');
-      expect(labelFinder, findsOneWidget);
+      expect(find.text('MASUK KE AKUN'), findsOneWidget);
+      expect(find.text('Email atau Username'), findsOneWidget);
     });
 
-    testWidgets('FR-68: RegisterScreen renders "Lanjutkan dengan Google" button', (tester) async {
+    testWidgets('RegisterScreen renders registration form and submit button', (tester) async {
       await tester.pumpWidget(
         ChangeNotifierProvider(
           create: (_) => AuthProvider(),
@@ -54,11 +51,8 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final googleBtnFinder = find.byKey(const Key('btn_google_register'));
-      expect(googleBtnFinder, findsOneWidget);
-
-      final labelFinder = find.text('Lanjutkan dengan Google');
-      expect(labelFinder, findsOneWidget);
+      expect(find.text('DAFTAR SEKARANG'), findsOneWidget);
+      expect(find.text('Nama Lengkap'), findsOneWidget);
     });
   });
 }

@@ -136,7 +136,7 @@ class _KycSheetState extends State<KycSheet> {
 
             if (_verificationResult == null) ...[
               const Text(
-                'Unggah foto kartu identitas (KTP atau Paspor) Anda. Google Gemini AI Vision akan memverifikasi NIK, nama, dan keaslian dokumen untuk menyematkan lencana Centang Biru "Verified Seller".',
+                'Unggah foto kartu identitas (KTP atau Paspor) asli Anda untuk memverifikasi toko dan memperoleh lencana Penjual Terverifikasi.',
                 style: TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
               ),
               const SizedBox(height: 18),

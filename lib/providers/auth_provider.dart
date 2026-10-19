@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/biometric_service.dart';
@@ -218,114 +217,24 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Authentic Google Sign-In with ID Token & Verification (FR-68)
-  Future<void> loginWithGoogle() async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      GoogleSignInAccount? account;
-      bool isPlatformError = false;
-
-      try {
-        final GoogleSignIn googleSignIn = GoogleSignIn(
-          scopes: ['email', 'profile'],
-        );
-        account = await googleSignIn.signIn();
-      } catch (signInErr) {
-        debugPrint('Google Sign-In interactive attempt exception: $signInErr');
-        isPlatformError = true;
-      }
-
-      // If user cancelled the dialog explicitly or platform without GMS
-      if (account == null) {
-        if (isPlatformError) {
-          // Graceful fallback to dev Google account if Google Play Services is missing
-          await googleLogin();
-        }
-        return;
-      }
-
-      final GoogleSignInAuthentication auth = await account.authentication;
-      final String? idToken = auth.idToken;
-      final String? accessToken = auth.accessToken;
-
-      final body = <String, dynamic>{
-        'email': account.email,
-        'fullName': account.displayName ?? 'Google User',
-        'avatarUrl': account.photoUrl,
-        'deviceName': 'Google Mobile Client',
-      };
-      if (idToken != null && idToken.isNotEmpty) {
-        body['idToken'] = idToken;
-      }
-      if (accessToken != null && accessToken.isNotEmpty) {
-        body['accessToken'] = accessToken;
-      }
-
-      final response = await ApiService.post(
-        ApiConstants.authGoogle,
-        body: body,
-      ) as Map<String, dynamic>;
-
-      final token = response['token'] as String;
-      final user = response['user'] as Map<String, dynamic>;
-
-      await ApiService.saveToken(token);
-      await HiveService.saveUserCache(user);
-
-      _currentUser = user;
-      _isAuthenticated = true;
-      _isBiometricLocked = false;
-      _biometricEnabled = user['biometricEnabled'] ?? false;
-      await HiveService.setBiometricEnabled(_biometricEnabled);
-    } catch (e) {
-      if (e.toString().contains('sign_in_canceled') ||
-          e.toString().contains('CANCELED') ||
-          e.toString().contains('canceled')) {
-        // User cancelled peacefully, do not propagate error
-        return;
-      }
-      rethrow;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// One-touch Google Sign-In Simulator (FR-45)
-  Future<void> googleLogin({
-    String? email,
-    String? fullName,
-    String? avatarUrl,
+  /// Change Password for Authenticated User
+  Future<String> changePassword({
+    required String currentPassword,
+    required String newPassword,
   }) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      final body = <String, dynamic>{
-        'deviceName': 'Google Sign-In Mobile Simulator',
-      };
-      if (email != null) body['email'] = email;
-      if (fullName != null) body['fullName'] = fullName;
-      if (avatarUrl != null) body['avatarUrl'] = avatarUrl;
-
       final response = await ApiService.post(
-        ApiConstants.authGoogleLogin,
-        body: body,
+        ApiConstants.authChangePassword,
+        body: {
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        },
       ) as Map<String, dynamic>;
 
-      final token = response['token'] as String;
-      final user = response['user'] as Map<String, dynamic>;
-
-      await ApiService.saveToken(token);
-      await HiveService.saveUserCache(user);
-
-      _currentUser = user;
-      _isAuthenticated = true;
-      _isBiometricLocked = false;
-      _biometricEnabled = user['biometricEnabled'] ?? false;
-      await HiveService.setBiometricEnabled(_biometricEnabled);
+      return response['message']?.toString() ?? 'Kata sandi berhasil diperbarui.';
     } finally {
       _isLoading = false;
       notifyListeners();

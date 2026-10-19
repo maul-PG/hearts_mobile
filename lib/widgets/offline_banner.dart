@@ -26,7 +26,7 @@ class OfflineBanner extends StatelessWidget {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Mode Offline — Menampilkan data lokal dari Hive',
+                'Mode Offline: Menampilkan data lokal tersimpan',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

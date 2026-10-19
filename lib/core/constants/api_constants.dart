@@ -36,8 +36,7 @@ class ApiConstants {
   static const String authLogout = '/api/auth/logout';
   static const String authOtpSend = '/api/auth/otp/send';
   static const String authPasswordReset = '/api/auth/password/reset';
-  static const String authGoogle = '/api/auth/google';
-  static const String authGoogleLogin = '/api/auth/google-login';
+  static const String authChangePassword = '/api/auth/change-password';
   static const String usersMe = '/api/users/me';
   static const String usersProfile = '/api/users/profile';
   static const String usersKycVerify = '/api/users/kyc/verify';
@@ -72,6 +71,10 @@ class ApiConstants {
   // QR Code Generator API
   static String qrCodeUrl(String payload, {int size = 250}) =>
       'https://api.qrserver.com/v1/create-qr-code/?size=${size}x$size&data=${Uri.encodeComponent(payload)}';
+
+  // GitHub Public-APIs: Live Exchange Rate API (Open Access)
+  static const String publicExchangeRateApi = 'https://open.er-api.com/v6/latest/IDR';
+  static const String publicExchangeRateApiFallback = 'https://api.exchangerate-api.com/v4/latest/IDR';
 
   // Fallback Foreign Exchange rates (1 IDR = X foreign currency)
   static const Map<String, double> defaultFxRates = {

@@ -115,12 +115,12 @@ Seluruh desain visual, warna, tipografi, dan gaya komponen antarmuka aplikasi **
   - `Semantic Status`: Success `#166534` (Verified Blockchain / Completed), Warning `#B45309` (In Escrow), Error `#DB2124` (Tampered / Sold Out).
 
 - **Typography System (dari `DESIGN.md`):**
-  - **Editorial Headlines / Title Display:** `Albra-Regular` (atau fallback Google Fonts: `Playfair Display` / Serif elegan).
+  - **Editorial Headlines / Title Display:** `Albra-Regular` (atau fallback: `Playfair Display` / Serif elegan).
     - `headline-display`: 40px, regular (w400), line-height 46px.
     - `headline-lg`: 32px, regular (w400), line-height 38px.
     - `headline-md`: 28px, regular (w400), line-height 34px.
     - `headline-sm`: 24px, regular (w400), line-height 29px.
-  - **Body, UI Controls & Labels:** `HelveticaNowText` (atau fallback Google Fonts: `Inter` / `Helvetica Neue` / `Roboto`).
+  - **Body, UI Controls & Labels:** `HelveticaNowText` (atau fallback: `Inter` / `Helvetica Neue` / `Roboto`).
     - `body-lg`: 18px, regular (w400), line-height 27px.
     - `body-md`: 16px, regular (w400), line-height 24px.
     - `body-sm`: 14px, regular (w400), line-height 20px.
@@ -797,7 +797,7 @@ Tabel referensi mandiri (*self-contained*) ini memastikan setiap kode **FR-01 s.
 | **FR-42** | Registrasi No. HP & Verifikasi OTP Pop-up Instan | `POST /api/auth/otp/send` + Local Push Notification + Zod Phone Regex | M6 |
 | **FR-43** | Verifikasi Identitas Penjual (KYC KTP) via Gemini AI | `POST /api/users/kyc/verify` (AI OCR KTP) + Centang Biru Penjual | M6 |
 | **FR-44** | Pemulihan Akun & Lupa Kata Sandi via OTP | `POST /api/auth/password/reset` (Verifikasi OTP 6 digit) | M6 |
-| **FR-45** | Autentikasi Cepat Google Sign-In Simulator | `POST /api/auth/google-login` (Auto-fill profil & token instant) | M6 |
+| **FR-45** | Manajemen Perubahan Kata Sandi Akun | `POST /api/auth/change-password` (Verifikasi kata sandi lama & hashing baru) | M6 |
 | **FR-46** | In-App C2C Chat Engine Langsung Pembeli-Penjual | `GET/POST /api/chat` + Tabel `conversations` & `messages` | M6 |
 | **FR-47** | Negosiasi & Tawar Harga Produk (Make an Offer) | Endpoint tawaran harga di chat + tombol "Terima/Tolak" penjual | M6 |
 | **FR-48** | Buku Alamat Terintegrasi API Wilayah Indonesia | Free Open API Emsifa (Provinsi, Kota, Kecamatan) + Kode Pos | M6 |
@@ -830,9 +830,9 @@ Bagian ini mendefinisikan spesifikasi detail dari **19 Kebutuhan Fungsional Lanj
   - Backend memanggil Google Gemini Vision (`@google/genai`) untuk mengekstrak dan memverifikasi keabsahan dokumen (deteksi NIK dan nama).
   - Akun yang terverifikasi mendapatkan **Trust Badge "Centang Biru / Verified Seller"** di profil dan kartu katalog produk.
 - **FR-44 (Lupa Kata Sandi & Pemulihan Akun via OTP):**
-  - Alur reset password di LoginScreen: Masukkan email/no HP $\to$ terima OTP $\to$ input kata sandi baru $\to$ perbarui hash bcrypt di database.
-- **FR-45 (Social Sign-in Google Simulator):**
-  - Tombol *"Lanjutkan dengan Google"* di Login & Register screen yang mensimulasikan login satu sentuhan dengan profil terstandarisasi.
+  - Alur reset password di LoginScreen: Masukkan email/no HP/username $\to$ terima OTP $\to$ input kata sandi baru $\to$ perbarui hash bcrypt di database.
+- **FR-45 (Manajemen Perubahan Kata Sandi Akun):**
+  - Pengguna terautentikasi dapat mengubah kata sandi lama secara mandiri melalui menu profil dengan proteksi verifikasi `bcrypt.compare` dan pembaharuan hash kata sandi baru.
 
 ### 10.2 Pilar Komunikasi & Transaksi C2C (Communication & Negotiation)
 - **FR-46 (In-App C2C Chat Engine):**
@@ -931,9 +931,9 @@ Bagian ini mendefinisikan spesifikasi detail dari **19 Kebutuhan Fungsional Lanj
 - **FR-67 (Tarik Saldo Dompet Hearts Pay / Wallet Withdrawal):**
   - Penjual yang telah mengumpulkan saldo Hearts Pay dapat mencairkan dana ke Rekening Bank (BCA, Mandiri, BRI, BNI) atau E-Wallet (GoPay, OVO).
   - Backend mencatat mutasi debit `type: 'WITHDRAWAL'` dengan nomor rekening tujuan dan mengurangi saldo penjual secara real-time.
-- **FR-68 (Integrasi Pengiriman Email Asli & Otentikasi Google Terverifikasi):**
-  - Integrasi `nodemailer` dengan Gmail SMTP App Password di backend untuk mengirimkan email HTML berformat elegan berisi kode OTP 6-digit ke inbox Gmail asli pengguna.
-  - Integrasi autentikasi Google menggunakan plugin `google_sign_in` di Flutter dan verifikasi token resmi via `google-auth-library` di backend (`POST /api/auth/google`).
+- **FR-68 (Layanan Otentikasi & Verifikasi Kode OTP Instan):**
+  - Backend menghasilkan kode OTP numerik 6-digit aman secara kriptografis (`crypto.randomInt`) dengan masa berlaku 5 menit yang terisolasi per nomor HP/email/username dan tujuan penggunaan (Registrasi atau Pemulihan Akun).
+  - Terintegrasi langsung dengan Flutter Local Notifications di perangkat seluler untuk pengujian dan verifikasi instan.
 - **FR-69 (Pusat Notifikasi Terpadu / Notification Center):**
   - Ikon Lonceng di AppBar dengan penanda lencana merah angka belum dibaca (*unread count badge*).
   - Notifikasi terarsip rapi ke dalam 3 tab: *Transaksi* (Status Escrow, Resi Diinput, Dana Cair), *Tawaran & Chat* (Nego Masuk), dan *Promo/Drop* (Penurunan Harga di Wishlist).
@@ -944,6 +944,6 @@ Bagian ini mendefinisikan spesifikasi detail dari **19 Kebutuhan Fungsional Lanj
 ### 11.2 Non-Functional Requirements (NFR-11 to NFR-13)
 - **NFR-11 (Media Optimization & Memory Safety):** Penanganan galeri multi-foto di perangkat Android RAM rendah wajib menggunakan memory-efficient thumbnail caching dan dispose controller otomatis untuk mencegah out-of-memory crash (OOM).
 - **NFR-12 (Concurrency & Atomic Transaction Safety):** Seluruh transaksi pemesanan dan checkout multi-item wajib diisolasi menggunakan `prisma.$transaction` dengan tingkat isolasi serializable agar tidak ada 2 pembeli yang bisa men-checkout item pakaian yang sama secara bersamaan.
-- **NFR-13 (Mail Delivery SLA & Reliability):** Pengiriman email OTP melalui SMTP Gmail wajib berjalan secara asynchronous (non-blocking) dengan batas waktu timeout 10 detik dan fallback notifikasi lokal jika server SMTP Google sedang lambat.
+- **NFR-13 (OTP Verification Security & SLA):** Validasi kode OTP wajib memverifikasi kesesuaian target, masa kedaluwarsa 5 menit, dan status pemakaian (`isUsed`), serta langsung menganulir kode-kode sebelumnya untuk target dan tujuan yang sama guna mencegah replay attack.
 
 

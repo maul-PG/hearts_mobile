@@ -17,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   String? _errorMessage;
+  bool _showDemoQuickFill = false;
 
   @override
   void dispose() {
@@ -74,32 +75,44 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              const Text(
-                'HEARTS',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'serif',
-                  letterSpacing: 3,
-                  color: AppColors.primary,
-                ),
-              ),
-              const Text(
-                'COLLECTIVE',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w400,
-                  fontFamily: 'serif',
-                  letterSpacing: 4,
-                  color: AppColors.secondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'C2C Preloved Fashion & Cryptographic Garment Passport',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.secondary,
+              GestureDetector(
+                onLongPress: () {
+                  setState(() {
+                    _showDemoQuickFill = !_showDemoQuickFill;
+                  });
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'HEARTS',
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'serif',
+                        letterSpacing: 3,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Text(
+                      'COLLECTIVE',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'serif',
+                        letterSpacing: 4,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'C2C Preloved Fashion & Cryptographic Garment Passport',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 40),
@@ -264,103 +277,54 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-
-              // Divider "ATAU"
-              const Row(
-                children: [
-                  Expanded(child: Divider(color: AppColors.border)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('ATAU', style: TextStyle(fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.w600)),
+              if (_showDemoQuickFill) ...[
+                const SizedBox(height: 28),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  Expanded(child: Divider(color: AppColors.border)),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Google Sign-In Button (FR-68 & FR-45)
-              OutlinedButton.icon(
-                key: const Key('btn_google_signin'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.border),
-                  backgroundColor: AppColors.neutral,
-                  minimumSize: const Size(double.infinity, 46),
-                ),
-                onPressed: isLoading
-                    ? null
-                    : () async {
-                        try {
-                          await context.read<AuthProvider>().loginWithGoogle();
-                        } catch (e) {
-                          if (!mounted) return;
-                          setState(() {
-                            _errorMessage = e.toString().replaceFirst('Exception: ', '');
-                          });
-                        }
-                      },
-                icon: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                  child: const Icon(Icons.g_mobiledata_rounded, size: 22, color: Color(0xFF4285F4)),
-                ),
-                label: const Text(
-                  'Lanjutkan dengan Google',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-              const SizedBox(height: 36),
-
-              // Quick Demo Fill Section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.neutral,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '⚡ Demo Quick Fill (Akun Uji Dosen & Penguji):',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '⚡ Demo Quick Fill (Akun Uji Dosen & Penguji):',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ActionChip(
-                          key: const Key('chip_quickfill_buyer1'),
-                          label: const Text('buyer1@hearts.id'),
-                          onPressed: () => _quickFill('buyer1@hearts.id'),
-                          backgroundColor: AppColors.surface,
-                        ),
-                        ActionChip(
-                          label: const Text('seller1@hearts.id'),
-                          onPressed: () => _quickFill('seller1@hearts.id'),
-                          backgroundColor: AppColors.surface,
-                        ),
-                        ActionChip(
-                          label: const Text('curator.london@hearts.id'),
-                          onPressed: () => _quickFill('curator.london@hearts.id'),
-                          backgroundColor: AppColors.surface,
-                        ),
-                      ],
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ActionChip(
+                            key: const Key('chip_quickfill_buyer1'),
+                            label: const Text('buyer1@hearts.id'),
+                            onPressed: () => _quickFill('buyer1@hearts.id'),
+                            backgroundColor: AppColors.surface,
+                          ),
+                          ActionChip(
+                            label: const Text('seller1@hearts.id'),
+                            onPressed: () => _quickFill('seller1@hearts.id'),
+                            backgroundColor: AppColors.surface,
+                          ),
+                          ActionChip(
+                            label: const Text('curator.london@hearts.id'),
+                            onPressed: () => _quickFill('curator.london@hearts.id'),
+                            backgroundColor: AppColors.surface,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

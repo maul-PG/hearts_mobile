@@ -46,7 +46,7 @@ class _FeedbackEditDialogState extends State<FeedbackEditDialog> {
     return AlertDialog(
       backgroundColor: AppColors.neutral,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-      title: const Text('Edit Saran & Kesan PAM', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif')),
+      title: const Text('Edit Evaluasi & Masukan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -54,7 +54,7 @@ class _FeedbackEditDialogState extends State<FeedbackEditDialog> {
           children: [
             TextField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Nama Mahasiswa'),
+              decoration: const InputDecoration(labelText: 'Nama Lengkap'),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -65,13 +65,13 @@ class _FeedbackEditDialogState extends State<FeedbackEditDialog> {
             TextField(
               controller: _impressionController,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Kesan Kuliah PAM'),
+              decoration: const InputDecoration(labelText: 'Kesan Penggunaan'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _suggestionController,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Saran Kuliah PAM'),
+              decoration: const InputDecoration(labelText: 'Saran & Masukan'),
             ),
             const SizedBox(height: 12),
             Row(

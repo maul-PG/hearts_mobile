@@ -471,7 +471,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         const Icon(Icons.screen_rotation_rounded, size: 12, color: AppColors.neutral),
                         const SizedBox(width: 6),
                         Text(
-                          'Tilt Gyro: ${_tiltX.toStringAsFixed(1)}° / ${_tiltY.toStringAsFixed(1)}°',
+                          'Hologram 3D: ${_tiltX.toStringAsFixed(1)}° / ${_tiltY.toStringAsFixed(1)}°',
                           style: const TextStyle(fontSize: 10, color: AppColors.neutral, fontFamily: 'monospace'),
                         ),
                       ],
@@ -1241,7 +1241,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               _isSellerOnVacation
                                   ? 'TOKO SEDANG LIBUR'
                                   : isDropLocked
-                                      ? 'BELUM RILIS — REMIND ME'
+                                      ? 'BELUM RILIS (INGATKAN SAYA)'
                                       : 'BELI VIA HEARTS PAY',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),

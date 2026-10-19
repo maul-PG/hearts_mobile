@@ -85,7 +85,7 @@ app.use((err, req, res, next) => {
 // Only listen if not imported by test suite
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Hearts Collective API running on http://0.0.0.0:${PORT}`);
+    console.log(`[INFO] Hearts Collective API running on http://0.0.0.0:${PORT}`);
   });
 }
 

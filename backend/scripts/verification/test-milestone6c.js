@@ -1,7 +1,7 @@
 const http = require('http');
 const assert = require('assert');
-const app = require('./index');
-const prisma = require('./config/prisma');
+const app = require('../../src/index');
+const prisma = require('../../src/config/prisma');
 
 let server;
 let baseUrl;
@@ -35,7 +35,7 @@ async function request(path, options = {}) {
 }
 
 async function run() {
-  console.log('🚀 Starting Milestone 6C (C2C In-App Chat & Smart Negotiation) Verification Suite...\n');
+  console.log('🚀 Starting Milestone 6C (In-App Chat, Counter-Offer & Realtime Polling) Verification Suite...\n');
 
   await new Promise((resolve) => {
     server = http.createServer(app);

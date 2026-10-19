@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
@@ -93,7 +94,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         backgroundColor: AppColors.statusSuccess,
-        content: Text('Kesan & saran berhasil disimpan di database Hive lokal!'),
+        content: Text('Kesan dan saran berhasil disimpan.'),
       ),
     );
 
@@ -114,7 +115,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppColors.statusSuccess,
-            content: Text('Sinkronisasi selesai! $synced entri disinkronkan ke PostgreSQL.'),
+            content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
           ),
         );
       }
@@ -157,7 +158,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
     _loadFeedbacks();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Catatan feedback dihapus dari penyimpanan lokal Hive.')),
+      const SnackBar(content: Text('Catatan evaluasi berhasil dihapus.')),
     );
   }
 
@@ -184,7 +185,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Sinkronkan ke PostgreSQL',
+            tooltip: 'Sinkronkan Data',
             icon: _isSyncing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.sync_rounded),
@@ -212,17 +213,17 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.school_outlined, size: 20, color: AppColors.primary),
+                      Icon(Icons.rate_review_outlined, size: 20, color: AppColors.primary),
                       SizedBox(width: 8),
                       Text(
-                        'HEARTS COLLECTIVE • PROYEK AKHIR PAM',
+                        'EVALUASI & FEEDBACK PENGGUNA',
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
                       ),
                     ],
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Marketplace C2C Preloved Fashion dengan enkripsi Hive AES-256 (Offline-First), Blockchain Digital Garment Passport, Escrow In-App, Sensor Hardware (Accelerometer & Gyroscope), LBS Map, dan Gemini AI Stylist.',
+                    'Sampaikan saran dan kesan Anda untuk peningkatan kualitas layanan dan pengembangan platform Hearts Collective.',
                     style: TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
                   ),
                 ],
@@ -309,7 +310,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                   ElevatedButton.icon(
                     onPressed: _saveFeedback,
                     icon: const Icon(Icons.send_rounded, size: 16),
-                    label: const Text('Simpan ke Hive & Sinkronkan', style: TextStyle(fontSize: 12)),
+                    label: const Text('Kirim Evaluasi', style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -359,9 +360,8 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                   final String impression = fb['impressionText'] ?? '-';
                   final String suggestion = fb['suggestionText'] ?? '-';
                   final int rating = fb['rating'] ?? 5;
-                  final String date = fb['updatedAt'] != null
-                      ? fb['updatedAt'].toString().substring(0, 10)
-                      : '';
+                  final DateTime? parsedDate = fb['updatedAt'] != null ? DateTime.tryParse(fb['updatedAt'].toString()) : null;
+                  final String date = parsedDate != null ? DateFormat('d MMM yyyy').format(parsedDate.toLocal()) : '';
 
                   return Container(
                     padding: const EdgeInsets.all(16),

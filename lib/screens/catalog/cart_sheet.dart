@@ -49,7 +49,7 @@ class _CartSheetState extends State<CartSheet> {
               Row(
                 children: [
                   const Text(
-                    'KERANJANG OFFLINE (HIVE)',
+                    'KERANJANG BELANJA',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -76,7 +76,7 @@ class _CartSheetState extends State<CartSheet> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Tersimpan aman di Hive box lokal terenkripsi AES-256. Tetap dapat diakses saat Mode Pesawat.',
+            'Tersimpan di perangkat Anda dan dapat diakses kapan saja meski tanpa koneksi internet.',
             style: TextStyle(fontSize: 12, color: AppColors.secondary),
           ),
           const SizedBox(height: 14),

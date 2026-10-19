@@ -28,7 +28,7 @@ function formatIdr(amount) {
   return Number(amount).toLocaleString('id-ID');
 }
 
-// 1. GET /api/chat/conversations — List all conversations of current user
+// 1. GET /api/chat/conversations: List all conversations of current user
 router.get('/conversations', requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
@@ -110,7 +110,7 @@ router.get('/conversations', requireAuth, async (req, res) => {
   }
 });
 
-// 2. POST /api/chat/conversations — Start or retrieve existing conversation for a product
+// 2. POST /api/chat/conversations: Start or retrieve existing conversation for a product
 router.post('/conversations', requireAuth, validateBody(startConversationSchema), async (req, res) => {
   try {
     const { productId } = req.body;
@@ -208,7 +208,7 @@ router.post('/conversations', requireAuth, validateBody(startConversationSchema)
   }
 });
 
-// 3. GET /api/chat/conversations/:id/messages — Load messages and mark unread as read
+// 3. GET /api/chat/conversations/:id/messages: Load messages and mark unread as read
 router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
@@ -295,7 +295,7 @@ router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
   }
 });
 
-// 4. POST /api/chat/conversations/:id/messages — Send text message
+// 4. POST /api/chat/conversations/:id/messages: Send text message
 router.post('/conversations/:id/messages', requireAuth, validateBody(sendMessageSchema), async (req, res) => {
   try {
     const { id } = req.params;
@@ -354,7 +354,7 @@ router.post('/conversations/:id/messages', requireAuth, validateBody(sendMessage
   }
 });
 
-// 5. POST /api/chat/conversations/:id/offer — Make an offer (FR-47 & FR-57 Lowball filter)
+// 5. POST /api/chat/conversations/:id/offer: Make an offer (Lowball filter)
 router.post('/conversations/:id/offer', requireAuth, validateBody(makeOfferSchema), async (req, res) => {
   try {
     const { id } = req.params;
@@ -441,7 +441,7 @@ router.post('/conversations/:id/offer', requireAuth, validateBody(makeOfferSchem
   }
 });
 
-// 6. PATCH /api/chat/messages/:messageId/offer-action — Accept, Decline, or Counter-Offer (FR-47, FR-57)
+// 6. PATCH /api/chat/messages/:messageId/offer-action: Accept, Decline, or Counter-Offer
 router.patch('/messages/:messageId/offer-action', requireAuth, validateBody(offerActionSchema), async (req, res) => {
   try {
     const { messageId } = req.params;

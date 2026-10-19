@@ -99,7 +99,7 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
         setState(() {
           _messages.add({
             'isUser': false,
-            'text': 'Maaf, terjadi kendala saat berkonsultasi dengan AI: $e',
+            'text': 'Maaf, layanan stylist sedang tidak dapat terhubung. Silakan coba sesaat lagi.',
             'products': <Map<String, dynamic>>[],
           });
         });

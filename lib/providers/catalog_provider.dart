@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
@@ -69,9 +71,38 @@ class CatalogProvider with ChangeNotifier {
           _serverTimeDiff = serverTime.difference(DateTime.now().toUtc());
         }
         notifyListeners();
+        return;
       }
     } catch (_) {
-      // Use cached FX rates when offline
+      // Backend request failed, fallback to public exchange API
+    }
+
+    // Direct fallback to GitHub Public Currency API (open.er-api.com & fallback)
+    try {
+      http.Response res = await http
+          .get(Uri.parse(ApiConstants.publicExchangeRateApi))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode != 200) {
+        res = await http
+            .get(Uri.parse(ApiConstants.publicExchangeRateApiFallback))
+            .timeout(const Duration(seconds: 4));
+      }
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final rates = body['rates'] as Map<String, dynamic>?;
+        if (rates != null) {
+          _fxRates = {
+            'IDR': 1.0,
+            'USD': (rates['USD'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['USD']!,
+            'GBP': (rates['GBP'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['GBP']!,
+            'EUR': (rates['EUR'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['EUR']!,
+          };
+          await HiveService.saveFxRatesCache(_fxRates);
+          notifyListeners();
+        }
+      }
+    } catch (_) {
+      // Keep cached or default FX rates when fully offline
     }
   }
 

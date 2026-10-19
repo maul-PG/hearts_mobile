@@ -4,16 +4,64 @@ const { SAFE_COD_SPOTS } = require('../constants/cod_spots');
 
 const router = express.Router();
 
+// Fallback rates if external API is unreachable or offline
+const DEFAULT_FX_RATES = {
+  IDR: 1,
+  USD: 0.000064,
+  GBP: 0.000050,
+  EUR: 0.000059,
+};
+
+// Cached live FX rates from GitHub Public-APIs (ExchangeRate-API: open.er-api.com)
+let cachedLiveRates = { ...DEFAULT_FX_RATES };
+let lastFxFetchTime = 0;
+const FX_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes cache
+
+async function getLiveFxRates() {
+  const now = Date.now();
+  if (now - lastFxFetchTime < FX_CACHE_TTL_MS && cachedLiveRates.USD) {
+    return cachedLiveRates;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    let res = await fetch('https://open.er-api.com/v6/latest/IDR', {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    }).catch(() => null);
+
+    if (!res || !res.ok) {
+      res = await fetch('https://api.exchangerate-api.com/v4/latest/IDR', {
+        headers: { Accept: 'application/json' },
+      }).catch(() => null);
+    }
+    clearTimeout(timeout);
+
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data && data.rates) {
+        cachedLiveRates = {
+          IDR: 1,
+          USD: Number(data.rates.USD) || DEFAULT_FX_RATES.USD,
+          GBP: Number(data.rates.GBP) || DEFAULT_FX_RATES.GBP,
+          EUR: Number(data.rates.EUR) || DEFAULT_FX_RATES.EUR,
+        };
+        lastFxFetchTime = now;
+      }
+    }
+  } catch (err) {
+    // Graceful fallback to cached or default rates
+  }
+
+  return cachedLiveRates;
+}
+
 // 22. GET /api/utils/meta
-router.get('/meta', (req, res) => {
+router.get('/meta', async (req, res) => {
   try {
     const serverTimeUtc = new Date().toISOString();
-    const fxRates = {
-      IDR: 1,
-      USD: 0.000064,
-      GBP: 0.000050,
-      EUR: 0.000059,
-    };
+    const fxRates = await getLiveFxRates();
 
     return sendSuccess(res, {
       serverTimeUtc,

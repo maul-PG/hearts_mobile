@@ -237,7 +237,7 @@ class _TopupSheetState extends State<TopupSheet> {
         ),
         const SizedBox(height: 8),
 
-        // 1. QRIS
+        // QRIS Method
         _buildMethodTile(
           type: PaymentMethodType.qris,
           title: 'QRIS (Semua E-Wallet & Mobile Banking)',
@@ -246,7 +246,7 @@ class _TopupSheetState extends State<TopupSheet> {
         ),
         const SizedBox(height: 8),
 
-        // 2. BCA VA
+        // BCA Virtual Account
         _buildMethodTile(
           type: PaymentMethodType.vaBca,
           title: 'BCA Virtual Account',
@@ -255,7 +255,7 @@ class _TopupSheetState extends State<TopupSheet> {
         ),
         const SizedBox(height: 8),
 
-        // 3. Mandiri VA
+        // Mandiri Virtual Account
         _buildMethodTile(
           type: PaymentMethodType.vaMandiri,
           title: 'Mandiri Virtual Account',
@@ -426,7 +426,7 @@ class _TopupSheetState extends State<TopupSheet> {
                     Icon(Icons.qr_code_2, size: 16, color: AppColors.secondary),
                     SizedBox(width: 4),
                     Text(
-                      'QRIS NASIONAL STANDAR ASLI',
+                      'QRIS Nasional',
                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: AppColors.secondary),
                     ),
                   ],
@@ -534,7 +534,7 @@ class _TopupSheetState extends State<TopupSheet> {
           icon: _isLoading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral))
               : const Icon(Icons.check_circle_outline, size: 18),
-          label: const Text('SIMULASIKAN PEMBAYARAN SUKSES'),
+          label: const Text('SAYA SUDAH BAYAR'),
         ),
         const SizedBox(height: 8),
 

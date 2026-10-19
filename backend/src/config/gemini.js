@@ -9,7 +9,7 @@ if (isKeyConfigured) {
   try {
     aiInstance = new GoogleGenAI({ apiKey });
   } catch (err) {
-    console.warn('⚠️ Gemini SDK init warning:', err.message);
+    console.warn('[WARN] Gemini SDK init warning:', err.message);
   }
 }
 
@@ -141,7 +141,7 @@ Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
       isFallback: false,
     };
   } catch (error) {
-    console.warn('⚠️ Gemini generateListingAi fallback triggered:', error.message);
+    console.warn('[WARN] Gemini generateListingAi fallback triggered:', error.message);
     return getListingFallback({ title, category, size, conditionRating, brand });
   }
 }
@@ -200,7 +200,7 @@ Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
       isFallback: false,
     };
   } catch (error) {
-    console.warn('⚠️ Gemini stylistChatAi fallback triggered:', error.message);
+    console.warn('[WARN] Gemini stylistChatAi fallback triggered:', error.message);
     return getStylistFallback({ message, availableProducts });
   }
 }
@@ -213,7 +213,7 @@ function getKycFallback({ originalname = 'ktp.jpg' } = {}) {
     nik: randomNik,
     detectedName: 'Terverifikasi Sesuai Akun',
     confidenceScore: 0.96,
-    notes: 'Dokumen identitas terbaca jelas dengan fitur pengaman watermark hologram Ditjen Dukcapil RI.',
+    notes: 'Format dokumen identitas valid untuk verifikasi profil penjual.',
     isFallback: true,
   };
 }
@@ -284,7 +284,7 @@ Wajib balas HANYA dengan JSON valid tanpa formatting markdown:
       isFallback: false,
     };
   } catch (error) {
-    console.warn('⚠️ Gemini verifyKycAi fallback triggered:', error.message);
+    console.warn('[WARN] Gemini verifyKycAi fallback triggered:', error.message);
     return getKycFallback({ originalname });
   }
 }

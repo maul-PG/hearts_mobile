@@ -737,7 +737,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Potongan Nego Chat (FR-47)', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess)),
+                        const Text('Potongan Negosiasi', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess)),
                         Text('- ${CurrencyConverter.format(negotiatedDiscountIdr, currency: currency, fxRates: fxRates)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.statusSuccess)),
                       ],
                     ),

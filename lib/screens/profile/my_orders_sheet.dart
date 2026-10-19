@@ -62,181 +62,233 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+      barrierDismissible: true,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => Dialog(
           backgroundColor: AppColors.neutral,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-          title: const Row(
-            children: [
-              Icon(Icons.inventory_2_outlined, color: AppColors.primary, size: 22),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text('Bukti Pengepakan & Input Resi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Berdasarkan safeguard FR-59, Anda wajib menyertakan 1 foto paket yang dibungkus rapi dengan label nomor resi sebelum pesanan "$productTitle" dapat dikirim.',
-                  style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
-                ),
-                const SizedBox(height: 14),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 420),
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.inventory_2_outlined, color: AppColors.primary, size: 22),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Bukti Pengepakan & Input Resi',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => Navigator.pop(dialogCtx, false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Wajib menyertakan 1 foto kemasan paket yang rapi beserta label nomor resi sebelum pesanan "$productTitle" dapat dikirimkan.',
+                    style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
+                  ),
+                  const SizedBox(height: 16),
 
-                // Photo Proof Section
-                const Text('FOTO BUKTI PAKET (WAJIB)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
-                const SizedBox(height: 6),
-                if (proofImageFile != null)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: Image.file(proofImageFile!, height: 120, width: double.infinity, fit: BoxFit.cover),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setDialogState(() => proofImageFile = null),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.close, size: 14, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else if (proofImageUrl != null)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: CachedNetworkImage(
-                          imageUrl: ApiConstants.resolveImageUrl(proofImageUrl!),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setDialogState(() => proofImageUrl = null),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.close, size: 14, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: AppColors.tertiary.withValues(alpha: 0.6), style: BorderStyle.solid),
-                    ),
-                    child: Column(
+                  // Photo Proof Section
+                  const Text(
+                    'FOTO BUKTI PAKET (WAJIB)',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
+                  ),
+                  const SizedBox(height: 8),
+                  if (proofImageFile != null)
+                    Stack(
                       children: [
-                        const Icon(Icons.add_a_photo_outlined, size: 28, color: AppColors.secondary),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-                              onPressed: () async {
-                                final picked = await picker.pickImage(source: ImageSource.camera);
-                                if (picked != null) {
-                                  final compressed = await ImageCompressUtil.compressImage(File(picked.path));
-                                  setDialogState(() {
-                                    proofImageFile = compressed;
-                                    proofImageUrl = null;
-                                  });
-                                }
-                              },
-                              icon: const Icon(Icons.camera_alt, size: 14),
-                              label: const Text('Kamera', style: TextStyle(fontSize: 11)),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-                              onPressed: () async {
-                                final picked = await picker.pickImage(source: ImageSource.gallery);
-                                if (picked != null) {
-                                  final compressed = await ImageCompressUtil.compressImage(File(picked.path));
-                                  setDialogState(() {
-                                    proofImageFile = compressed;
-                                    proofImageUrl = null;
-                                  });
-                                }
-                              },
-                              icon: const Icon(Icons.photo_library, size: 14),
-                              label: const Text('Galeri', style: TextStyle(fontSize: 11)),
-                            ),
-                          ],
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          child: Image.file(proofImageFile!, height: 130, width: double.infinity, fit: BoxFit.cover),
                         ),
-                        TextButton(
-                          onPressed: () {
-                            setDialogState(() {
-                              proofImageUrl = 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800';
-                              proofImageFile = null;
-                            });
-                          },
-                          child: const Text('Gunakan Foto Paket Simulator', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => setDialogState(() => proofImageFile = null),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                            ),
+                          ),
                         ),
                       ],
+                    )
+                  else if (proofImageUrl != null)
+                    Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          child: CachedNetworkImage(
+                            imageUrl: ApiConstants.resolveImageUrl(proofImageUrl!),
+                            height: 130,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () => setDialogState(() => proofImageUrl = null),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.tertiary.withValues(alpha: 0.6)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.add_a_photo_outlined, size: 28, color: AppColors.secondary),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 36),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await picker.pickImage(source: ImageSource.camera);
+                                    if (picked != null) {
+                                      final compressed = await ImageCompressUtil.compressImage(File(picked.path));
+                                      setDialogState(() {
+                                        proofImageFile = compressed;
+                                        proofImageUrl = null;
+                                      });
+                                    }
+                                  },
+                                  icon: const Icon(Icons.camera_alt, size: 14),
+                                  label: const Text('Kamera', style: TextStyle(fontSize: 11)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 36),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  ),
+                                  onPressed: () async {
+                                    final picked = await picker.pickImage(source: ImageSource.gallery);
+                                    if (picked != null) {
+                                      final compressed = await ImageCompressUtil.compressImage(File(picked.path));
+                                      setDialogState(() {
+                                        proofImageFile = compressed;
+                                        proofImageUrl = null;
+                                      });
+                                    }
+                                  },
+                                  icon: const Icon(Icons.photo_library, size: 14),
+                                  label: const Text('Galeri', style: TextStyle(fontSize: 11)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton(
+                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            onPressed: () {
+                              setDialogState(() {
+                                proofImageUrl = 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800';
+                                proofImageFile = null;
+                              });
+                            },
+                            child: const Text('Gunakan Foto Paket Simulator', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
 
-                const SizedBox(height: 14),
-                const Text('NOMOR RESI PENGIRIMAN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: resiController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    labelText: 'Nomor Resi Kurir',
-                    prefixIcon: const Icon(Icons.qr_code, size: 18),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.refresh, size: 18),
-                      tooltip: 'Generate Resi Acak',
-                      onPressed: () {
-                        final rand = (1000000000 + Random().nextInt(900000000)).toString();
-                        resiController.text = 'JNE-$rand';
-                      },
+                  const SizedBox(height: 16),
+                  const Text(
+                    'NOMOR RESI PENGIRIMAN',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: resiController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: 'Nomor Resi Kurir',
+                      prefixIcon: const Icon(Icons.qr_code, size: 18),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.refresh, size: 18),
+                        tooltip: 'Generate Resi Acak',
+                        onPressed: () {
+                          final rand = (1000000000 + Random().nextInt(900000000)).toString();
+                          resiController.text = 'JNE-$rand';
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                          onPressed: () => Navigator.pop(dialogCtx, false),
+                          child: const Text('Batal'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+                          onPressed: () {
+                            if (resiController.text.trim().isEmpty) {
+                              ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                                const SnackBar(content: Text('Nomor resi wajib diisi.')),
+                              );
+                              return;
+                            }
+                            if (proofImageFile == null && (proofImageUrl == null || proofImageUrl!.isEmpty)) {
+                              ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                                const SnackBar(content: Text('Foto bukti packing wajib diunggah.')),
+                              );
+                              return;
+                            }
+                            Navigator.pop(dialogCtx, true);
+                          },
+                          child: const Text('Kirim Paket Sekarang', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(
-              onPressed: () {
-                if (resiController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Nomor resi wajib diisi.')));
-                  return;
-                }
-                if (proofImageFile == null && (proofImageUrl == null || proofImageUrl!.isEmpty)) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Foto bukti packing wajib diunggah.')));
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Kirim Paket Sekarang'),
-            ),
-          ],
         ),
       ),
     );
@@ -483,7 +535,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('BUKTI PENGEPAKAN (FR-59)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                  const Text('BUKTI PENGEMASAN BARANG', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx)),
                 ],
               ),

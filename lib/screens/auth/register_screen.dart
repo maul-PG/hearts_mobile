@@ -73,33 +73,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       'Kode OTP 6-digit telah dikirimkan ke $phone via Push Notifikasi.',
                       style: const TextStyle(fontSize: 12, color: AppColors.secondary),
                     ),
-                    const SizedBox(height: 12),
-                    // Quick paste simulator button
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(color: AppColors.border),
+                    if (simulatedOtp.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Push OTP: $simulatedOtp',
+                              style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                            TextButton(
+                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                              onPressed: () {
+                                otpController.text = simulatedOtp;
+                              },
+                              child: const Text('Tempel OTP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Push OTP: $simulatedOtp',
-                            style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
-                            onPressed: () {
-                              otpController.text = simulatedOtp;
-                            },
-                            child: const Text('Tempel OTP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                     const SizedBox(height: 14),
                     TextField(
                       controller: otpController,
@@ -215,21 +216,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      // 1. Send OTP to phone
       final otpRes = await context.read<AuthProvider>().sendOtp(
             target: phone,
             purpose: 'REGISTER',
           );
 
-      final otpCode = otpRes['otpCode']?.toString() ?? '123456';
+      final otpCode = otpRes['otpCode']?.toString() ?? '';
 
-      // 2. Trigger instant push notification for device testing (FR-42)
       await NotificationService.showInstantNotification(
         title: 'Verifikasi Hearts Collective',
         body: 'Kode OTP Verifikasi Hearts Collective Anda: $otpCode',
       );
 
-      // 3. Show OTP Modal Dialog
       if (!mounted) return;
       await _showOtpDialog(
         fullName: fullName,
@@ -383,57 +381,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       )
                     : const Text('DAFTAR SEKARANG'),
-              ),
-              const SizedBox(height: 20),
-
-              // Divider "ATAU"
-              const Row(
-                children: [
-                  Expanded(child: Divider(color: AppColors.border)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('ATAU', style: TextStyle(fontSize: 11, color: AppColors.secondary, fontWeight: FontWeight.w600)),
-                  ),
-                  Expanded(child: Divider(color: AppColors.border)),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Google Sign-In Button (FR-68 & FR-45)
-              OutlinedButton.icon(
-                key: const Key('btn_google_register'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.border),
-                  backgroundColor: AppColors.neutral,
-                  minimumSize: const Size(double.infinity, 46),
-                ),
-                onPressed: isLoading
-                    ? null
-                    : () async {
-                        final nav = Navigator.of(context);
-                        try {
-                          await context.read<AuthProvider>().loginWithGoogle();
-                          if (mounted) nav.pop();
-                        } catch (e) {
-                          if (!mounted) return;
-                          setState(() {
-                            _errorMessage = e.toString().replaceFirst('Exception: ', '');
-                          });
-                        }
-                      },
-                icon: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                  child: const Icon(Icons.g_mobiledata_rounded, size: 22, color: Color(0xFF4285F4)),
-                ),
-                label: const Text(
-                  'Lanjutkan dengan Google',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
               ),
             ],
           ),

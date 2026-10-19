@@ -86,7 +86,7 @@ For every non-trivial task, follow this exact loop:
   - **Flutter Unit Tests:** `flutter test`
   - **Backend Dev Server:** `cd backend && npm run dev`
   - **Backend Database Migration & Seeder:** `cd backend && npx prisma migrate dev && node prisma/seed.js`
-  - **Backend E2E Verification Suite:** `cd backend && node src/test-milestone2.js`
+  - **Backend E2E Verification Suite:** `cd backend && node scripts/verification/test-milestone2.js`
   - **Android USB Reverse (Physical Device):** `adb reverse tcp:3000 tcp:3000`
 - **Demo Accounts (All Passwords: `password123`):**
   - `buyer1@hearts.id` (`santosa_thrift`) — Buyer account with Rp2.500.000 Hearts Pay balance

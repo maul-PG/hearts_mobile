@@ -71,50 +71,80 @@ class HiveService {
   }
 
   static String getSelectedCurrency() {
-    return _authBox.get('selected_currency', defaultValue: 'IDR') as String;
+    try {
+      return _authBox.get('selected_currency', defaultValue: 'IDR') as String;
+    } catch (_) {
+      return 'IDR';
+    }
   }
 
   static Future<void> setSelectedCurrency(String currency) async {
-    await _authBox.put('selected_currency', currency);
+    try {
+      await _authBox.put('selected_currency', currency);
+    } catch (_) {}
   }
 
   // --- Wishlist & Cart Helpers ---
   static List<Map<String, dynamic>> getWishlist() {
-    final raw = _wishlistCartBox.get('wishlist_items', defaultValue: []) as List;
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final raw = _wishlistCartBox.get('wishlist_items', defaultValue: []) as List;
+      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<void> saveWishlist(List<Map<String, dynamic>> items) async {
-    await _wishlistCartBox.put('wishlist_items', items);
+    try {
+      await _wishlistCartBox.put('wishlist_items', items);
+    } catch (_) {}
   }
 
   static List<Map<String, dynamic>> getCart() {
-    final raw = _wishlistCartBox.get('cart_items', defaultValue: []) as List;
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final raw = _wishlistCartBox.get('cart_items', defaultValue: []) as List;
+      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<void> saveCart(List<Map<String, dynamic>> items) async {
-    await _wishlistCartBox.put('cart_items', items);
+    try {
+      await _wishlistCartBox.put('cart_items', items);
+    } catch (_) {}
   }
 
   // --- Catalog Cache Helpers ---
   static Future<void> saveCatalogCache(List<Map<String, dynamic>> products) async {
-    await _catalogBox.put('products_cache', products);
+    try {
+      await _catalogBox.put('products_cache', products);
+    } catch (_) {}
   }
 
   static List<Map<String, dynamic>> getCatalogCache() {
-    final raw = _catalogBox.get('products_cache', defaultValue: []) as List;
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    try {
+      final raw = _catalogBox.get('products_cache', defaultValue: []) as List;
+      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static Future<void> saveFxRatesCache(Map<String, dynamic> rates) async {
-    await _catalogBox.put('fx_rates', rates);
+    try {
+      await _catalogBox.put('fx_rates', rates);
+    } catch (_) {}
   }
 
   static Map<String, dynamic>? getFxRatesCache() {
-    final raw = _catalogBox.get('fx_rates');
-    if (raw == null) return null;
-    return Map<String, dynamic>.from(raw as Map);
+    try {
+      final raw = _catalogBox.get('fx_rates');
+      if (raw == null) return null;
+      return Map<String, dynamic>.from(raw as Map);
+    } catch (_) {
+      return null;
+    }
   }
 
   static List<String> getSearchHistory() {

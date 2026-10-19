@@ -224,19 +224,6 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
     }
   }
 
-  void _bypassNextPinForEmulator() {
-    if (!_isPlaying || _isUnlocked) return;
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _unlockedPins[_currentPinIndex] = true;
-      _currentPinIndex++;
-    });
-
-    if (_currentPinIndex >= _targetPins.length) {
-      _triggerVaultUnlock();
-    }
-  }
-
   Future<void> _claimReward() async {
     if (_gameSessionId == null || _droppedTier == null) return;
 
@@ -607,25 +594,6 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                   _canPlayToday ? 'BUKA BRANKAS VAULT (1 TIKET)' : 'TIKET HARI INI SUDAH DIGUNAKAN',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1),
                 ),
-              ),
-            ),
-          ] else if (_isPlaying && !_isUnlocked) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF48484A)),
-                        foregroundColor: Colors.white70,
-                      ),
-                      onPressed: _bypassNextPinForEmulator,
-                      icon: const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFD4AF37)),
-                      label: const Text('Bypass Pin (Emulator)', style: TextStyle(fontSize: 11)),
-                    ),
-                  ),
-                ],
               ),
             ),
           ],

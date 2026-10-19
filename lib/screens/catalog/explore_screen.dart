@@ -14,6 +14,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../chat/conversation_list_screen.dart';
 import 'cart_sheet.dart';
+import 'wishlist_sheet.dart';
 import 'cross_border_sheet.dart';
 import 'notification_center_screen.dart';
 import 'product_detail_screen.dart';
@@ -230,6 +231,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                   );
                 },
+              );
+            },
+          ),
+
+          // Wishlist Icon with Badge (FR-07)
+          IconButton(
+            key: const Key('btn_wishlist_header'),
+            tooltip: 'Daftar Keinginan',
+            icon: Badge(
+              isLabelVisible: cartWishlist.wishlistCount > 0,
+              label: Text('${cartWishlist.wishlistCount}'),
+              backgroundColor: AppColors.tertiary,
+              child: const Icon(Icons.favorite_outline_rounded, size: 22),
+            ),
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => const WishlistSheet(),
               );
             },
           ),

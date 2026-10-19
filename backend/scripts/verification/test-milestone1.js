@@ -3,15 +3,15 @@
  * Tests Core Utilities & Blockchain SHA-256 Engine
  */
 
-const { calculateDistanceKm } = require('./utils/haversine.util');
-const { SAFE_COD_SPOTS } = require('./constants/cod_spots');
-const { ApiError } = require('./utils/response.util');
+const { calculateDistanceKm } = require('../../src/utils/haversine.util');
+const { SAFE_COD_SPOTS } = require('../../src/constants/cod_spots');
+const { ApiError } = require('../../src/utils/response.util');
 const {
   calculateBlockHash,
   createGenesisBlockData,
   verifyProductChain,
   GENESIS_PREVIOUS_HASH,
-} = require('./utils/blockchain.util');
+} = require('../../src/utils/blockchain.util');
 
 let passedTests = 0;
 let totalTests = 0;
@@ -125,7 +125,7 @@ async function runTests() {
   // 8. Try database integration if available
   console.log('\n--- 8. Optional Database Connection Test ---');
   try {
-    const prisma = require('./config/prisma');
+    const prisma = require('../../src/config/prisma');
     const userCount = await prisma.user.count();
     console.log(`  ℹ️ Connected to PostgreSQL! Total Users in DB: ${userCount}`);
 

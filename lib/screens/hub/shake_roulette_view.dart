@@ -120,12 +120,6 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
       curve: Curves.easeOutCubic,
     )..addListener(_onWheelTick);
 
-    _wheelController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _onWheelComplete();
-      }
-    });
-
     _initAccelerometer();
   }
 
@@ -190,18 +184,51 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
       _pendingGem = _getFallbackGem();
     });
 
-    HapticFeedback.mediumImpact();
+    try {
+      HapticFeedback.mediumImpact();
+    } catch (_) {}
 
     // Randomize spin: 5 to 8 full revolutions + random sector offset
     final double extraTurns = 5.0 + _random.nextDouble() * 3.0;
     _startWheelAngle = _currentWheelAngle % (2 * math.pi);
     _targetWheelAngle = _startWheelAngle + extraTurns * 2 * math.pi;
 
-    _wheelController.reset();
-    _wheelController.forward();
-
     // Fetch product concurrently during the spin animation
-    unawaited(_fetchRandomGem());
+    final fetchFuture = _fetchRandomGem();
+
+    try {
+      _wheelController.reset();
+      await _wheelController.forward().timeout(
+        const Duration(milliseconds: 3600),
+        onTimeout: () {
+          _wheelController.value = 1.0;
+        },
+      );
+    } catch (_) {
+      _wheelController.value = 1.0;
+    }
+
+    // Await quick gem resolution if still pending
+    try {
+      await fetchFuture.timeout(const Duration(milliseconds: 400), onTimeout: () {});
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    try {
+      HapticFeedback.mediumImpact();
+    } catch (_) {}
+
+    final prize = _pendingGem ?? _getFallbackGem();
+
+    setState(() {
+      _isSpinning = false;
+      _foundGem = prize;
+    });
+
+    if (mounted) {
+      _showGemDialog(prize);
+    }
   }
 
   Map<String, dynamic>? _pendingGem;
@@ -226,22 +253,6 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
     _pendingGem = _getFallbackGem();
   }
 
-  void _onWheelComplete() {
-    HapticFeedback.mediumImpact();
-
-    // FR-70: Guarantee non-null gem and ensure _isSpinning is reset to false
-    final prize = _pendingGem ?? _getFallbackGem();
-
-    setState(() {
-      _isSpinning = false;
-      _foundGem = prize;
-    });
-
-    if (mounted) {
-      _showGemDialog(prize);
-    }
-  }
-
   void _showGemDialog(Map<String, dynamic> product) {
     final catalog = context.read<CatalogProvider>();
     final currency = catalog.selectedCurrency;
@@ -251,75 +262,84 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
     showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (_) => AlertDialog(
+      builder: (dialogCtx) => Dialog(
         backgroundColor: AppColors.neutral,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        contentPadding: const EdgeInsets.all(18),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.tertiary,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 380),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.tertiary,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome, color: AppColors.neutral, size: 14),
+                    SizedBox(width: 6),
+                    Text(
+                      'HIDDEN GEM DITEMUKAN!',
+                      style: TextStyle(color: AppColors.neutral, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1),
+                    ),
+                  ],
+                ),
               ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.auto_awesome, color: AppColors.neutral, size: 14),
-                  SizedBox(width: 6),
-                  Text(
-                    'HIDDEN GEM DITEMUKAN!',
-                    style: TextStyle(color: AppColors.neutral, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: CachedNetworkImage(
+                  imageUrl: ApiConstants.resolveImageUrl(product['imageUrl']),
+                  height: 160,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, _, _) => Container(
+                    height: 160,
+                    color: AppColors.surface,
+                    child: const Center(child: Icon(Icons.broken_image, size: 40)),
                   ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: CachedNetworkImage(
-                imageUrl: ApiConstants.resolveImageUrl(product['imageUrl']),
-                height: 160,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorWidget: (_, _, _) => const Icon(Icons.broken_image),
+              const SizedBox(height: 12),
+              Text(
+                product['title'] ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif'),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              product['title'] ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif'),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${product['category']} • Size ${product['size']} • ${product['conditionRating']}',
-              style: const TextStyle(fontSize: 12, color: AppColors.secondary),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => ProductDetailScreen(product: product)),
-                );
-              },
-              child: const Text('LIHAT PASPOR & BELI'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Tutup', style: TextStyle(color: AppColors.secondary, fontSize: 12)),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                '${product['category']} • Size ${product['size']} • ${product['conditionRating']}',
+                style: const TextStyle(fontSize: 12, color: AppColors.secondary),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 44)),
+                onPressed: () {
+                  Navigator.pop(dialogCtx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ProductDetailScreen(product: product)),
+                  );
+                },
+                child: const Text('LIHAT PASPOR & BELI'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Tutup', style: TextStyle(color: AppColors.secondary, fontSize: 12)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -518,7 +538,7 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
           ),
           const SizedBox(height: 18),
 
-          // Primary Manual Spin Button (FR-54, FR-70)
+          // Primary Manual Spin Button
           ElevatedButton.icon(
             key: const Key('btn_spin_wheel_manual'),
             style: ElevatedButton.styleFrom(
@@ -534,19 +554,6 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
               _isSpinning ? 'SEDANG MEMUTAR RODA...' : 'PUTAR RODA SEKARANG',
               style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13),
             ),
-          ),
-          const SizedBox(height: 10),
-
-          // Emulator Simulation Button (FR-23 Testing Aid)
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 42),
-              side: const BorderSide(color: AppColors.border),
-              foregroundColor: AppColors.secondary,
-            ),
-            onPressed: _isSpinning ? null : _spinWheelOfFortune,
-            icon: const Icon(Icons.bolt_rounded, size: 18, color: Color(0xFFD4AF37)),
-            label: const Text('⚡ Simulasi Guncang Sensor (Emulator)', style: TextStyle(fontSize: 11)),
           ),
           const SizedBox(height: 20),
 
