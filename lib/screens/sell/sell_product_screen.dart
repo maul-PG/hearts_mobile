@@ -360,7 +360,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('JUAL BARANG PRELOVED'),
+        title: const Text('Jual Barang Preloved'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),

@@ -192,7 +192,7 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> with SingleTickerProvider
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'VERIFIED SAFE COD SPOT',
+                        'Safe COD Spot Terverifikasi',
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.statusSuccess),
                       ),
                       const SizedBox(height: 2),

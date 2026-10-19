@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
+import 'app_typography.dart';
 
 class AppColors {
-  // Vestiaire Collective Aesthetic Palette (from DESIGN.md)
-  static const Color primary = Color(0xFF1E1E1E); // Deep Near-Black
-  static const Color secondary = Color(0xFF6B6B6B); // Muted Graphite Gray
-  static const Color tertiary = Color(0xFFDB2124); // Vivid Sale Red / Accent
-  static const Color neutral = Color(0xFFFFFFFF); // Pure White
-  static const Color surface = Color(0xFFF5F5F2); // Soft Alabaster
+  static const Color primary = Color(0xFF1E1E1E);
+  static const Color secondary = Color(0xFF6B6B6B);
+  static const Color tertiary = Color(0xFFDB2124);
+  static const Color neutral = Color(0xFFFFFFFF);
+  static const Color surface = Color(0xFFF5F5F2);
   static const Color onSurface = Color(0xFF1E1E1E);
-  static const Color border = Color(0xFFE5E7EB); // Neutral 1px Border
-  static const Color muted = Color(0xFFF1F1EE); // Pale Warm Gray Banner
+  static const Color border = Color(0xFFE5E7EB);
+  static const Color muted = Color(0xFFF1F1EE);
   static const Color error = Color(0xFFDB2124);
 
-  // Semantic Status Colors
-  static const Color statusSuccess = Color(0xFF166534); // Verified / Completed
-  static const Color statusWarning = Color(0xFFB45309); // In Escrow / Pending
-  static const Color statusError = Color(0xFFDB2124); // Tampered / Cancelled
+  /// Brand tile colour sampled from the Hearts Collective logo mark.
+  static const Color brandBlue = Color(0xFFC2DCFF);
+  static const Color statusSuccess = Color(0xFF166534);
+  static const Color statusWarning = Color(0xFFB45309);
+  static const Color statusError = Color(0xFFDB2124);
 }
 
 class AppSpacing {
@@ -38,6 +39,8 @@ class AppRadius {
 
 class AppTheme {
   static ThemeData get lightTheme {
+    final textTheme = _buildTextTheme();
+
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.surface,
@@ -53,25 +56,17 @@ class AppTheme {
         surface: AppColors.surface,
         onSurface: AppColors.onSurface,
       ),
-      fontFamily: 'sans-serif',
+      textTheme: textTheme,
 
-      // AppBar Theme (Editorial, flat, minimal)
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: AppColors.primary,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          fontFamily: 'serif',
-          letterSpacing: -0.5,
-        ),
-        iconTheme: IconThemeData(color: AppColors.primary),
+        titleTextStyle: textTheme.titleLarge,
+        iconTheme: const IconThemeData(color: AppColors.primary),
       ),
 
-      // Card Theme (Flat, 1px border, 8px radius)
       cardTheme: CardThemeData(
         color: AppColors.neutral,
         elevation: 0,
@@ -82,7 +77,6 @@ class AppTheme {
         margin: EdgeInsets.zero,
       ),
 
-      // Primary Button Theme (Dark Near-Black pill button, 48px height)
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -93,15 +87,10 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.2,
-          ),
+          textStyle: textTheme.labelMedium,
         ),
       ),
 
-      // Secondary Button Theme (White pill with border, 48px height)
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColors.neutral,
@@ -113,15 +102,10 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.2,
-          ),
+          textStyle: textTheme.labelMedium,
         ),
       ),
 
-      // Input Decoration Theme (Pill input with neutral border)
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.neutral,
@@ -142,20 +126,39 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.full),
           borderSide: const BorderSide(color: AppColors.error, width: 1),
         ),
-        labelStyle: const TextStyle(color: AppColors.secondary, fontSize: 14),
-        hintStyle: const TextStyle(color: AppColors.secondary, fontSize: 14),
+        labelStyle: textTheme.bodySmall?.copyWith(color: AppColors.secondary),
+        hintStyle: textTheme.bodySmall?.copyWith(color: AppColors.secondary),
       ),
 
-      // Bottom Navigation Bar Theme
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.neutral,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.secondary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+        selectedLabelStyle: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: textTheme.labelSmall,
       ),
+    );
+  }
+
+  static TextTheme _buildTextTheme() {
+    return TextTheme(
+      displayLarge: AppTypography.display,
+      displayMedium: AppTypography.display,
+      displaySmall: AppTypography.headline,
+      headlineLarge: AppTypography.display,
+      headlineMedium: AppTypography.headline,
+      headlineSmall: AppTypography.title,
+      titleLarge: AppTypography.title,
+      titleMedium: AppTypography.labelStrong,
+      titleSmall: AppTypography.labelStrong,
+      bodyLarge: AppTypography.body,
+      bodyMedium: AppTypography.body,
+      bodySmall: AppTypography.bodySmall,
+      labelLarge: AppTypography.labelStrong,
+      labelMedium: AppTypography.labelStrong,
+      labelSmall: AppTypography.microLabel,
     );
   }
 }

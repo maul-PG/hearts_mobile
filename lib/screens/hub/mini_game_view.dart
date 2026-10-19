@@ -366,8 +366,8 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'VINTAGE MYSTERY VAULT',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'serif'),
+                      'Vintage Mystery Vault',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -429,7 +429,7 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                     Icon(Icons.circle, size: 8, color: Color(0xFF8E8E93)),
                     SizedBox(width: 6),
                     Text(
-                      'HEARTS ARCHIVE SAFE NO. 1984',
+                      'Hearts Archive Safe No. 1984',
                       style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Color(0xFFC7C7CC), fontFamily: 'monospace'),
                     ),
                   ],
@@ -547,13 +547,7 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                             _droppedTier == VaultRarityTier.grail
                                 ? 'GRAIL UNBOXED!'
                                 : (_droppedTier == VaultRarityTier.rare ? 'RARE ARCHIVE!' : 'COMMON DROP!'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: 1.5,
-                              fontFamily: 'serif',
-                            ),
+                            style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                           ),
                         ],
                       ),
@@ -771,13 +765,7 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                   children: [
                     Text(
                       title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: tierColor,
-                        letterSpacing: 1.2,
-                        fontFamily: 'serif',
-                      ),
+                      style: TextStyle(fontSize: 15, color: tierColor, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -845,7 +833,7 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'VOUCHER VAULT AKTIF SAYA',
+          'Voucher Vault Aktif',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
         ),
         const SizedBox(height: 10),

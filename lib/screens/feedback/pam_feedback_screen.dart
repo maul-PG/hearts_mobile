@@ -179,7 +179,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('SARAN & KESAN PAM', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
+            Text('Saran & Kesan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
             Text('Evaluasi Mata Kuliah Pemrograman Aplikasi Mobile', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
           ],
         ),
@@ -216,8 +216,8 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                       Icon(Icons.rate_review_outlined, size: 20, color: AppColors.primary),
                       SizedBox(width: 8),
                       Text(
-                        'EVALUASI & FEEDBACK PENGGUNA',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                        'Evaluasi & Feedback',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'PlayfairDisplay'),
                       ),
                     ],
                   ),
@@ -233,7 +233,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
 
             // 2. Input Feedback Form (FR-39)
             const Text(
-              'FORMULIR EVALUASI MAHASISWA',
+              'Formulir Evaluasi',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
             ),
             const SizedBox(height: 10),
@@ -343,7 +343,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: const Center(
-                  child: Text('Belum ada evaluasi yang tercatat. Silakan isi form di atas.', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                  child: Text('Belum ada evaluasi. Isi form di atas.', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
                 ),
               )
             else

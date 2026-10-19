@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_ui.dart';
 import 'forgot_password_sheet.dart';
 import 'register_screen.dart';
 
@@ -72,9 +73,9 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               GestureDetector(
                 onLongPress: () {
                   setState(() {
@@ -82,57 +83,39 @@ class _LoginScreenState extends State<LoginScreen> {
                   });
                 },
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
-                    Text(
-                      'HEARTS',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'serif',
-                        letterSpacing: 3,
-                        color: AppColors.primary,
-                      ),
+                    Image(
+                      image: AssetImage('assets/images/logo_mark.png'),
+                      width: 108,
+                      fit: BoxFit.contain,
                     ),
-                    Text(
-                      'COLLECTIVE',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w400,
-                        fontFamily: 'serif',
-                        letterSpacing: 4,
-                        color: AppColors.secondary,
-                      ),
+                    SizedBox(height: AppSpacing.md),
+                    Image(
+                      image: AssetImage('assets/images/logo_full.png'),
+                      width: 236,
+                      fit: BoxFit.contain,
                     ),
                     SizedBox(height: 8),
-                    Text(
-                      'C2C Preloved Fashion & Cryptographic Garment Passport',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondary,
-                      ),
+                    Image(
+                      image: AssetImage('assets/images/logo_descriptive.png'),
+                      width: 168,
+                      fit: BoxFit.contain,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
               const Text(
                 'Masuk',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w400,
+                  fontFamily: 'PlayfairDisplay',
                   color: AppColors.primary,
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Silakan masuk untuk mengakses koleksi preloved dan dompet Hearts Pay Anda.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.secondary,
-                ),
-              ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 18),
 
               if (_errorMessage != null) ...[
                 Container(
@@ -232,19 +215,22 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 14),
 
               // Tombol Login
-              ElevatedButton(
-                key: const Key('btn_login'),
-                onPressed: isLoading ? null : _handleLogin,
-                child: isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.neutral,
-                        ),
-                      )
-                    : const Text('MASUK KE AKUN'),
+              PressableScale(
+                onTap: isLoading ? null : _handleLogin,
+                child: ElevatedButton(
+                  key: const Key('btn_login'),
+                  onPressed: isLoading ? null : _handleLogin,
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.neutral,
+                          ),
+                        )
+                      : const Text('Masuk ke Akun'),
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -291,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        '⚡ Demo Quick Fill (Akun Uji Dosen & Penguji):',
+                        'Akun Demo',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

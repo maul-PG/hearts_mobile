@@ -46,7 +46,7 @@ class _FeedbackEditDialogState extends State<FeedbackEditDialog> {
     return AlertDialog(
       backgroundColor: AppColors.neutral,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-      title: const Text('Edit Evaluasi & Masukan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif')),
+      title: const Text('Edit Evaluasi & Masukan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

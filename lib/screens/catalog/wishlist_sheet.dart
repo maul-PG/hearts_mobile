@@ -38,14 +38,8 @@ class WishlistSheet extends StatelessWidget {
                   const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
                   const SizedBox(width: 8),
                   const Text(
-                    'DAFTAR KEINGINAN',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      fontFamily: 'serif',
-                      color: AppColors.primary,
-                    ),
+                    'Daftar Keinginan',
+                    style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -70,7 +64,7 @@ class WishlistSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Barang preloved impian Anda. Notifikasi otomatis aktif jika terjadi penurunan harga.',
+            'Barang preloved impian Anda.',
             style: TextStyle(fontSize: 12, color: AppColors.secondary),
           ),
           const SizedBox(height: 16),
@@ -96,7 +90,7 @@ class WishlistSheet extends StatelessWidget {
                     const Text('Daftar Keinginan Kosong', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     const Text(
-                      'Tekan ikon hati pada produk di katalog untuk menyimpannya ke sini.',
+                      'Tekan ikon hati pada produk untuk menyimpannya.',
                       style: TextStyle(fontSize: 12, color: AppColors.secondary),
                       textAlign: TextAlign.center,
                     ),

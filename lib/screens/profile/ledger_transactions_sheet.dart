@@ -40,7 +40,7 @@ class _LedgerTransactionsSheetState extends State<LedgerTransactionsSheet> {
             children: [
               const Text(
                 'RIWAYAT MUTASI HEARTS PAY',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'PlayfairDisplay'),
               ),
               IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
             ],

@@ -309,7 +309,7 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
               Text(
                 product['title'] ?? '',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
               ),
               const SizedBox(height: 4),
               Text(
@@ -378,8 +378,8 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
                     Icon(Icons.stars_rounded, size: 20, color: Color(0xFFD4AF37)),
                     SizedBox(width: 8),
                     Text(
-                      'WHEEL OF FORTUNE ROULETTE',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                      'Wheel of Fortune',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                   ],
                 ),

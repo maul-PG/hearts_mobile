@@ -49,14 +49,8 @@ class _CartSheetState extends State<CartSheet> {
               Row(
                 children: [
                   const Text(
-                    'KERANJANG BELANJA',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      fontFamily: 'serif',
-                      color: AppColors.primary,
-                    ),
+                    'Keranjang Belanja',
+                    style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                   ),
                   if (cartProvider.isSyncing) ...[
                     const SizedBox(width: 8),

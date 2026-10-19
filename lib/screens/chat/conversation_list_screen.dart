@@ -54,7 +54,7 @@ class _ConversationListScreenState extends State<ConversationListScreen> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                fontFamily: 'serif',
+                                fontFamily: 'PlayfairDisplay',
                                 color: AppColors.primary,
                               ),
                             ),

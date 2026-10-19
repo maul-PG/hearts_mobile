@@ -264,13 +264,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'PUSAT NOTIFIKASI',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.5,
-                fontFamily: 'serif',
-              ),
+              'Pusat Notifikasi',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
             ),
             Text(
               'Pembaruan Transaksi, Tawaran & Promo',
@@ -290,7 +285,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                 notif.markAllAsRead();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Semua notifikasi ditandai sudah dibaca'),
+                    content: Text('Semua notifikasi ditandai dibaca'),
                     duration: Duration(seconds: 2),
                   ),
                 );

@@ -120,13 +120,8 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'PILIH ALAMAT PENGIRIMAN',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        fontFamily: 'serif',
-                      ),
+                      'Pilih Alamat Pengiriman',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, size: 20),
@@ -336,14 +331,8 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
                   Row(
                     children: [
                       const Text(
-                        'BUNDLE & SAVE',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.5,
-                          fontFamily: 'serif',
-                          color: AppColors.primary,
-                        ),
+                        'Bundle & Save',
+                        style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                       ),
                       const SizedBox(width: 8),
                       Container(
@@ -381,7 +370,7 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
                 children: [
                   // Item Preview List
                   const Text(
-                    'DAFTAR BARANG BORONGAN',
+                    'Daftar Barang Borongan',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary),
                   ),
                   const SizedBox(height: 8),
@@ -450,7 +439,7 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'ALAMAT PENGIRIMAN',
+                        'Alamat Pengiriman',
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary),
                       ),
                       TextButton(
@@ -583,7 +572,7 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'RINCIAN PEMBAYARAN ESCROW BORONGAN',
+                          'Rincian Pembayaran',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary),
                         ),
                         const SizedBox(height: 10),

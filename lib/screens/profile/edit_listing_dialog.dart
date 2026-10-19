@@ -132,12 +132,12 @@ class _EditListingDialogState extends State<EditListingDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'EDIT BARANG DAGANGAN',
+                    'Edit Barang',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
-                      fontFamily: 'serif',
+                      fontFamily: 'PlayfairDisplay',
                     ),
                   ),
                   IconButton(
@@ -254,7 +254,7 @@ class _EditListingDialogState extends State<EditListingDialog> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
                       )
                     : const Text(
-                        'PERBARUI LISTING',
+                        'Perbarui Listing',
                         style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1),
                       ),
               ),

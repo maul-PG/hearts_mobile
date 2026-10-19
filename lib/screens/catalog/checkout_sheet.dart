@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/wallet_order_provider.dart';
+import '../../widgets/app_ui.dart';
 import 'address_form_sheet.dart';
 
 class CourierOption {
@@ -154,13 +155,8 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'PILIH ALAMAT PENGIRIMAN',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        fontFamily: 'serif',
-                      ),
+                      'Pilih Alamat Pengiriman',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, size: 20),
@@ -412,14 +408,8 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'CHECKOUT HEARTS PAY ESCROW',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    fontFamily: 'serif',
-                    color: AppColors.primary,
-                  ),
+                  'Checkout Hearts Pay',
+                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -475,7 +465,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                                   color: AppColors.statusSuccess.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
-                                child: const Text('HARGA NEGO TERKUNCI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.statusSuccess)),
+                                child: const Text('Harga Nego Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.statusSuccess)),
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -501,7 +491,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
 
             // 1. SECTION: Alamat Pengiriman (FR-48)
             const Text(
-              'ALAMAT PENGIRIMAN',
+              'Alamat Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
@@ -588,7 +578,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
 
             // 2. SECTION: Opsi Kurir Logistik (FR-49)
             const Text(
-              'PILIH OPSI KURIR PENGIRIMAN',
+              'Pilih Kurir Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
@@ -827,16 +817,19 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               const SizedBox(height: 12),
             ],
 
-            ElevatedButton(
-              key: const Key('btn_confirm_checkout'),
-              onPressed: _isCheckingOut ? null : _handlePayment,
-              child: _isCheckingOut
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
-                    )
-                  : const Text('KONFIRMASI BAYAR VIA ESCROW'),
+            PressableScale(
+              onTap: _isCheckingOut ? null : _handlePayment,
+              child: ElevatedButton(
+                key: const Key('btn_confirm_checkout'),
+                onPressed: _isCheckingOut ? null : _handlePayment,
+                child: _isCheckingOut
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
+                      )
+                    : const Text('Konfirmasi Bayar via Escrow'),
+              ),
             ),
           ],
         ),

@@ -114,13 +114,7 @@ class _KycSheetState extends State<KycSheet> {
                     SizedBox(width: 8),
                     Text(
                       'VERIFIKASI PENJUAL (AI KYC)',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        fontFamily: 'serif',
-                        color: AppColors.primary,
-                      ),
+                      style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                   ],
                 ),
@@ -262,7 +256,7 @@ class _KycSheetState extends State<KycSheet> {
                             Text('Menganalisis KTP via Gemini Vision...'),
                           ],
                         )
-                      : const Text('VERIFIKASI DOKUMEN DENGAN GEMINI AI'),
+                      : const Text('Verifikasi Dokumen'),
                 ),
             ] else ...[
               // Verification Success Card
@@ -285,7 +279,7 @@ class _KycSheetState extends State<KycSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'VERIFIED SELLER AKTIF',
+                              'Seller Terverifikasi',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -320,7 +314,7 @@ class _KycSheetState extends State<KycSheet> {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('SELESAI & KEMBALI KE PROFIL'),
+                child: const Text('Selesai & Kembali ke Profil'),
               ),
             ],
           ],

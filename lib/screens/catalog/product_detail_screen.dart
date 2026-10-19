@@ -496,7 +496,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       _buildChip('Size $size'),
                       _buildChip(condition, isAccent: true),
                       if (isTimedDrop)
-                        _buildChip('EXCLUSIVE DROP', isHighlight: true),
+                        _buildChip('Exclusive Drop', isHighlight: true),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -530,7 +530,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
                                 child: const Text(
-                                  'VERIFIED SELLER',
+                                  'Seller Terverifikasi',
                                   style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w700,
@@ -601,7 +601,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       const Text(
-                                        'TOKO SEDANG MODE LIBUR',
+                                        'Toko Sedang Mode Libur',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
@@ -639,7 +639,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      fontFamily: 'serif',
+                      fontFamily: 'PlayfairDisplay',
                       color: AppColors.primary,
                       height: 1.25,
                     ),
@@ -659,7 +659,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'NILAI ESTIMASI 4 MATA UANG',
+                          'Nilai Estimasi',
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
                         ),
                         const SizedBox(height: 8),
@@ -702,14 +702,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 children: [
                                   Icon(Icons.schedule_rounded, size: 16, color: isDropLocked ? AppColors.tertiary : AppColors.primary),
                                   const SizedBox(width: 6),
-                                  const Text('JADWAL RILIS 4 ZONA WAKTU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                                  const Text('Jadwal Rilis', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
                                 ],
                               ),
                               if (isDropLocked)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: AppColors.tertiary, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                                  child: const Text('TERKUNCI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
+                                  child: const Text('Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
                                 ),
                             ],
                           ),
@@ -728,7 +728,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ],
 
                   // Description
-                  const Text('DESKRIPSI KURASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary)),
+                  const Text('Deskripsi', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary)),
                   const SizedBox(height: 6),
                   Text(
                     description,
@@ -828,8 +828,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                'DIGITAL GARMENT PASSPORT',
-                                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'serif'),
+                                                'Digital Garment Passport',
+                                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -887,7 +887,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                               // Blocks Timeline
                               if (_blockchainBlocks.isEmpty)
-                                const Text('Memuat riwayat blok blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
+                                const Text('Memuat riwayat blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
                               else
                                 Column(
                                   children: _blockchainBlocks.map((block) {
@@ -976,13 +976,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
-                              'ULASAN TOKO & PRODUK',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                                fontFamily: 'serif',
-                              ),
+                              'Ulasan Toko & Produk',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                             ),
                             Row(
                               children: [
@@ -1014,7 +1009,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 const SizedBox(height: 8),
                                 const Text('Belum Ada Ulasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary)),
                                 const SizedBox(height: 4),
-                                const Text('Ulasan akan muncul setelah pembeli menyelesaikan pesanan.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                                const Text('Ulasan muncul setelah pesanan selesai.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
                               ],
                             ),
                           )
@@ -1106,7 +1101,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   icon: const Icon(Icons.inventory_2_outlined, size: 18),
                   label: const Text(
-                    'KELOLA BARANG JUALAN ANDA',
+                    'Kelola Barang Jualan',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                   ),
                   onPressed: () {
@@ -1225,7 +1220,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                         );
                                         if (context.mounted) {
                                           ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(content: Text('Pengingat drop terpasang! Anda akan diberi tahu 5 menit sebelum rilis.')),
+                                            const SnackBar(content: Text('Pengingat drop aktif. Anda diberi tahu 5 menit sebelum rilis.')),
                                           );
                                         }
                                       }
@@ -1239,10 +1234,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       },
                             child: Text(
                               _isSellerOnVacation
-                                  ? 'TOKO SEDANG LIBUR'
+                                  ? 'Toko Sedang Libur'
                                   : isDropLocked
-                                      ? 'BELUM RILIS (INGATKAN SAYA)'
-                                      : 'BELI VIA HEARTS PAY',
+                                      ? 'Ingatkan Saya'
+                                      : 'Beli via Hearts Pay',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                           ),

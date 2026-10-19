@@ -135,12 +135,12 @@ class _ChangePasswordSheetState extends State<ChangePasswordSheet> {
                       Icon(Icons.lock_reset_rounded, size: 22, color: AppColors.primary),
                       SizedBox(width: 8),
                       Text(
-                        'UBAH KATA SANDI',
+                        'Ubah Kata Sandi',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.5,
-                          fontFamily: 'serif',
+                          fontFamily: 'PlayfairDisplay',
                           color: AppColors.primary,
                         ),
                       ),

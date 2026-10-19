@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../widgets/app_ui.dart';
 import 'lbs_map_view.dart';
 import 'shake_roulette_view.dart';
 import 'ai_stylist_view.dart';
@@ -32,13 +33,7 @@ class _HubScreenState extends State<HubScreen> with SingleTickerProviderStateMix
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('THRIFT HUB', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
-            Text('Eksplorasi Kurasi, Peta Lokal & Hadiah Harian', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
-          ],
-        ),
+        title: const AppBarTitle('Thrift Hub'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
@@ -46,13 +41,13 @@ class _HubScreenState extends State<HubScreen> with SingleTickerProviderStateMix
           unselectedLabelColor: AppColors.secondary,
           indicatorColor: AppColors.primary,
           indicatorSize: TabBarIndicatorSize.label,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400),
           tabs: const [
-            Tab(text: 'LBS Radar'),
-            Tab(text: 'Shake Roulette'),
+            Tab(text: 'Peta'),
+            Tab(text: 'Shake'),
             Tab(text: 'AI Stylist'),
-            Tab(text: 'Vintage Vault'),
+            Tab(text: 'Thrift Catch'),
           ],
         ),
       ),

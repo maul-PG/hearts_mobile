@@ -121,7 +121,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
-                          fontFamily: 'serif',
+                          fontFamily: 'PlayfairDisplay',
                           color: AppColors.primary,
                         ),
                       ),
@@ -276,7 +276,7 @@ class _ChatScreenState extends State<ChatScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         title: const Text(
           'TAWAR BALIK (COUNTER-OFFER)',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'serif'),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'PlayfairDisplay'),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -806,7 +806,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     Icon(Icons.check_circle_outline, size: 16, color: AppColors.statusSuccess),
                     SizedBox(width: 6),
                     Expanded(
-                      child: Text('Tawaran telah disepakati. Menunggu pembeli menyelesaikan checkout.', style: TextStyle(fontSize: 11, color: AppColors.statusSuccess)),
+                      child: Text('Tawaran disepakati. Menunggu pembeli checkout.', style: TextStyle(fontSize: 11, color: AppColors.statusSuccess)),
                     ),
                   ],
                 ),

@@ -229,7 +229,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
                   const SizedBox(height: 16),
                   const Text(
-                    'NOMOR RESI PENGIRIMAN',
+                    'Nomor Resi',
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
                   ),
                   const SizedBox(height: 6),
@@ -394,7 +394,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusError,
-              content: Text('Komplain berhasil dikirim. Dana escrow otomatis dibekukan dari pencairan.'),
+              content: Text('Komplain terkirim. Dana escrow dibekukan.'),
             ),
           );
         }
@@ -535,7 +535,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('BUKTI PENGEMASAN BARANG', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                  const Text('Bukti Pengemasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx)),
                 ],
               ),
@@ -605,7 +605,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusSuccess,
-              content: Text('Pesanan Selesai! Sertifikat Blockchain kepemilikan baru telah diterbitkan.'),
+              content: Text('Pesanan selesai. Sertifikat blockchain baru diterbitkan.'),
             ),
           );
         }
@@ -650,7 +650,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Pesanan dibatalkan. Dana telah di-refund ke Hearts Pay Anda.')),
+            const SnackBar(content: Text('Pesanan dibatalkan. Dana dikembalikan ke Hearts Pay.')),
           );
         }
       } catch (e) {
@@ -683,8 +683,8 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'PESANAN & TRANSAKSI ESCROW',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                'Pesanan & Transaksi',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'PlayfairDisplay'),
               ),
               IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
             ],

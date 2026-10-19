@@ -6,12 +6,14 @@ import '../../core/constants/api_constants.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../widgets/app_ui.dart';
 import '../chat/conversation_list_screen.dart';
 import 'cart_sheet.dart';
 import 'wishlist_sheet.dart';
@@ -68,7 +70,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('FILTER & URUTKAN', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif')),
+                  const Text(
+                    'Filter & Urutkan',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                  ),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                 ],
               ),
@@ -148,13 +153,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('HEARTS COLLECTIVE', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
-            Text('Curated Preloved & Digital Garment Passport', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
-          ],
-        ),
+        title: const AppBarBrandMark(),
         actions: [
           // Currency Selector Dropdown (FR-20)
           DropdownButtonHideUnderline(
@@ -363,12 +362,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           color: AppColors.tertiary,
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
-                        child: const Text('LIVE DROPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.neutral, letterSpacing: 1)),
+                        child: const Text('Live', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.neutral, letterSpacing: 0.8)),
                       ),
                       const SizedBox(width: 8),
                       const Text(
-                        'Exclusive Timed Drops (4 Zona Waktu)',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'serif'),
+                        'Timed Drops',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                       ),
                     ],
                   ),
@@ -506,8 +505,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'KATALOG PRELOVED (${products.length})',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                      'Katalog Preloved (${products.length})',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     if (catalog.selectedCategory != 'All' || catalog.selectedSize != 'All')
                       TextButton(
@@ -525,24 +524,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
               if (catalog.isLoading)
                 const Padding(
                   padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                  child: Center(
+                    child: BrandedLoader(label: 'Memuat katalog'),
+                  ),
                 )
               else if (products.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(40),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        const Icon(Icons.inbox_outlined, size: 40, color: AppColors.secondary),
-                        const SizedBox(height: 12),
-                        const Text('Tidak ada produk yang cocok dengan pencarian.', style: TextStyle(fontSize: 13, color: AppColors.secondary)),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: () => catalog.loadCatalog(),
-                          child: const Text('Muat Ulang'),
-                        ),
-                      ],
-                    ),
+                EmptyState(
+                  message: 'Tidak ada produk yang cocok.',
+                  icon: Icons.inbox_outlined,
+                  action: AppSecondaryButton(
+                    label: 'Muat Ulang',
+                    onPressed: () => catalog.loadCatalog(),
                   ),
                 )
               else
@@ -732,7 +724,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+                                    style: AppTypography.price,
                                   ),
                                 ],
                               ),
