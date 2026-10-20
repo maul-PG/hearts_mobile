@@ -25,13 +25,20 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   Timer? _countdownTicker;
   List<String> _historyTerms = const [];
 
-  /// Recent searches that match what the shopper has typed so far.
-  List<String> get _matchingHistory {
+  /// All recent searches when the search bar is focused; otherwise only matching ones.
+  List<String> get _visibleHistory {
     final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return const [];
+    final hasQuery = query.isNotEmpty;
+    final isFocused = _searchFocusNode.hasFocus;
+
+    if (!isFocused && !hasQuery) return const [];
+
+    if (!hasQuery) return _historyTerms;
+
     return _historyTerms
         .where((term) => term.toLowerCase().contains(query))
         .toList();
@@ -60,6 +67,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     _countdownTicker?.cancel();
     super.dispose();
   }
@@ -215,6 +223,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: TextField(
                         key: const Key('input_search_catalog'),
                         controller: _searchController,
+                        focusNode: _searchFocusNode,
                         onChanged: (val) {
                           catalog.onSearchChanged(val);
                           setState(() {});
@@ -253,18 +262,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
 
-              // Search History Chips (from Hive) — surfaced while typing
-              if (_matchingHistory.isNotEmpty)
+              // Search History Chips (from Hive) — muncul saat search bar difokuskan atau sedang diketik
+              if (_visibleHistory.isNotEmpty)
                 Container(
                   height: 32,
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
-                    itemCount: _matchingHistory.length,
+                    itemCount: _visibleHistory.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 6),
                     itemBuilder: (ctx, i) {
-                      final term = _matchingHistory[i];
+                      final term = _visibleHistory[i];
                       return ActionChip(
                         backgroundColor: AppColors.neutral,
                         label: Text(term, style: const TextStyle(fontSize: 11)),

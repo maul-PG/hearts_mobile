@@ -43,11 +43,23 @@ class _HubScreenState extends State<HubScreen> with SingleTickerProviderStateMix
           indicatorSize: TabBarIndicatorSize.label,
           labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400),
-          tabs: const [
-            Tab(text: 'Peta'),
-            Tab(text: 'Shake'),
-            Tab(text: 'AI Stylist'),
-            Tab(text: 'Thrift Catch'),
+          tabs: [
+            Tab(
+              icon: const Icon(Icons.map_outlined, size: 20),
+              text: 'Peta',
+            ),
+            Tab(
+              icon: const Icon(Icons.vibration_rounded, size: 20),
+              text: 'Shake',
+            ),
+            Tab(
+              icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+              text: 'AI Stylist',
+            ),
+            Tab(
+              icon: const Icon(Icons.games_outlined, size: 20),
+              text: 'Thrift Catch',
+            ),
           ],
         ),
       ),

@@ -73,9 +73,9 @@ class _MainNavScreenState extends State<MainNavScreen> {
               label: 'Jual',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.forum_outlined),
-              activeIcon: Icon(Icons.forum),
-              label: 'Pesan',
+              icon: Icon(Icons.shopping_cart_outlined),
+              activeIcon: Icon(Icons.shopping_cart),
+              label: 'Keranjang',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),

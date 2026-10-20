@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
-import '../../providers/chat_provider.dart';
+import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../catalog/cart_sheet.dart';
@@ -9,10 +9,10 @@ import '../catalog/notification_center_screen.dart';
 import '../catalog/wishlist_sheet.dart';
 import 'conversation_list_screen.dart';
 
-/// Home for everything transactional: chat, cart and wishlist.
+/// Troli Keranjang — tempat utama belanjaan yang mau dibeli.
 ///
-/// The wishlist lives inside the cart section, so a shopper only has to
-/// think about one place for "things I am keeping an eye on".
+/// Di sini hanya ada keranjang. Aksi pendukung (pesan, lov/wishlist,
+/// notifikasi) tersedia sebagai ikon di kanan AppBar.
 class MessagesOrdersScreen extends StatefulWidget {
   const MessagesOrdersScreen({super.key});
 
@@ -20,23 +20,13 @@ class MessagesOrdersScreen extends StatefulWidget {
   State<MessagesOrdersScreen> createState() => _MessagesOrdersScreenState();
 }
 
-class _MessagesOrdersScreenState extends State<MessagesOrdersScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
+class _MessagesOrdersScreenState extends State<MessagesOrdersScreen> {
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ChatProvider>().loadConversations();
+      context.read<CartWishlistProvider>().syncCartWithServer();
     });
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   @override
@@ -44,8 +34,52 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen>
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const AppBarTitle('Pesan & Pesanan'),
+        title: const AppBarTitle('Troli Keranjang'),
         actions: [
+          // Pesan / obrolan
+          Consumer<CartWishlistProvider>(
+            builder: (context, cart, _) {
+              return IconButton(
+                key: const Key('btn_messages_header'),
+                tooltip: 'Pesan',
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 22),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ConversationListScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+
+          // Wishlist / Lov
+          Consumer<CartWishlistProvider>(
+            builder: (context, cart, _) {
+              final wishCount = cart.wishlist.length;
+              return IconButton(
+                key: const Key('btn_wishlist_header'),
+                tooltip: 'Wishlist',
+                icon: wishCount > 0
+                    ? const Icon(Icons.favorite_rounded, size: 22, color: AppColors.tertiary)
+                    : const Icon(Icons.favorite_border_rounded, size: 22),
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => const WishlistSheet(embedded: false),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+
+          // Notifikasi
           Consumer<NotificationProvider>(
             builder: (context, notif, _) {
               final unread = notif.unreadCount;
@@ -71,49 +105,8 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen>
           ),
           const SizedBox(width: 8),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.secondary,
-          indicatorColor: AppColors.primary,
-          indicatorSize: TabBarIndicatorSize.label,
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400),
-          tabs: const [
-            Tab(text: 'Pesan'),
-            Tab(text: 'Pesanan'),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [
-          ConversationListView(),
-          _OrdersTab(),
-        ],
-      ),
-    );
-  }
-}
-
-/// The "Pesanan" tab: the cart on top, the wishlist underneath.
-class _OrdersTab extends StatelessWidget {
-  const _OrdersTab();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          flex: 3,
-          child: const CartSheet(embedded: true),
-        ),
-        const Divider(height: 1, color: AppColors.border),
-        Expanded(
-          flex: 2,
-          child: const WishlistSheet(embedded: true),
-        ),
-      ],
+      body: const CartSheet(embedded: false),
     );
   }
 }
