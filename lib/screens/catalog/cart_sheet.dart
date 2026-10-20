@@ -40,38 +40,30 @@ class _CartSheetState extends State<CartSheet> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Keranjang Belanja',
-                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                Row(
+                  children: [
+                    const Icon(Icons.shopping_cart_outlined, size: 20, color: AppColors.primary),
+                    if (cartProvider.isSyncing) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
+                      ),
+                    ],
+                  ],
                 ),
-                if (cartProvider.isSyncing) ...[
-                  const SizedBox(width: 8),
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
+                if (!widget.embedded)
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                ],
               ],
             ),
-            if (!widget.embedded)
-              IconButton(
-                icon: const Icon(Icons.close_rounded, size: 20),
-                onPressed: () => Navigator.pop(context),
-              ),
-          ],
-        ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tersimpan di perangkat Anda dan dapat diakses kapan saja meski tanpa koneksi internet.',
-            style: TextStyle(fontSize: 12, color: AppColors.secondary),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 14),
 
           // FR-58: Bundle & Save Promotion Banner if cart has 2+ items from same seller
           () {
@@ -296,7 +288,7 @@ class _CartSheetState extends State<CartSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Estimasi Barang Tersedia:', style: TextStyle(fontSize: 13, color: AppColors.secondary)),
+                const Text('Total:', style: TextStyle(fontSize: 13, color: AppColors.secondary)),
                 Text(
                   CurrencyConverter.format(cartProvider.cartTotalIdr, currency: currency, fxRates: fxRates),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'monospace'),

@@ -52,9 +52,23 @@ class ApiService {
     return headers;
   }
 
+  /// Konversi `Map<dynamic, dynamic>` hasil `jsonDecode` ke `Map<String, dynamic>`
+  /// secara rekursif agar semua cast downstream ke `Map<String, dynamic>?` aman.
+  static dynamic _toStringMap(dynamic value) {
+    if (value is Map) {
+      return Map<String, dynamic>.fromEntries(
+        value.entries.map((e) => MapEntry(e.key.toString(), _toStringMap(e.value))),
+      );
+    }
+    if (value is List) {
+      return value.map(_toStringMap).toList();
+    }
+    return value;
+  }
+
   static dynamic _handleResponse(http.Response response) {
     try {
-      final jsonBody = jsonDecode(response.body) as Map<String, dynamic>;
+      final jsonBody = _toStringMap(jsonDecode(response.body)) as Map<String, dynamic>;
       final bool success = jsonBody['success'] ?? false;
 
       if (success) {

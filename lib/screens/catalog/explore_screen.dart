@@ -262,31 +262,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
 
-              // Search History Chips (from Hive) — muncul saat search bar difokuskan atau sedang diketik
-              if (_visibleHistory.isNotEmpty)
+              // Search History List (from Hive) — muncul vertikal di bawah search bar saat difokuskan
+              if (_searchFocusNode.hasFocus && _visibleHistory.isNotEmpty)
                 Container(
-                  height: 32,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _visibleHistory.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (ctx, i) {
-                      final term = _visibleHistory[i];
-                      return ActionChip(
-                        backgroundColor: AppColors.neutral,
-                        label: Text(term, style: const TextStyle(fontSize: 11)),
-                        onPressed: () {
-                          _searchController.text = term;
-                          catalog.selectSearchHistory(term);
-                          setState(() {});
-                        },
-                      );
-                    },
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.history, size: 18, color: AppColors.secondary),
+                        title: const Text(
+                          'Riwayat Pencarian',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.secondary),
+                          tooltip: 'Hapus Semua Riwayat',
+                          onPressed: () {
+                            // TODO: clear history from Hive
+                          },
+                        ),
+                      ),
+                      ..._visibleHistory.map((term) {
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          leading: const Icon(Icons.access_time_rounded, size: 16, color: AppColors.secondary),
+                          title: Text(
+                            term,
+                            style: const TextStyle(fontSize: 13, color: AppColors.primary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () {
+                            _searchController.text = term;
+                            _searchFocusNode.unfocus();
+                            catalog.selectSearchHistory(term);
+                            setState(() {});
+                          },
+                        );
+                      }),
+                    ],
                   ),
                 ),
-
               // 2. Carousel "Exclusive Timed Vintage Drop" (FR-16, FR-21, FR-35)
               if (timedDrops.isNotEmpty) ...[
                 Padding(

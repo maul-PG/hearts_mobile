@@ -56,24 +56,27 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen> {
           ),
           const SizedBox(width: 8),
 
-          // Wishlist / Lov
+          // Wishlist / Lov (tanpa warna)
           Consumer<CartWishlistProvider>(
             builder: (context, cart, _) {
               final wishCount = cart.wishlist.length;
-              return IconButton(
-                key: const Key('btn_wishlist_header'),
-                tooltip: 'Wishlist',
-                icon: wishCount > 0
-                    ? const Icon(Icons.favorite_rounded, size: 22, color: AppColors.tertiary)
-                    : const Icon(Icons.favorite_border_rounded, size: 22),
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => const WishlistSheet(embedded: false),
-                  );
-                },
+              return Badge(
+                isLabelVisible: wishCount > 0,
+                label: Text('$wishCount'),
+                backgroundColor: AppColors.secondary,
+                child: IconButton(
+                  key: const Key('btn_wishlist_header'),
+                  tooltip: 'Wishlist',
+                  icon: const Icon(Icons.favorite_border_rounded, size: 22),
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => const WishlistSheet(embedded: false),
+                    );
+                  },
+                ),
               );
             },
           ),
