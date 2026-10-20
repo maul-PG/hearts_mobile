@@ -10,7 +10,11 @@ import 'bundle_checkout_sheet.dart';
 import 'checkout_sheet.dart';
 
 class CartSheet extends StatefulWidget {
-  const CartSheet({super.key});
+  const CartSheet({super.key, this.embedded = false});
+
+  /// When true the sheet renders without the bottom-sheet chrome (fixed
+  /// height, rounded top, close button) so it can be embedded in a page.
+  final bool embedded;
 
   @override
   State<CartSheet> createState() => _CartSheetState();
@@ -33,41 +37,35 @@ class _CartSheetState extends State<CartSheet> {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Text(
-                    'Keranjang Belanja',
-                    style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                const Text(
+                  'Keranjang Belanja',
+                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                ),
+                if (cartProvider.isSyncing) ...[
+                  const SizedBox(width: 8),
+                  const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
                   ),
-                  if (cartProvider.isSyncing) ...[
-                    const SizedBox(width: 8),
-                    const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
-                    ),
-                  ],
                 ],
-              ),
+              ],
+            ),
+            if (!widget.embedded)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
-            ],
-          ),
+          ],
+        ),
           const SizedBox(height: 4),
           const Text(
             'Tersimpan di perangkat Anda dan dapat diakses kapan saja meski tanpa koneksi internet.',
@@ -308,7 +306,23 @@ class _CartSheetState extends State<CartSheet> {
             const SizedBox(height: 12),
           ],
         ],
+      );
+
+    if (widget.embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: body,
+      );
+    }
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: const BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
+      child: body,
     );
   }
 }

@@ -12,13 +12,8 @@ import '../../core/utils/time_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
-import '../../providers/notification_provider.dart';
 import '../../widgets/app_ui.dart';
-import '../chat/conversation_list_screen.dart';
-import 'cart_sheet.dart';
-import 'wishlist_sheet.dart';
 import 'cross_border_sheet.dart';
-import 'notification_center_screen.dart';
 import 'product_detail_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -31,16 +26,34 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   final _searchController = TextEditingController();
   Timer? _countdownTicker;
+  List<String> _historyTerms = const [];
+
+  /// Recent searches that match what the shopper has typed so far.
+  List<String> get _matchingHistory {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return const [];
+    return _historyTerms
+        .where((term) => term.toLowerCase().contains(query))
+        .toList();
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChatProvider>().loadConversations();
+      _refreshHistory();
     });
     // 1-second countdown ticker for Timed Drops
     _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
+    });
+  }
+
+  void _refreshHistory() {
+    if (!mounted) return;
+    setState(() {
+      _historyTerms = HiveService.getSearchHistory();
     });
   }
 
@@ -148,7 +161,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final timedDrops = catalog.timedDropProducts;
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
-    final searchHistory = HiveService.getSearchHistory();
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -184,95 +196,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             },
           ),
 
-          // Notification Center Icon with Badge (FR-69)
-          Consumer<NotificationProvider>(
-            builder: (context, notif, _) {
-              final unread = notif.unreadCount;
-              return IconButton(
-                key: const Key('btn_notification_center_header'),
-                tooltip: 'Pusat Notifikasi',
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text('$unread'),
-                  backgroundColor: AppColors.tertiary,
-                  child: const Icon(Icons.notifications_outlined, size: 22),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationCenterScreen(),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-
-          // C2C Chat Inbox Icon with Badge (FR-46)
-          Consumer<ChatProvider>(
-            builder: (context, chat, _) {
-              final unread = chat.totalUnreadCount;
-              return IconButton(
-                key: const Key('btn_chat_inbox_header'),
-                tooltip: 'Pesan & Negosiasi',
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text('$unread'),
-                  backgroundColor: AppColors.primary,
-                  child: const Icon(Icons.chat_bubble_outline_rounded, size: 21),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ConversationListScreen(),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-
-          // Wishlist Icon with Badge (FR-07)
-          IconButton(
-            key: const Key('btn_wishlist_header'),
-            tooltip: 'Daftar Keinginan',
-            icon: Badge(
-              isLabelVisible: cartWishlist.wishlistCount > 0,
-              label: Text('${cartWishlist.wishlistCount}'),
-              backgroundColor: AppColors.tertiary,
-              child: const Icon(Icons.favorite_outline_rounded, size: 22),
-            ),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const WishlistSheet(),
-              );
-            },
-          ),
-
-          // Cart Icon with Badge (FR-06)
-          IconButton(
-            key: const Key('btn_cart_header'),
-            tooltip: 'Keranjang Offline Hive',
-            icon: Badge(
-              isLabelVisible: cartWishlist.cartCount > 0,
-              label: Text('${cartWishlist.cartCount}'),
-              backgroundColor: AppColors.primary,
-              child: const Icon(Icons.shopping_bag_outlined, size: 22),
-            ),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const CartSheet(),
-              );
-            },
-          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -292,7 +215,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: TextField(
                         key: const Key('input_search_catalog'),
                         controller: _searchController,
-                        onChanged: (val) => catalog.onSearchChanged(val),
+                        onChanged: (val) {
+                          catalog.onSearchChanged(val);
+                          setState(() {});
+                        },
                         decoration: InputDecoration(
                           hintText: 'Cari baju, outerwear, archive, atau brand...',
                           prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.secondary),
@@ -302,6 +228,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   onPressed: () {
                                     _searchController.clear();
                                     catalog.onSearchChanged('');
+                                    setState(() {});
                                   },
                                 )
                               : null,
@@ -326,24 +253,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
 
-              // Search History Chips (from Hive)
-              if (searchHistory.isNotEmpty && _searchController.text.isEmpty)
+              // Search History Chips (from Hive) — surfaced while typing
+              if (_matchingHistory.isNotEmpty)
                 Container(
                   height: 32,
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
-                    itemCount: searchHistory.length,
+                    itemCount: _matchingHistory.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 6),
                     itemBuilder: (ctx, i) {
-                      final term = searchHistory[i];
+                      final term = _matchingHistory[i];
                       return ActionChip(
                         backgroundColor: AppColors.neutral,
                         label: Text(term, style: const TextStyle(fontSize: 11)),
                         onPressed: () {
                           _searchController.text = term;
                           catalog.selectSearchHistory(term);
+                          setState(() {});
                         },
                       );
                     },

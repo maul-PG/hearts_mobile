@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/offline_banner.dart';
 import 'catalog/explore_screen.dart';
+import 'chat/messages_orders_screen.dart';
 import 'hub/hub_screen.dart';
 import 'sell/sell_product_screen.dart';
-import 'feedback/pam_feedback_screen.dart';
 import 'profile/profile_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
@@ -21,7 +21,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     const ExploreScreen(),
     const HubScreen(),
     const SellProductScreen(),
-    const PamFeedbackScreen(),
+    const MessagesOrdersScreen(),
     const ProfileScreen(),
   ];
 
@@ -73,9 +73,9 @@ class _MainNavScreenState extends State<MainNavScreen> {
               label: 'Jual',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.rate_review_outlined),
-              activeIcon: Icon(Icons.rate_review),
-              label: 'Saran PAM',
+              icon: Icon(Icons.forum_outlined),
+              activeIcon: Icon(Icons.forum),
+              label: 'Pesan',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),

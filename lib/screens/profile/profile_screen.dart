@@ -11,12 +11,8 @@ import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
 import '../../widgets/app_ui.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
-import '../../providers/chat_provider.dart';
-import '../chat/conversation_list_screen.dart';
-import '../catalog/cart_sheet.dart';
-import '../catalog/wishlist_sheet.dart';
+import '../feedback/pam_feedback_screen.dart';
 import 'ledger_transactions_sheet.dart';
 import 'my_orders_sheet.dart';
 import 'topup_sheet.dart';
@@ -109,7 +105,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final catalog = context.watch<CatalogProvider>();
-    final cartWishlist = context.watch<CartWishlistProvider>();
 
     final user = auth.currentUser;
     final fullName = user?['fullName'] ?? 'Pengguna Hearts';
@@ -491,69 +486,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       },
                     ),
                     const Divider(height: 1, color: AppColors.border),
-                    Consumer<ChatProvider>(
-                      builder: (context, chat, _) {
-                        final unread = chat.totalUnreadCount;
-                        return ListTile(
-                          leading: const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.primary),
-                          title: Row(
-                            children: [
-                              const Text('Pesan & Negosiasi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                              if (unread > 0) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                  ),
-                                  child: Text(
-                                    '$unread Baru',
-                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral),
-                                  ),
-                                ),
-                              ],
-                            ],
+                    ListTile(
+                      leading: const Icon(Icons.rate_review_outlined, color: AppColors.primary),
+                      title: const Text('Saran & Kesan PAM', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PamFeedbackScreen(),
                           ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ConversationListScreen(),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
-                      title: const Text('Keranjang Belanja', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: Text('${cartWishlist.cartCount} item tersimpan di keranjang', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const CartSheet(),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.favorite_outline_rounded, color: AppColors.primary),
-                      title: const Text('Daftar Keinginan (Wishlist)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: Text('${cartWishlist.wishlistCount} produk tersimpan di wishlist', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const WishlistSheet(),
                         );
                       },
                     ),

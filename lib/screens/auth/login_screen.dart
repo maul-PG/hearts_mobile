@@ -85,12 +85,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: const [
                     Image(
-                      image: AssetImage('assets/images/logo_mark.png'),
-                      width: 108,
-                      fit: BoxFit.contain,
-                    ),
-                    SizedBox(height: AppSpacing.md),
-                    Image(
                       image: AssetImage('assets/images/logo_full.png'),
                       width: 236,
                       fit: BoxFit.contain,

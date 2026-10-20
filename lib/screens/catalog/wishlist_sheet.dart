@@ -9,7 +9,11 @@ import '../../providers/catalog_provider.dart';
 import 'product_detail_screen.dart';
 
 class WishlistSheet extends StatelessWidget {
-  const WishlistSheet({super.key});
+  const WishlistSheet({super.key, this.embedded = false});
+
+  /// When true the sheet renders without the bottom-sheet chrome so it can
+  /// be embedded inside the "Pesanan" section.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -19,43 +23,37 @@ class WishlistSheet extends StatelessWidget {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Daftar Keinginan',
-                    style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
+                const SizedBox(width: 8),
+                const Text(
+                  'Daftar Keinginan',
+                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      '${wishlistItems.length}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
-                    ),
+                  child: Text(
+                    '${wishlistItems.length}',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            if (!embedded)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: () => Navigator.pop(context),
@@ -223,7 +221,23 @@ class WishlistSheet extends StatelessWidget {
               ),
             ),
         ],
+      );
+
+    if (embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: body,
+      );
+    }
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: const BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
+      child: body,
     );
   }
 }
