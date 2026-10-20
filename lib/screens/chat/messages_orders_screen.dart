@@ -106,7 +106,7 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: const CartSheet(embedded: false),
+      body: const CartSheet(embedded: true),
     );
   }
 }
