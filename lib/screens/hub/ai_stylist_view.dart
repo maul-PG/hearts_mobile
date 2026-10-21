@@ -17,40 +17,66 @@ class Subtab3AiStylist extends StatefulWidget {
 
 class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
   final _messageController = TextEditingController();
+  final _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   bool _isSending = false;
+  final List<Map<String, String>> _history = [];
+  final List<String> _recentProductIds = [];
 
   final List<Map<String, dynamic>> _messages = [
     {
       'isUser': false,
-      'text': 'Halo! Saya AI Personal Stylist Hearts Collective. Ceritakan preferensi gaya atau acara Anda, dan saya akan merekomendasikan padu-padan terbaik langsung dari katalog preloved kami.',
+      'text': 'Halo! Saya AI Personal Stylist Hearts Collective. Saya hanya bisa membantu styling dan merekomendasikan produk dari katalog preloved kami. Ceritakan acara, budget, atau gaya yang Anda cari.',
       'products': <Map<String, dynamic>>[],
     },
   ];
 
   final List<String> _quickPrompts = [
-    'Rekomendasi outfit streetwear Y2K dari katalog',
-    'Outerwear vintage apa yang cocok untuk kuliah santai?',
-    'Padu-padan celana denim dengan jaket archival',
+    'Outfit kuliah santai di bawah Rp1 juta',
+    'Padu-padan outerwear vintage untuk malam',
+    'Tampil rapi untuk interview kerja',
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _inputFocusNode.addListener(_handleInputFocus);
+  }
+
+  @override
   void dispose() {
+    _inputFocusNode.removeListener(_handleInputFocus);
+    _inputFocusNode.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _handleInputFocus() {
+    if (_inputFocusNode.hasFocus) {
+      _scrollToBottom(afterKeyboard: true);
+    }
+  }
+
+  void _animateToBottom() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _scrollToBottom({bool afterKeyboard = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
+      if (mounted) _animateToBottom();
     });
+
+    if (afterKeyboard) {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) _animateToBottom();
+      });
+    }
   }
 
   Future<void> _sendMessage(String text) async {
@@ -58,6 +84,9 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
     if (clean.isEmpty || _isSending) return;
 
     _messageController.clear();
+
+    final historyPayload = List<Map<String, String>>.from(_history);
+    final excludePayload = List<String>.from(_recentProductIds);
 
     setState(() {
       _messages.add({
@@ -72,7 +101,11 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
     try {
       final response = await ApiService.post(
         ApiConstants.aiStylistChat,
-        body: {'message': clean},
+        body: {
+          'message': clean,
+          'history': historyPayload,
+          if (excludePayload.isNotEmpty) 'excludeProductIds': excludePayload,
+        },
       ) as Map<String, dynamic>?;
 
       if (response != null) {
@@ -82,6 +115,22 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
                 .map((e) => Map<String, dynamic>.from(e as Map))
                 .toList()
             : <Map<String, dynamic>>[];
+
+        _history.add({'role': 'user', 'content': clean});
+        _history.add({'role': 'assistant', 'content': replyText});
+        if (_history.length > 6) {
+          _history.removeRange(0, _history.length - 6);
+        }
+
+        for (final product in recProducts) {
+          final id = product['id']?.toString();
+          if (id != null && id.isNotEmpty && !_recentProductIds.contains(id)) {
+            _recentProductIds.add(id);
+          }
+        }
+        if (_recentProductIds.length > 6) {
+          _recentProductIds.removeRange(0, _recentProductIds.length - 6);
+        }
 
         if (mounted) {
           setState(() {
@@ -198,7 +247,7 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
                     if (!isUser && products.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       SizedBox(
-                        height: 140,
+                        height: 160,
                         child: ListView.separated(
                           padding: const EdgeInsets.only(left: 36),
                           scrollDirection: Axis.horizontal,
@@ -209,6 +258,12 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
                             final String title = p['title'] ?? 'Preloved';
                             final double price = (p['priceIdr'] as num?)?.toDouble() ?? 0.0;
                             final String img = ApiConstants.resolveImageUrl(p['imageUrl']);
+                            final String size = (p['size'] ?? '').toString().trim();
+                            final String condition = (p['conditionRating'] ?? '').toString().trim();
+                            final String meta = [
+                              if (size.isNotEmpty) 'Size $size',
+                              if (condition.isNotEmpty) condition,
+                            ].join(' · ');
 
                             return GestureDetector(
                               onTap: () {
@@ -245,6 +300,15 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
+                                    if (meta.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        meta,
+                                        style: const TextStyle(fontSize: 9.5, color: AppColors.secondary),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
                                     const SizedBox(height: 2),
                                     Text(
                                       CurrencyConverter.format(price, currency: context.watch<CatalogProvider>().selectedCurrency),
@@ -279,6 +343,8 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
                 Expanded(
                   child: TextField(
                     controller: _messageController,
+                    focusNode: _inputFocusNode,
+                    onTap: () => _scrollToBottom(afterKeyboard: true),
                     onSubmitted: (val) => _sendMessage(val),
                     decoration: const InputDecoration(
                       hintText: 'Tanyakan gaya, acara, atau padu padan...',

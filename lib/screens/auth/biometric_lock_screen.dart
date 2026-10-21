@@ -21,14 +21,8 @@ class BiometricLockScreen extends StatelessWidget {
             children: [
               const Spacer(),
               const Text(
-                'HEARTS COLLECTIVE',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'serif',
-                  letterSpacing: 2,
-                  color: AppColors.primary,
-                ),
+                'Hearts Collective',
+                style: TextStyle(fontSize: 24, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
               ),
               const SizedBox(height: 8),
               const Text(

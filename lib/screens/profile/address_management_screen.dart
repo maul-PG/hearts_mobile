@@ -101,7 +101,7 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.neutral,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        title: const Text('Hapus Alamat', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'serif')),
+        title: const Text('Hapus Alamat', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay')),
         content: Text('Apakah Anda yakin ingin menghapus alamat atas nama "$recipient"?'),
         actions: [
           TextButton(
@@ -150,7 +150,7 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('DAFTAR ALAMAT PENGIRIMAN'),
+        title: const Text('Alamat Pengiriman'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_location_alt_outlined),
@@ -173,7 +173,7 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
             onPressed: _openAddAddress,
             icon: const Icon(Icons.add_rounded, size: 20),
             label: const Text(
-              'TAMBAH ALAMAT BARU',
+              'Tambah Alamat',
               style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1),
             ),
           ),
@@ -230,7 +230,7 @@ class _AddressManagementScreenState extends State<AddressManagementScreen> {
               const SizedBox(height: 16),
               const Text(
                 'Belum Ada Alamat Tersimpan',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'serif'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
               ),
               const SizedBox(height: 8),
               const Text(

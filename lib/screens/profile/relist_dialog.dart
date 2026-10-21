@@ -101,7 +101,7 @@ class _RelistDialogState extends State<RelistDialog> {
           SizedBox(width: 8),
           Text(
             'ONE-CLICK RELIST',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
           ),
         ],
       ),

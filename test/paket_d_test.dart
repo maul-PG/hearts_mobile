@@ -150,7 +150,7 @@ void main() {
           'id': 'gem_archival_4',
           'title': 'Retro 1988 Low Runner OG',
           'category': 'Footwear',
-          'size': '42 EUR',
+          'size': 'EU 42',
           'conditionRating': '9/10 Deadstock',
           'priceIdr': 2950000,
         },

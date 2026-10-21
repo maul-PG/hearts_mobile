@@ -9,6 +9,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
+import '../../core/utils/map_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/wallet_order_provider.dart';
 import '../catalog/product_detail_screen.dart';
@@ -229,7 +230,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
                   const SizedBox(height: 16),
                   const Text(
-                    'NOMOR RESI PENGIRIMAN',
+                    'Nomor Resi',
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
                   ),
                   const SizedBox(height: 6),
@@ -394,7 +395,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusError,
-              content: Text('Komplain berhasil dikirim. Dana escrow otomatis dibekukan dari pencairan.'),
+              content: Text('Komplain terkirim. Dana escrow dibekukan.'),
             ),
           );
         }
@@ -535,7 +536,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('BUKTI PENGEMASAN BARANG', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                  const Text('Bukti Pengemasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx)),
                 ],
               ),
@@ -605,7 +606,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusSuccess,
-              content: Text('Pesanan Selesai! Sertifikat Blockchain kepemilikan baru telah diterbitkan.'),
+              content: Text('Pesanan selesai. Sertifikat blockchain baru diterbitkan.'),
             ),
           );
         }
@@ -650,7 +651,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Pesanan dibatalkan. Dana telah di-refund ke Hearts Pay Anda.')),
+            const SnackBar(content: Text('Pesanan dibatalkan. Dana dikembalikan ke Hearts Pay.')),
           );
         }
       } catch (e) {
@@ -683,8 +684,8 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'PESANAN & TRANSAKSI ESCROW',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                'Pesanan & Transaksi',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'PlayfairDisplay'),
               ),
               IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
             ],
@@ -737,9 +738,9 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final double shippingCost = (order['shippingCostIdr'] as num?)?.toDouble() ?? 0.0;
         final String? courierName = order['courierName'];
         final String? trackingNumber = order['trackingNumber'];
-        final Map<String, dynamic>? address = order['shippingAddress'] as Map<String, dynamic>?;
+        final Map<String, dynamic>? address = asStringMapOrNull(order['shippingAddress']);
 
-        final product = order['product'] as Map<String, dynamic>? ?? {};
+        final product = asStringMapOrNull(order['product']) ?? {};
         final String title = product['title'] ?? 'Preloved Garment';
         final String imageUrl = ApiConstants.resolveImageUrl(product['imageUrl']);
 

@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/wallet_order_provider.dart';
+import '../../widgets/app_ui.dart';
 import 'address_form_sheet.dart';
 
 class CourierOption {
@@ -154,13 +155,8 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'PILIH ALAMAT PENGIRIMAN',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        fontFamily: 'serif',
-                      ),
+                      'Pilih Alamat Pengiriman',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded, size: 20),
@@ -412,14 +408,8 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'CHECKOUT HEARTS PAY ESCROW',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    fontFamily: 'serif',
-                    color: AppColors.primary,
-                  ),
+                  'Checkout Hearts Pay',
+                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -475,7 +465,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                                   color: AppColors.statusSuccess.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(AppRadius.sm),
                                 ),
-                                child: const Text('HARGA NEGO TERKUNCI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.statusSuccess)),
+                                child: const Text('Harga Nego Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.statusSuccess)),
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -501,7 +491,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
 
             // 1. SECTION: Alamat Pengiriman (FR-48)
             const Text(
-              'ALAMAT PENGIRIMAN',
+              'Alamat Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
@@ -588,7 +578,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
 
             // 2. SECTION: Opsi Kurir Logistik (FR-49)
             const Text(
-              'PILIH OPSI KURIR PENGIRIMAN',
+              'Pilih Kurir Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
@@ -728,8 +718,13 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Harga Produk Asli', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
-                      Text(CurrencyConverter.format(originalPriceIdr, currency: currency, fxRates: fxRates), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      const Expanded(
+                        child: Text('Harga Produk Asli', style: TextStyle(fontSize: 12, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(CurrencyConverter.format(originalPriceIdr, currency: currency, fxRates: fxRates), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      ),
                     ],
                   ),
                   if (hasAgreedOffer && negotiatedDiscountIdr > 0) ...[
@@ -737,8 +732,13 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Potongan Negosiasi', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess)),
-                        Text('- ${CurrencyConverter.format(negotiatedDiscountIdr, currency: currency, fxRates: fxRates)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.statusSuccess)),
+                        const Expanded(
+                          child: Text('Potongan Negosiasi', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text('- ${CurrencyConverter.format(negotiatedDiscountIdr, currency: currency, fxRates: fxRates)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.statusSuccess)),
+                        ),
                       ],
                     ),
                   ],
@@ -746,13 +746,20 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Ongkos Kirim (${_selectedCourier.name})', style: const TextStyle(fontSize: 12, color: AppColors.secondary)),
-                      Text(
-                        shippingCost == 0 ? 'Gratis (Rp 0)' : CurrencyConverter.format(shippingCost, currency: currency, fxRates: fxRates),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: shippingCost == 0 ? AppColors.statusSuccess : AppColors.primary,
+                      Expanded(
+                        child: Text('Ongkos Kirim (${_selectedCourier.name})', style: const TextStyle(fontSize: 12, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          shippingCost == 0 ? 'Gratis (Rp 0)' : CurrencyConverter.format(shippingCost, currency: currency, fxRates: fxRates),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: shippingCost == 0 ? AppColors.statusSuccess : AppColors.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -762,8 +769,13 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Diskon Voucher Mini-Game', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess)),
-                        Text('- ${CurrencyConverter.format(_discountIdr, currency: currency, fxRates: fxRates)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.statusSuccess)),
+                        const Expanded(
+                          child: Text('Diskon Voucher Mini-Game', style: TextStyle(fontSize: 12, color: AppColors.statusSuccess), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text('- ${CurrencyConverter.format(_discountIdr, currency: currency, fxRates: fxRates)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.statusSuccess)),
+                        ),
                       ],
                     ),
                   ],
@@ -771,10 +783,22 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total Pembayaran Escrow:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                      Text(
-                        CurrencyConverter.format(netPaidIdr, currency: currency, fxRates: fxRates),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
+                      const Expanded(
+                        child: Text(
+                          'Total Pembayaran Escrow:',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          CurrencyConverter.format(netPaidIdr, currency: currency, fxRates: fxRates),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
+                        ),
                       ),
                     ],
                   ),
@@ -782,13 +806,20 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Saldo Hearts Pay Anda:', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                      Text(
-                        CurrencyConverter.format(balance, currency: currency, fxRates: fxRates),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: balance >= netPaidIdr ? AppColors.statusSuccess : AppColors.tertiary,
+                      const Expanded(
+                        child: Text('Saldo Hearts Pay Anda:', style: TextStyle(fontSize: 11, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          CurrencyConverter.format(balance, currency: currency, fxRates: fxRates),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: balance >= netPaidIdr ? AppColors.statusSuccess : AppColors.tertiary,
+                          ),
                         ),
                       ),
                     ],
@@ -827,16 +858,19 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               const SizedBox(height: 12),
             ],
 
-            ElevatedButton(
-              key: const Key('btn_confirm_checkout'),
-              onPressed: _isCheckingOut ? null : _handlePayment,
-              child: _isCheckingOut
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
-                    )
-                  : const Text('KONFIRMASI BAYAR VIA ESCROW'),
+            PressableScale(
+              onTap: _isCheckingOut ? null : _handlePayment,
+              child: ElevatedButton(
+                key: const Key('btn_confirm_checkout'),
+                onPressed: _isCheckingOut ? null : _handlePayment,
+                child: _isCheckingOut
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
+                      )
+                    : const Text('Konfirmasi Bayar via Escrow'),
+              ),
             ),
           ],
         ),

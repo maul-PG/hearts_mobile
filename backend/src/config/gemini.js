@@ -1,8 +1,37 @@
-const { GoogleGenAI } = require('@google/genai');
+const { GoogleGenAI, Type } = require('@google/genai');
+const {
+  FALLBACK_STYLIST_REPLY,
+  buildCatalogDigest,
+  buildFallbackStylistReply,
+  buildFocusDigest,
+  detectOutOfScope,
+  extractStylistSignals,
+  isApparelCategory,
+  resolveExcludedIds,
+  selectFocusCandidates,
+  toProductCard,
+  validateRecommendations,
+} = require('../utils/stylistCatalog.util');
 
 const apiKey = process.env.GEMINI_API_KEY;
 const isKeyConfigured = apiKey && apiKey !== 'your-gemini-api-key-here' && apiKey.trim().length > 10;
-const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const modelName = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
+const STYLIST_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    intent: {
+      type: Type.STRING,
+      enum: ['STYLING', 'OUT_OF_SCOPE'],
+    },
+    reply: { type: Type.STRING },
+    recommendedProductIds: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: ['intent', 'reply', 'recommendedProductIds'],
+};
 
 let aiInstance = null;
 if (isKeyConfigured) {
@@ -56,39 +85,46 @@ function getListingFallback({ title, category, size, conditionRating, brand }) {
 /**
  * Fallback generator for Stylist Chatbot
  */
-function getStylistFallback({ message, availableProducts = [] }) {
-  const query = (message || '').toLowerCase();
-  let matched = [];
+function getStylistFallback({
+  message,
+  history = [],
+  availableProducts = [],
+  excludeProductIds = [],
+}) {
+  const signals = extractStylistSignals(message, history);
 
-  if (query.includes('jaket') || query.includes('outer') || query.includes('dingin')) {
-    matched = availableProducts.filter((p) => p.category === 'Outerwear');
-  } else if (query.includes('kaos') || query.includes('baju') || query.includes('top')) {
-    matched = availableProducts.filter((p) => p.category === 'Tops');
-  } else if (query.includes('celana') || query.includes('pants')) {
-    matched = availableProducts.filter((p) => p.category === 'Pants');
-  } else if (query.includes('sepatu') || query.includes('shoes')) {
-    matched = availableProducts.filter((p) => p.category === 'Footwear');
-  } else if (query.includes('rare') || query.includes('archive') || query.includes('vintage')) {
-    matched = availableProducts.filter((p) => p.category === 'Archive');
+  if (detectOutOfScope(message)) {
+    return {
+      intent: 'OUT_OF_SCOPE',
+      reply: FALLBACK_STYLIST_REPLY,
+      recommendedProducts: [],
+      isFallback: true,
+    };
   }
 
-  if (matched.length === 0) {
-    matched = availableProducts.slice(0, 3);
-  } else {
-    matched = matched.slice(0, 3);
+  const excludedIds = resolveExcludedIds(availableProducts, excludeProductIds, message);
+  const focusCandidates = selectFocusCandidates(availableProducts, signals, 8, excludedIds);
+  const maxPerCategory = signals.categories.length > 0 ? 2 : 1;
+  let candidates = [];
+  const categoryCounts = new Map();
+
+  for (const product of focusCandidates) {
+    const count = categoryCounts.get(product.category) || 0;
+    if (count >= maxPerCategory) continue;
+    candidates.push(product);
+    categoryCounts.set(product.category, count + 1);
+    if (candidates.length >= 3) break;
   }
 
-  const recommendations = matched.map((p) => ({
-    id: p.id,
-    title: p.title,
-    priceIdr: Number(p.priceIdr),
-    imageUrl: p.imageUrl,
-    category: p.category,
-  }));
+  if (signals.requiresApparel) {
+    candidates = candidates.filter((product) => isApparelCategory(product.category));
+  }
 
-  const reply = `Halo! Menanggapi gaya yang kamu cari ("${message}"), rekomendasi kurasi terbaik dari koleksi kami menonjolkan perpaduan siluet timeless dan aksen vintage kontemporer. Kamu bisa memadukan item pilihan di bawah untuk tampilan editorial yang effortless.`;
+  const recommendations = candidates.map(toProductCard);
+  const reply = buildFallbackStylistReply({ products: candidates, signals });
 
   return {
+    intent: 'STYLING',
     reply,
     recommendedProducts: recommendations,
     isFallback: true,
@@ -149,59 +185,143 @@ Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
 /**
  * Stylist Chatbot AI with 8-second timeout & structured fallback
  */
-async function stylistChatAi({ message, availableProducts = [] }) {
+async function stylistChatAi({
+  message,
+  history = [],
+  availableProducts = [],
+  excludeProductIds = [],
+}) {
   if (!aiInstance) {
-    return getStylistFallback({ message, availableProducts });
+    return getStylistFallback({ message, history, availableProducts, excludeProductIds });
+  }
+
+  if (detectOutOfScope(message)) {
+    return {
+      intent: 'OUT_OF_SCOPE',
+      reply: FALLBACK_STYLIST_REPLY,
+      recommendedProducts: [],
+      isFallback: false,
+    };
   }
 
   try {
-    const catalogSummary = availableProducts.slice(0, 10).map((p) => ({
-      id: p.id,
-      title: p.title,
-      priceIdr: Number(p.priceIdr),
-      category: p.category,
-      imageUrl: p.imageUrl,
-    }));
+    const signals = extractStylistSignals(message, history);
+    const excludedIds = resolveExcludedIds(availableProducts, excludeProductIds, message);
+    const focusCandidates = selectFocusCandidates(availableProducts, signals, 16, excludedIds);
+    const catalogDigest = buildCatalogDigest(availableProducts);
+    const focusDigest = buildFocusDigest(focusCandidates);
+    const historyText = history
+      .slice(-6)
+      .map((item) => `${item.role === 'user' ? 'Pengguna' : 'Stylist'}: ${item.content}`)
+      .join('\n');
+    const excludedDigest = availableProducts
+      .filter((product) => excludedIds.has(product.id))
+      .map((product) => `- ${product.id} | ${product.title}`)
+      .join('\n');
 
-    const prompt = `Anda adalah AI Personal Stylist untuk fashion marketplace 'Hearts Collective' (bernuansa luxury resale editorial ala Vestiaire Collective).
-Pengguna bertanya: "${message}"
+    const preferenceParts = [];
+    if (signals.categories.length > 0) preferenceParts.push(`kategori: ${signals.categories.join('/')}`);
+    if (signals.occasion) preferenceParts.push(`acara: ${signals.occasion}`);
+    if (signals.budget) preferenceParts.push(`budget: ${signals.budget}`);
+    if (signals.size) preferenceParts.push(`ukuran: ${signals.size}`);
+    preferenceParts.push(`butuh apparel: ${signals.requiresApparel ? 'ya' : 'tidak'}`);
+    const preferenceText = preferenceParts.join(', ');
 
-Berikut katalog produk yang saat ini tersedia:
-${JSON.stringify(catalogSummary, null, 2)}
+    const systemInstruction = `Anda adalah AI Personal Stylist untuk Hearts Collective, marketplace preloved fashion editorial.
+Lingkup Anda HANYA styling dan produk yang tersedia di katalog. Jangan membahas fitur aplikasi, pesanan, pembayaran, pengiriman, akun, teknologi, atau topik umum.
+Aturan wajib:
+1. Hanya rekomendasikan produk dari KANDIDAT FOKUS. Jangan pernah mengarang produk, harga, ukuran, kondisi, atau stok.
+2. Patuhi budget, ukuran, kategori, dan acara yang diminta pengguna.
+3. Jika pengguna meminta outfit atau pakaian, wajib pilih minimal satu apparel (Tops, Pants, Outerwear, Footwear, Dresses, Archive). Bags/Accessories hanya pelengkap, bukan jawaban utama.
+4. Jangan mengulang produk yang ada di PRODUK YANG TIDAK BOLEH DIULANG atau sudah muncul di riwayat, kecuali pengguna secara eksplisit meminta produk yang sama.
+5. Gunakan pesan terbaru sebagai intent utama. Riwayat hanya konteks. Jika budget atau ukuran sudah disebutkan di riwayat, jangan tanyakan lagi.
+6. Jika kandidat sudah cukup, langsung beri rekomendasi. Jangan meminta klarifikasi yang tidak perlu.
+7. Jika tidak ada apparel yang cocok untuk outfit yang diminta, katakan jujur dan tawarkan alternatif budget/kategori. Jangan mengganti outfit dengan aksesori.
+8. Jika pertanyaan di luar styling/katalog, gunakan intent OUT_OF_SCOPE, tolak dengan sopan, dan arahkan kembali ke styling. recommendedProductIds harus kosong.
+9. Balas dalam Bahasa Indonesia, 2-4 kalimat, editorial tetapi tidak berlebihan. Sebut nama produk dan alasan konkret.
+10. Semua produk di katalog berstatus AVAILABLE. Jangan mengklaim detail yang tidak ada di data.`;
 
-Rekomendasikan 1-3 produk dari daftar di atas yang paling cocok, sertakan saran padu padan outfit yang elegan dalam Bahasa Indonesia berkelas.
-Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
-{
-  "reply": "string saran styling personal",
-  "recommendedProductIds": ["id1", "id2"]
-}`;
+    const prompt = `RIWAYAT PERCAKAPAN:
+${historyText || '(belum ada)'}
+
+PESAN PENGGUNA TERBARU:
+"${message}"
+
+PREFERENSI DARI PESAN TERBARU:
+${preferenceText}
+
+PRODUK YANG TIDAK BOLEH DIULANG:
+${excludedDigest || '(tidak ada)'}
+
+KATALOG TERSEDIA:
+${catalogDigest || '(katalog kosong)'}
+
+KANDIDAT FOKUS (prioritaskan dan pilih hanya dari daftar ini):
+${focusDigest || '(tidak ada kandidat yang cocok)'}
+
+Keluarkan JSON sesuai schema. recommendedProductIds maksimal 3.`;
 
     const apiCall = aiInstance.models.generateContent({
       model: modelName,
       contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: STYLIST_RESPONSE_SCHEMA,
+        temperature: 0.7,
+        maxOutputTokens: 512,
+      },
     });
 
     const response = await withTimeout(apiCall, 8000);
     const text = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
-      return getStylistFallback({ message, availableProducts });
+      return getStylistFallback({ message, history, availableProducts, excludeProductIds });
     }
 
     const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
     const parsed = JSON.parse(cleanedText);
 
-    const recommendedProducts = (parsed.recommendedProductIds || [])
-      .map((id) => catalogSummary.find((p) => p.id === id))
-      .filter(Boolean);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return getStylistFallback({ message, history, availableProducts, excludeProductIds });
+    }
+
+    const intent = parsed.intent === 'OUT_OF_SCOPE' ? 'OUT_OF_SCOPE' : 'STYLING';
+    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+
+    if (intent === 'OUT_OF_SCOPE') {
+      return {
+        intent,
+        reply: FALLBACK_STYLIST_REPLY,
+        recommendedProducts: [],
+        isFallback: false,
+      };
+    }
+
+    if (!reply) {
+      return getStylistFallback({ message, history, availableProducts, excludeProductIds });
+    }
+
+    const validation = validateRecommendations(
+      parsed.recommendedProductIds,
+      availableProducts,
+      signals.budget,
+      { requiresApparel: signals.requiresApparel, excludeIds: excludedIds }
+    );
+
+    if (validation.hadInvalid) {
+      return getStylistFallback({ message, history, availableProducts, excludeProductIds });
+    }
 
     return {
-      reply: parsed.reply || 'Berikut kurasi rekomendasi gaya pilihan kami untuk Anda.',
-      recommendedProducts: recommendedProducts.length > 0 ? recommendedProducts : catalogSummary.slice(0, 2),
+      intent,
+      reply,
+      recommendedProducts: validation.products.map(toProductCard),
       isFallback: false,
     };
   } catch (error) {
     console.warn('[WARN] Gemini stylistChatAi fallback triggered:', error.message);
-    return getStylistFallback({ message, availableProducts });
+    return getStylistFallback({ message, history, availableProducts, excludeProductIds });
   }
 }
 

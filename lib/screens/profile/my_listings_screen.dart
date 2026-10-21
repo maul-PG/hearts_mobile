@@ -95,7 +95,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: AppColors.statusSuccess,
-          content: Text('Informasi barang dagangan berhasil diperbarui!'),
+          content: Text('Barang dagangan berhasil diperbarui.'),
         ),
       );
       // Reload current and active tabs
@@ -112,7 +112,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.neutral,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        title: const Text('Hapus Listing Barang', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'serif')),
+        title: const Text('Hapus Listing Barang', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay')),
         content: Text('Apakah Anda yakin ingin menghapus "$title" dari etalase barang jualan Anda? Tindakan ini tidak dapat dibatalkan.'),
         actions: [
           TextButton(
@@ -161,7 +161,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('BARANG JUALAN SAYA'),
+        title: const Text('Barang Jualan Saya'),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
@@ -277,7 +277,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                     : status == 'IN_ESCROW'
                         ? 'Tidak Ada Transaksi Escrow Berjalan'
                         : 'Belum Ada Barang yang Terjual',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'serif'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
               ),
               const SizedBox(height: 8),
               Text(

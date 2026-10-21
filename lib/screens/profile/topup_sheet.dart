@@ -180,8 +180,8 @@ class _TopupSheetState extends State<TopupSheet> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'TOP-UP SALDO HEARTS PAY',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+              'Top Up Saldo',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
             ),
             IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
           ],
@@ -232,7 +232,7 @@ class _TopupSheetState extends State<TopupSheet> {
 
         // Payment Method Header
         const Text(
-          'METODE PEMBAYARAN',
+          'Metode Pembayaran',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
         ),
         const SizedBox(height: 8),
@@ -271,7 +271,7 @@ class _TopupSheetState extends State<TopupSheet> {
 
         ElevatedButton(
           onPressed: _proceedToPayment,
-          child: const Text('LANJUTKAN KE PEMBAYARAN'),
+          child: const Text('Lanjut ke Pembayaran'),
         ),
       ],
     );
@@ -335,8 +335,8 @@ class _TopupSheetState extends State<TopupSheet> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              isQris ? 'PAYMENT GATEWAY QRIS' : 'PAYMENT GATEWAY VA',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+              isQris ? 'QRIS' : 'Virtual Account',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
             ),
             IconButton(
               icon: const Icon(Icons.close_rounded, size: 20),
@@ -534,7 +534,7 @@ class _TopupSheetState extends State<TopupSheet> {
           icon: _isLoading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral))
               : const Icon(Icons.check_circle_outline, size: 18),
-          label: const Text('SAYA SUDAH BAYAR'),
+          label: const Text('Saya Sudah Bayar'),
         ),
         const SizedBox(height: 8),
 
@@ -545,7 +545,7 @@ class _TopupSheetState extends State<TopupSheet> {
               _isInSimulatorStep = false;
             });
           },
-          child: const Text('UBAH METODE / NOMINAL'),
+          child: const Text('Ubah Metode / Nominal'),
         ),
       ],
     );

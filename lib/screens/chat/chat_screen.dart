@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
+import '../../core/utils/map_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
@@ -121,7 +122,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
-                          fontFamily: 'serif',
+                          fontFamily: 'PlayfairDisplay',
                           color: AppColors.primary,
                         ),
                       ),
@@ -276,7 +277,7 @@ class _ChatScreenState extends State<ChatScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
         title: const Text(
           'TAWAR BALIK (COUNTER-OFFER)',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'serif'),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'PlayfairDisplay'),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -339,10 +340,10 @@ class _ChatScreenState extends State<ChatScreen> {
     final currentUserId = auth.currentUser?['id'] as String?;
 
     final conv = chatProvider.activeConversation ?? widget.conversation;
-    final product = conv['product'] as Map<String, dynamic>?;
+    final product = asStringMapOrNull(conv['product']);
     final otherUser = (conv['buyerId'] == currentUserId)
-        ? (conv['seller'] as Map<String, dynamic>?)
-        : (conv['buyer'] as Map<String, dynamic>?);
+        ? asStringMapOrNull(conv['seller'])
+        : asStringMapOrNull(conv['buyer']);
     final otherUsername = otherUser?['username'] ?? 'User';
     final otherAvatar = otherUser?['avatarUrl'] as String?;
 
@@ -806,7 +807,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     Icon(Icons.check_circle_outline, size: 16, color: AppColors.statusSuccess),
                     SizedBox(width: 6),
                     Expanded(
-                      child: Text('Tawaran telah disepakati. Menunggu pembeli menyelesaikan checkout.', style: TextStyle(fontSize: 11, color: AppColors.statusSuccess)),
+                      child: Text('Tawaran disepakati. Menunggu pembeli checkout.', style: TextStyle(fontSize: 11, color: AppColors.statusSuccess)),
                     ),
                   ],
                 ),

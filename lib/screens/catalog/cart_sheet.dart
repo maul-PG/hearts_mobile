@@ -10,7 +10,11 @@ import 'bundle_checkout_sheet.dart';
 import 'checkout_sheet.dart';
 
 class CartSheet extends StatefulWidget {
-  const CartSheet({super.key});
+  const CartSheet({super.key, this.embedded = false});
+
+  /// When true the sheet renders without the bottom-sheet chrome (fixed
+  /// height, rounded top, close button) so it can be embedded in a page.
+  final bool embedded;
 
   @override
   State<CartSheet> createState() => _CartSheetState();
@@ -33,53 +37,29 @@ class _CartSheetState extends State<CartSheet> {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Text(
-                    'KERANJANG BELANJA',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      fontFamily: 'serif',
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  if (cartProvider.isSyncing) ...[
-                    const SizedBox(width: 8),
-                    const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
-                    ),
-                  ],
-                ],
-              ),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Indikator sinkronisasi (header sudah ada di AppBar halaman)
+            if (cartProvider.isSyncing)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
+              )
+            else
+              const SizedBox.shrink(),
+            if (!widget.embedded)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tersimpan di perangkat Anda dan dapat diakses kapan saja meski tanpa koneksi internet.',
-            style: TextStyle(fontSize: 12, color: AppColors.secondary),
-          ),
-          const SizedBox(height: 14),
+          ],
+        ),
+        const SizedBox(height: 14),
 
           // FR-58: Bundle & Save Promotion Banner if cart has 2+ items from same seller
           () {
@@ -304,7 +284,7 @@ class _CartSheetState extends State<CartSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Estimasi Barang Tersedia:', style: TextStyle(fontSize: 13, color: AppColors.secondary)),
+                const Text('Total:', style: TextStyle(fontSize: 13, color: AppColors.secondary)),
                 Text(
                   CurrencyConverter.format(cartProvider.cartTotalIdr, currency: currency, fxRates: fxRates),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
@@ -314,7 +294,23 @@ class _CartSheetState extends State<CartSheet> {
             const SizedBox(height: 12),
           ],
         ],
+      );
+
+    if (widget.embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: body,
+      );
+    }
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: const BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
+      child: body,
     );
   }
 }

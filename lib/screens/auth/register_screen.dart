@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_ui.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -60,7 +61,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   SizedBox(width: 8),
                   Text(
                     'Verifikasi No. HP (OTP)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'serif'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
                   ),
                 ],
               ),
@@ -173,7 +174,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
                         )
-                      : const Text('VERIFIKASI & DAFTAR'),
+                      : const Text('Verifikasi & Daftar'),
                 ),
               ],
             );
@@ -263,20 +264,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const Text(
                 'Bergabung dengan Hearts Collective',
                 style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w400,
+                  fontFamily: 'PlayfairDisplay',
                   color: AppColors.primary,
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Mulai jual beli busana preloved berotentikasi dan kelola Digital Garment Passport Anda.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.secondary,
-                ),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               if (_errorMessage != null) ...[
                 Container(
@@ -369,18 +363,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 24),
 
-              ElevatedButton(
-                onPressed: isLoading ? null : _handleRegister,
-                child: isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.neutral,
-                        ),
-                      )
-                    : const Text('DAFTAR SEKARANG'),
+              PressableScale(
+                onTap: isLoading ? null : _handleRegister,
+                child: ElevatedButton(
+                  onPressed: isLoading ? null : _handleRegister,
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.neutral,
+                          ),
+                        )
+                      : const Text('Daftar Sekarang'),
+                ),
               ),
             ],
           ),

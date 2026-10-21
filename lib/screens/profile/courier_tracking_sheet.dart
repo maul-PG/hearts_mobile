@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/map_utils.dart';
 
 /// Interactive Courier Tracking Sheet (FR-65)
 class CourierTrackingSheet extends StatefulWidget {
@@ -39,7 +40,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
     final String status = order['status'] ?? 'SHIPPED';
     final String courierName = order['courierName'] ?? 'JNE Express';
     final String trackingNumber = order['trackingNumber'] ?? 'JNE-HEARTS-EXP';
-    final Map<String, dynamic>? address = order['shippingAddress'] as Map<String, dynamic>?;
+    final Map<String, dynamic>? address = asStringMapOrNull(order['shippingAddress']);
 
     // Parse shipped / creation time
     DateTime shippedDate = DateTime.tryParse(order['shippedAt']?.toString() ?? '') ??
@@ -129,13 +130,8 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                   Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.primary),
                   SizedBox(width: 8),
                   Text(
-                    'PELACAKAN KURIR INTERAKTIF',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      fontFamily: 'serif',
-                    ),
+                    'Pelacakan Kurir',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                   ),
                 ],
               ),
@@ -203,7 +199,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
-                                    'NOMOR RESI PELACAKAN',
+                                    'Nomor Resi',
                                     style: TextStyle(fontSize: 9, letterSpacing: 1, color: AppColors.secondary, fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 2),
@@ -307,7 +303,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                               Icon(Icons.location_on_outlined, size: 14, color: AppColors.primary),
                               SizedBox(width: 4),
                               Text(
-                                'ALAMAT PENGIRIMAN TUJUAN',
+                                'Alamat Tujuan',
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8),
                               ),
                             ],
@@ -330,7 +326,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
 
                   // Visual Timeline Steps
                   const Text(
-                    'STATUS PERJALANAN PAKET',
+                    'Status Perjalanan',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
                   ),
                   const SizedBox(height: 12),

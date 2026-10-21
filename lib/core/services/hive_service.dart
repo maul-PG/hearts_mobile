@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../utils/map_utils.dart';
 
 class HiveService {
   static const String _keyName = 'hive_aes_key';
@@ -55,7 +56,7 @@ class HiveService {
   static Map<String, dynamic>? getUserCache() {
     final raw = _authBox.get('cached_user');
     if (raw == null) return null;
-    return Map<String, dynamic>.from(raw as Map);
+    return asStringMap(raw);
   }
 
   static Future<void> clearUserCache() async {
@@ -88,7 +89,7 @@ class HiveService {
   static List<Map<String, dynamic>> getWishlist() {
     try {
       final raw = _wishlistCartBox.get('wishlist_items', defaultValue: []) as List;
-      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
@@ -103,7 +104,7 @@ class HiveService {
   static List<Map<String, dynamic>> getCart() {
     try {
       final raw = _wishlistCartBox.get('cart_items', defaultValue: []) as List;
-      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
@@ -125,7 +126,7 @@ class HiveService {
   static List<Map<String, dynamic>> getCatalogCache() {
     try {
       final raw = _catalogBox.get('products_cache', defaultValue: []) as List;
-      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
@@ -141,7 +142,7 @@ class HiveService {
     try {
       final raw = _catalogBox.get('fx_rates');
       if (raw == null) return null;
-      return Map<String, dynamic>.from(raw as Map);
+      return asStringMap(raw);
     } catch (_) {
       return null;
     }
@@ -167,10 +168,17 @@ class HiveService {
     await _catalogBox.delete('search_history');
   }
 
+  /// Hapus satu entri riwayat pencarian.
+  static Future<void> removeSearchHistory(String query) async {
+    final current = getSearchHistory();
+    current.remove(query.trim());
+    await _catalogBox.put('search_history', current);
+  }
+
   // --- PAM Feedback & Game Offline Box ---
   static List<Map<String, dynamic>> getOfflinePamFeedbacks() {
     final raw = _pamGameBox.get('pam_feedbacks', defaultValue: []) as List;
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return raw.map((e) => asStringMap(e)).toList();
   }
 
   static Future<void> saveOfflinePamFeedbacks(List<Map<String, dynamic>> list) async {
@@ -191,7 +199,7 @@ class HiveService {
 
   static List<Map<String, dynamic>> getClaimedVouchers() {
     final raw = _pamGameBox.get('claimed_vouchers', defaultValue: []) as List;
-    return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return raw.map((e) => asStringMap(e)).toList();
   }
 
   static Future<void> saveClaimedVoucher(Map<String, dynamic> voucher) async {
@@ -226,7 +234,7 @@ class HiveService {
   static List<Map<String, dynamic>> getStoredNotifications() {
     try {
       final raw = _pamGameBox.get('user_notifications', defaultValue: []) as List;
-      return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }

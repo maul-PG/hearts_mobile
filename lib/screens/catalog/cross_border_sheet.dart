@@ -61,14 +61,8 @@ class _CrossBorderSheetState extends State<CrossBorderSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'KALKULATOR LINTAS NEGARA',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    fontFamily: 'serif',
-                    color: AppColors.primary,
-                  ),
+                  'Kalkulator Lintas Negara',
+                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -78,7 +72,7 @@ class _CrossBorderSheetState extends State<CrossBorderSheet> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Konversi nilai tukar dan jadwal peluncuran koleksi dalam berbagai zona waktu internasional.',
+              'Konversi nilai tukar dan jadwal rilis dalam 4 zona waktu.',
               style: TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
             ),
             const SizedBox(height: 16),
@@ -98,7 +92,7 @@ class _CrossBorderSheetState extends State<CrossBorderSheet> {
 
             // 4 Currency Grid
             const Text(
-              'KONVERSI 4 MATA UANG',
+              'Konversi 4 Mata Uang',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.secondary, letterSpacing: 1),
             ),
             const SizedBox(height: 8),
@@ -124,7 +118,7 @@ class _CrossBorderSheetState extends State<CrossBorderSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'KONVERSI 4 ZONA WAKTU',
+                  'Konversi 4 Zona Waktu',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.secondary, letterSpacing: 1),
                 ),
                 TextButton.icon(

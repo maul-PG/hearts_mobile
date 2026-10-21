@@ -9,7 +9,11 @@ import '../../providers/catalog_provider.dart';
 import 'product_detail_screen.dart';
 
 class WishlistSheet extends StatelessWidget {
-  const WishlistSheet({super.key});
+  const WishlistSheet({super.key, this.embedded = false});
+
+  /// When true the sheet renders without the bottom-sheet chrome so it can
+  /// be embedded inside the "Pesanan" section.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -19,32 +23,23 @@ class WishlistSheet extends StatelessWidget {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      decoration: const BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header
+        Row(
+          children: [
+            Expanded(
+              child: Row(
                 children: [
                   const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
                   const SizedBox(width: 8),
-                  const Text(
-                    'DAFTAR KEINGINAN',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      fontFamily: 'serif',
-                      color: AppColors.primary,
+                  const Flexible(
+                    child: Text(
+                      'Daftar Keinginan',
+                      style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -62,15 +57,17 @@ class WishlistSheet extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            if (!embedded)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
-            ],
-          ),
+          ],
+        ),
           const SizedBox(height: 4),
           const Text(
-            'Barang preloved impian Anda. Notifikasi otomatis aktif jika terjadi penurunan harga.',
+            'Barang preloved impian Anda.',
             style: TextStyle(fontSize: 12, color: AppColors.secondary),
           ),
           const SizedBox(height: 16),
@@ -96,7 +93,7 @@ class WishlistSheet extends StatelessWidget {
                     const Text('Daftar Keinginan Kosong', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     const Text(
-                      'Tekan ikon hati pada produk di katalog untuk menyimpannya ke sini.',
+                      'Tekan ikon hati pada produk untuk menyimpannya.',
                       style: TextStyle(fontSize: 12, color: AppColors.secondary),
                       textAlign: TextAlign.center,
                     ),
@@ -175,6 +172,8 @@ class WishlistSheet extends StatelessWidget {
                                     fontFamily: 'monospace',
                                     color: AppColors.primary,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 if (!isAvailable)
@@ -188,22 +187,47 @@ class WishlistSheet extends StatelessWidget {
                                       status == 'IN_ESCROW' ? 'SEDANG DIPROSES' : 'TERJUAL',
                                       style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral),
                                     ),
+                                  )
+                                else if (inCart)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: const Text(
+                                      'DI KERANJANG',
+                                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.secondary),
+                                    ),
                                   ),
                               ],
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.secondary),
+                            key: Key('btn_wishlist_remove_$index'),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.secondary),
                             tooltip: 'Hapus dari Wishlist',
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                            padding: EdgeInsets.zero,
                             onPressed: () => cartWishlist.toggleWishlist(item),
                           ),
                           if (isAvailable)
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(60, 36),
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                            IconButton(
+                              key: Key('btn_wishlist_add_$index'),
+                              icon: Icon(
+                                inCart ? Icons.check_rounded : Icons.add_shopping_cart_outlined,
+                                size: 18,
+                                color: inCart ? AppColors.secondary : AppColors.neutral,
+                              ),
+                              tooltip: inCart ? 'Sudah ada di keranjang' : 'Tambah ke Keranjang',
+                              style: IconButton.styleFrom(
                                 backgroundColor: inCart ? AppColors.surface : AppColors.primary,
-                                foregroundColor: inCart ? AppColors.primary : AppColors.neutral,
+                                foregroundColor: inCart ? AppColors.secondary : AppColors.neutral,
+                                disabledBackgroundColor: AppColors.surface,
+                                minimumSize: const Size(36, 36),
+                                padding: EdgeInsets.zero,
                                 side: inCart ? const BorderSide(color: AppColors.border) : null,
                               ),
                               onPressed: inCart
@@ -219,7 +243,6 @@ class WishlistSheet extends StatelessWidget {
                                         );
                                       }
                                     },
-                              child: Text(inCart ? 'Ada di Keranjang' : '+ Keranjang', style: const TextStyle(fontSize: 11)),
                             ),
                         ],
                       ),
@@ -229,7 +252,23 @@ class WishlistSheet extends StatelessWidget {
               ),
             ),
         ],
+      );
+
+    if (embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: body,
+      );
+    }
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      decoration: const BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
+      child: body,
     );
   }
 }

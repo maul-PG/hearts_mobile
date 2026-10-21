@@ -9,13 +9,9 @@ import '../../core/services/hive_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
+import '../../widgets/app_ui.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
-import '../../providers/chat_provider.dart';
-import '../chat/conversation_list_screen.dart';
-import '../catalog/cart_sheet.dart';
-import '../catalog/wishlist_sheet.dart';
 import 'ledger_transactions_sheet.dart';
 import 'my_orders_sheet.dart';
 import 'topup_sheet.dart';
@@ -80,25 +76,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       backgroundColor: AppColors.neutral,
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Ambil Foto Kamera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _updateAvatar(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _updateAvatar(ImageSource.gallery);
-              },
-            ),
-          ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Ambil Foto Kamera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _updateAvatar(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _updateAvatar(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -108,7 +107,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final catalog = context.watch<CatalogProvider>();
-    final cartWishlist = context.watch<CartWishlistProvider>();
 
     final user = auth.currentUser;
     final fullName = user?['fullName'] ?? 'Pengguna Hearts';
@@ -124,7 +122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('PROFIL & PENGATURAN'),
+        title: const AppBarTitle('Profil'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -154,7 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: avatarUrl == null || avatarUrl.isEmpty
                               ? Text(
                                   fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
-                                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFamily: 'serif', color: AppColors.primary),
+                                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
                                 )
                               : null,
                         ),
@@ -334,8 +332,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'HEARTS PAY LEDGER',
-                          style: TextStyle(fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w600, color: AppColors.muted),
+                          'Hearts Pay',
+                          style: TextStyle(fontSize: 12, letterSpacing: 0.4, fontWeight: FontWeight.w600, color: AppColors.muted),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -434,8 +432,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // Activity & Offline Storage Shortcuts
               const Text(
-                'AKTIVITAS & PENYIMPANAN',
-                style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                'Aktivitas',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
               ),
               const SizedBox(height: 8),
 
@@ -450,8 +448,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
-                      title: const Text('Pesanan & Escrow Saya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: const Text('Konfirmasi penerimaan, cetak block kepemilikan, atau relist', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                      title: const Text('Pesanan & Escrow', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         showModalBottomSheet(
@@ -465,8 +462,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(Icons.storefront_outlined, color: AppColors.primary),
-                      title: const Text('Barang Jualan Saya (My Listings)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: const Text('Kelola etalase pakaian, ubah harga, atau tarik barang dagangan', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                      title: const Text('Barang Jualan Saya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         Navigator.push(
@@ -480,8 +476,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(Icons.location_on_outlined, color: AppColors.primary),
-                      title: const Text('Daftar Alamat Pengiriman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: const Text('Buku alamat mandiri, atur alamat utama & kontak logistik', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                      title: const Text('Alamat Pengiriman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         Navigator.push(
@@ -489,74 +484,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           MaterialPageRoute(
                             builder: (_) => const AddressManagementScreen(),
                           ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    Consumer<ChatProvider>(
-                      builder: (context, chat, _) {
-                        final unread = chat.totalUnreadCount;
-                        return ListTile(
-                          leading: const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.primary),
-                          title: Row(
-                            children: [
-                              const Text('Pesan & Negosiasi C2C', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                              if (unread > 0) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                  ),
-                                  child: Text(
-                                    '$unread Baru',
-                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: const Text('Tanya penjual, tawar harga pakaian & terima penawaran', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ConversationListScreen(),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
-                      title: const Text('Keranjang Belanja', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: Text('${cartWishlist.cartCount} item tersimpan di keranjang', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const CartSheet(),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.favorite_outline_rounded, color: AppColors.primary),
-                      title: const Text('Daftar Keinginan (Wishlist)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: Text('${cartWishlist.wishlistCount} produk tersimpan di wishlist', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const WishlistSheet(),
                         );
                       },
                     ),
@@ -585,20 +512,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   title: Row(
                     children: [
-                      const Text('Status Verifikasi KYC', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isKycVerified ? const Color(0xFF1D9BF0).withValues(alpha: 0.15) : AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
+                      Expanded(
                         child: Text(
-                          isKycVerified ? 'VERIFIED' : 'BELUM TERVERIFIKASI',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.secondary,
+                          'Status Verifikasi KYC',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isKycVerified ? const Color(0xFF1D9BF0).withValues(alpha: 0.15) : AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          child: Text(
+                            isKycVerified ? 'VERIFIED' : 'BELUM TERVERIFIKASI',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.secondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
@@ -625,8 +563,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // Security & Biometrics Section
               const Text(
-                'KEAMANAN & AUTENTIKASI',
-                style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                'Keamanan',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
               ),
               const SizedBox(height: 8),
               Material(
@@ -639,8 +577,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     SwitchListTile(
-                      title: const Text('Login Sidik Jari / Biometrik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: const Text('Kunci aplikasi dengan sensor biometrik saat dibuka kembali', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                      title: const Text('Login Biometrik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       value: auth.biometricEnabled,
                       activeThumbColor: AppColors.primary,
                       onChanged: (val) async {
@@ -650,8 +587,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
-                      title: const Text('Ubah Kata Sandi Akun', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      subtitle: const Text('Ganti kata sandi lama Anda untuk menjaga keamanan akun', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+                      title: const Text('Ubah Kata Sandi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => ChangePasswordSheet.show(context),
                     ),
@@ -662,8 +598,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // Seller Vacation Mode Section
               const Text(
-                'STATUS TOKO PENJUAL (VACATION MODE)',
-                style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                'Status Toko',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
               ),
               const SizedBox(height: 8),
               Material(
@@ -733,7 +669,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   await auth.logout();
                 },
                 icon: const Icon(Icons.logout_rounded, color: AppColors.tertiary, size: 20),
-                label: const Text('LOGOUT DARI AKUN', style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+                label: const Text('Logout dari Akun', style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.5)),
               ),
               const SizedBox(height: 24),
             ],

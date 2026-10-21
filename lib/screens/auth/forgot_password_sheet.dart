@@ -176,14 +176,8 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                     Icon(Icons.lock_reset_rounded, size: 22, color: AppColors.primary),
                     SizedBox(width: 8),
                     Text(
-                      'PEMULIHAN KATA SANDI',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                        fontFamily: 'serif',
-                        color: AppColors.primary,
-                      ),
+                      'Pemulihan Kata Sandi',
+                      style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                     ),
                   ],
                 ),
@@ -288,7 +282,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
                       )
-                    : const Text('KIRIM KODE OTP PEMULIHAN'),
+                    : const Text('Kirim Kode OTP'),
               ),
             ] else ...[
               // STEP 2 CONTENT
@@ -364,7 +358,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               ],
 
               // OTP Code Input Field
-              const Text('KODE VERIFIKASI OTP', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
+              const Text('Kode Verifikasi', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
               const SizedBox(height: 6),
               TextField(
                 controller: _otpController,
@@ -387,7 +381,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               const SizedBox(height: 14),
 
               // New Password Input Field
-              const Text('KATA SANDI BARU', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
+              const Text('Kata Sandi Baru', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
               const SizedBox(height: 6),
               TextField(
                 controller: _newPasswordController,
@@ -451,7 +445,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
                             )
-                          : const Text('SIMPAN KATA SANDI', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          : const Text('Simpan Kata Sandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     ),
                   ),
                 ],

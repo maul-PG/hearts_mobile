@@ -101,12 +101,12 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'UBAH PROFIL PENGGUNA',
+                    'Ubah Profil',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
-                      fontFamily: 'serif',
+                      fontFamily: 'PlayfairDisplay',
                     ),
                   ),
                   IconButton(

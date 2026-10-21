@@ -8,6 +8,7 @@ import '../../core/services/api_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
+import '../../core/utils/map_utils.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
@@ -43,6 +44,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _carouselIndex = 0;
   final PageController _carouselController = PageController();
 
+  /// Deskripsi panjang dipotong sampai pengguna menekan "Baca selengkapnya".
+  bool _isDescriptionExpanded = false;
+
+  static const int _descriptionCollapseThreshold = 220;
+
   @override
   void initState() {
     super.initState();
@@ -71,8 +77,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       final res = await ApiService.get('${ApiConstants.products}/$pid') as Map<String, dynamic>?;
       if (res != null && res['product'] != null) {
         if (!mounted) return;
-        final prod = res['product'] as Map<String, dynamic>;
-        final seller = prod['seller'] as Map<String, dynamic>?;
+        final prod = asStringMap(res['product']);
+        final seller = asStringMapOrNull(prod['seller']);
 
         setState(() {
           _detailedProduct = prod;
@@ -236,7 +242,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    final prod = _detailedProduct ?? widget.product;
+    final prod = asStringMap(_detailedProduct ?? widget.product);
     final String id = prod['id'] ?? '';
     final String title = prod['title'] ?? 'Preloved Item';
     final String description = prod['description'] ?? '-';
@@ -265,7 +271,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final String productStatus = (prod['status'] ?? 'AVAILABLE').toString().toUpperCase();
     final bool isSold = productStatus == 'SOLD' || productStatus == 'IN_ESCROW';
 
-    final seller = prod['seller'] as Map<String, dynamic>?;
+    final seller = asStringMapOrNull(prod['seller']);
     final sellerId = prod['sellerId'] ?? seller?['id'];
     final currentUserId = auth.currentUser?['id'];
     final bool isOwner = currentUserId != null && currentUserId == sellerId;
@@ -303,7 +309,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Stack(
               children: [
                 SizedBox(
-                  height: 320,
+                  height: (MediaQuery.of(context).size.width * 0.95).clamp(260.0, 330.0),
                   width: double.infinity,
                   child: PageView.builder(
                     controller: _carouselController,
@@ -342,6 +348,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ),
                       );
                     },
+                  ),
+                ),
+
+                // Gradient overlay agar badge & dot indikator kontras di atas gambar
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.0),
+                            Colors.black.withValues(alpha: 0.0),
+                            Colors.black.withValues(alpha: 0.30),
+                          ],
+                          stops: const [0.0, 0.62, 1.0],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
 
@@ -482,13 +508,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
 
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Badges Row
                   Wrap(
                     spacing: 8,
+                    runSpacing: 6,
                     children: [
                       if (isSold)
                         _buildChip(productStatus == 'IN_ESCROW' ? 'SEDANG DIPROSES' : 'TERJUAL / SOLD OUT', isHighlight: true),
@@ -496,191 +523,52 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       _buildChip('Size $size'),
                       _buildChip(condition, isAccent: true),
                       if (isTimedDrop)
-                        _buildChip('EXCLUSIVE DROP', isHighlight: true),
+                        _buildChip('Exclusive Drop', isHighlight: true),
                     ],
                   ),
-                  const SizedBox(height: 10),
-
-                  // Curator & Verified Seller Badge (FR-43) & Aggregate Rating (FR-53)
-                  () {
-                    final prod = _detailedProduct ?? widget.product;
-                    final seller = prod['seller'] as Map<String, dynamic>?;
-                    final bool isSellerVerified = seller?['isKycVerified'] == true;
-                    final sellerUsername = seller?['username'] ?? 'seller';
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.storefront_outlined, size: 14, color: AppColors.secondary),
-                            const SizedBox(width: 4),
-                            Text(
-                              '@$sellerUsername',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary),
-                            ),
-                            if (isSellerVerified) ...[
-                              const SizedBox(width: 6),
-                              const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF1D9BF0)),
-                              const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1D9BF0).withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                                ),
-                                child: const Text(
-                                  'VERIFIED SELLER',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1D9BF0),
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(width: 8),
-                            // Rating Agregat Bintang Toko (FR-53)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFB800)),
-                                const SizedBox(width: 2),
-                                Text(
-                                  '${_sellerRating.toStringAsFixed(1)} ($_totalSellerReviews)',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            InkWell(
-                              onTap: _openChatWithSeller,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surface,
-                                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.chat_bubble_outline_rounded, size: 12, color: AppColors.primary),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Tanya Penjual',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Mode Libur Toko Banner (FR-60)
-                        if (_isSellerOnVacation) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              border: Border.all(color: const Color(0xFFF59E0B)),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.beach_access_rounded, size: 20, color: Color(0xFFB45309)),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'TOKO SEDANG MODE LIBUR',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 1,
-                                          color: Color(0xFF92400E),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        _sellerVacationMessage.isNotEmpty
-                                            ? _sellerVacationMessage
-                                            : 'Penjual sedang berlibur dan sementara tidak menerima transaksi pesanan.',
-                                        style: const TextStyle(fontSize: 12, color: Color(0xFF78350F), height: 1.3),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      const Text(
-                                        'Checkout dan penawaran harga dinonaktifkan hingga penjual kembali.',
-                                        style: TextStyle(fontSize: 10, color: Color(0xFF92400E), fontStyle: FontStyle.italic),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                  }(),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
 
                   // Title
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'serif',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w400,
+                      fontFamily: 'PlayfairDisplay',
                       color: AppColors.primary,
-                      height: 1.25,
+                      height: 1.22,
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // 2. Cross-Border Price Panel (FR-20, FR-22)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.neutral,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'NILAI ESTIMASI 4 MATA UANG',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
-                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _buildSubCurrency('IDR', CurrencyConverter.format(priceIdr, currency: 'IDR', fxRates: fxRates)),
-                            _buildSubCurrency('USD', CurrencyConverter.format(priceIdr, currency: 'USD', fxRates: fxRates)),
-                            _buildSubCurrency('GBP', CurrencyConverter.format(priceIdr, currency: 'GBP', fxRates: fxRates)),
-                            _buildSubCurrency('EUR', CurrencyConverter.format(priceIdr, currency: 'EUR', fxRates: fxRates)),
-                          ],
-                        ),
-                      ],
-                    ),
+                  // 2. Cross-Border Price Panel (FR-20, FR-22) — blok harga, bukan kartu
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Nilai Estimasi',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: AppColors.secondary),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
+                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: AppColors.primary),
+                      ),
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: AppColors.border),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildSubCurrency('IDR', CurrencyConverter.format(priceIdr, currency: 'IDR', fxRates: fxRates)),
+                          _buildSubCurrency('USD', CurrencyConverter.format(priceIdr, currency: 'USD', fxRates: fxRates)),
+                          _buildSubCurrency('GBP', CurrencyConverter.format(priceIdr, currency: 'GBP', fxRates: fxRates)),
+                          _buildSubCurrency('EUR', CurrencyConverter.format(priceIdr, currency: 'EUR', fxRates: fxRates)),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
 
                   // 3. Timed Drop 4 Timezones Schedule (if applicable)
                   if (isTimedDrop && dropTimeUtc != null) ...[
@@ -702,14 +590,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 children: [
                                   Icon(Icons.schedule_rounded, size: 16, color: isDropLocked ? AppColors.tertiary : AppColors.primary),
                                   const SizedBox(width: 6),
-                                  const Text('JADWAL RILIS 4 ZONA WAKTU', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                                  const Text('Jadwal Rilis', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
                                 ],
                               ),
                               if (isDropLocked)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(color: AppColors.tertiary, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                                  child: const Text('TERKUNCI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
+                                  child: const Text('Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
                                 ),
                             ],
                           ),
@@ -724,17 +612,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                   ],
-
-                  // Description
-                  const Text('DESKRIPSI KURASI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary)),
-                  const SizedBox(height: 6),
-                  Text(
-                    description,
-                    style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.primary),
-                  ),
-                  const SizedBox(height: 24),
 
                   // 4. Digital Garment Passport Card (3D Hologram Matrix4 + Reflective Foil Shader) (FR-24, FR-29, FR-31, FR-41, FR-55)
                   Transform(
@@ -814,80 +693,68 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                             // Card Content
                             Padding(
-                              padding: const EdgeInsets.all(18),
+                              padding: const EdgeInsets.all(14),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Expanded(
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.shield_outlined, size: 18, color: AppColors.primary),
-                                            SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                'DIGITAL GARMENT PASSPORT',
-                                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontFamily: 'serif'),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // Hologram Security Seal Stamp (FR-55)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment(-_tiltX / 10.0, -_tiltY / 10.0),
-                                            end: Alignment(_tiltX / 10.0, _tiltY / 10.0),
-                                            colors: const [
-                                              Color(0xFFFFDF73),
-                                              Color(0xFF80E27E),
-                                              Color(0xFF81D4FA),
-                                              Color(0xFFCE93D8),
-                                            ],
-                                          ),
-                                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.12),
-                                              blurRadius: 3,
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.verified_outlined, size: 11, color: Colors.black87),
-                                            SizedBox(width: 3),
-                                            Text(
-                                              '3D HOLO PASSPORT',
-                                              style: TextStyle(
-                                                fontSize: 8.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.black87,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                          ],
+                                      const Icon(Icons.shield_outlined, size: 16, color: AppColors.primary),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Digital Garment Passport',
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                                          maxLines: 2,
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Sertifikat keaslian dan riwayat kepemilikan yang dicatat deterministik pada hash chain (Hologram stiker bergerak dengan sensor kemiringan ponsel).',
-                                    style: TextStyle(fontSize: 11, color: AppColors.secondary, height: 1.3),
+                                  const SizedBox(height: 8),
+                                  // Hologram Security Seal Stamp (FR-55)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment(-_tiltX / 10.0, -_tiltY / 10.0),
+                                        end: Alignment(_tiltX / 10.0, _tiltY / 10.0),
+                                        colors: const [
+                                          Color(0xFFFFDF73),
+                                          Color(0xFF80E27E),
+                                          Color(0xFF81D4FA),
+                                          Color(0xFFCE93D8),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.12),
+                                          blurRadius: 3,
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.verified_outlined, size: 11, color: Colors.black87),
+                                        SizedBox(width: 3),
+                                        Text(
+                                          '3D HOLO PASSPORT',
+                                          style: TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.black87,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const Divider(height: 24, color: AppColors.border),
+                                  const SizedBox(height: 8),
 
                               // Blocks Timeline
                               if (_blockchainBlocks.isEmpty)
-                                const Text('Memuat riwayat blok blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
+                                const Text('Memuat riwayat blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
                               else
                                 Column(
                                   children: _blockchainBlocks.map((block) {
@@ -900,8 +767,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                         : '';
 
                                     return Container(
-                                      margin: const EdgeInsets.only(bottom: 10),
-                                      padding: const EdgeInsets.all(10),
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.all(9),
                                       decoration: BoxDecoration(
                                         color: AppColors.surface,
                                         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -913,14 +780,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                           Row(
                                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                             children: [
-                                              Text(
-                                                index == 0 ? 'Block #0 (Genesis)' : 'Block #$index (Ownership Transfer)',
-                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                              Flexible(
+                                                child: Text(
+                                                  index == 0 ? 'Block #0 (Genesis)' : 'Block #$index (Ownership Transfer)',
+                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
                                               ),
                                               Text(bDate, style: const TextStyle(fontSize: 10, color: AppColors.secondary)),
                                             ],
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 3),
                                           Text(
                                             'Hash: ${hash.length > 20 ? '${hash.substring(0, 10)}...${hash.substring(hash.length - 8)}' : hash}',
                                             style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppColors.primary),
@@ -940,15 +811,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   }).toList(),
                                 ),
 
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               OutlinedButton.icon(
                                 key: const Key('btn_verify_chain'),
-                                style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 40)),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 38),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                ),
                                 onPressed: _isVerifyingChain ? null : _verifyBlockchainChain,
                                 icon: _isVerifyingChain
-                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.5))
-                                    : const Icon(Icons.check_circle_outline, size: 16),
-                                label: const Text('Verify Chain Authenticity (Audit SHA-256)', style: TextStyle(fontSize: 12)),
+                                    ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.5))
+                                    : const Icon(Icons.check_circle_outline, size: 15),
+                                label: const Text('Verify Chain Authenticity (Audit SHA-256)', style: TextStyle(fontSize: 11)),
                               ),
                             ],
                           ),
@@ -958,9 +832,173 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+                  const SizedBox(height: 22),
 
-                  // 5. Ulasan Toko & Produk (FR-53: Two-Way C2C Review System)
+                  // Description (dengan "Baca selengkapnya")
+                  _buildDescription(description),
+                  const SizedBox(height: 22),
+
+                  // 5. Curator & Verified Seller Badge (FR-43) & Aggregate Rating (FR-53)
+                  () {
+                    final prod = asStringMap(_detailedProduct ?? widget.product);
+                    final seller = asStringMapOrNull(prod['seller']);
+                    final bool isSellerVerified = seller?['isKycVerified'] == true;
+                    final sellerUsername = seller?['username'] ?? 'seller';
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.neutral,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: AppColors.primary,
+                                child: Text(
+                                  sellerUsername.isNotEmpty ? sellerUsername[0].toUpperCase() : 'S',
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.neutral),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            '@$sellerUsername',
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (isSellerVerified) ...[
+                                          const SizedBox(width: 5),
+                                          const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF1D9BF0)),
+                                          const SizedBox(width: 3),
+                                          Flexible(
+                                            child: Text(
+                                              'Seller Terverifikasi',
+                                              style: const TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF1D9BF0),
+                                                letterSpacing: 0.3,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    // Rating Agregat Bintang Toko (FR-53)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          '${_sellerRating.toStringAsFixed(1)} · $_totalSellerReviews ulasan',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                key: const Key('btn_ask_seller_card'),
+                                onTap: _openChatWithSeller,
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(AppRadius.full),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.chat_bubble_outline_rounded, size: 13, color: AppColors.primary),
+                                      SizedBox(width: 5),
+                                      Text(
+                                        'Tanya',
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Mode Libur Toko Banner (FR-60)
+                        if (_isSellerOnVacation) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(color: const Color(0xFFF59E0B)),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.beach_access_rounded, size: 20, color: Color(0xFFB45309)),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Toko Sedang Mode Libur',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 1,
+                                          color: Color(0xFF92400E),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _sellerVacationMessage.isNotEmpty
+                                            ? _sellerVacationMessage
+                                            : 'Penjual sedang berlibur dan sementara tidak menerima transaksi pesanan.',
+                                        style: const TextStyle(fontSize: 12, color: Color(0xFF78350F), height: 1.3),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'Checkout dan penawaran harga dinonaktifkan hingga penjual kembali.',
+                                        style: TextStyle(fontSize: 10, color: Color(0xFF92400E), fontStyle: FontStyle.italic),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  }(),
+                  const SizedBox(height: 22),
+
+                  // 6. Ulasan Toko & Produk (FR-53: Two-Way C2C Review System)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
@@ -975,24 +1013,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'ULASAN TOKO & PRODUK',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                                fontFamily: 'serif',
+                            const Expanded(
+                              child: Text(
+                                'Ulasan Toko & Produk',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Row(
-                              children: [
-                                const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFB800)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${_sellerRating.toStringAsFixed(1)} / 5.0 ($_totalSellerReviews ulasan)',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
-                                ),
-                              ],
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFB800)),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      '${_sellerRating.toStringAsFixed(1)} / 5.0 ($_totalSellerReviews ulasan)',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -1014,14 +1059,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 const SizedBox(height: 8),
                                 const Text('Belum Ada Ulasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary)),
                                 const SizedBox(height: 4),
-                                const Text('Ulasan akan muncul setelah pembeli menyelesaikan pesanan.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                                const Text('Ulasan muncul setelah pesanan selesai.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
                               ],
                             ),
                           )
                         else
                           Column(
                             children: _reviews.map((rev) {
-                              final reviewer = rev['reviewer'] as Map<String, dynamic>?;
+                              final reviewer = asStringMapOrNull(rev['reviewer']);
                               final reviewerName = reviewer?['username'] ?? 'pembeli';
                               final int stars = (rev['rating'] as num?)?.toInt() ?? 5;
                               final String comment = rev['comment'] ?? '';
@@ -1082,6 +1127,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 80), // Reserve bottom bar space (antislop-layoutmobile)
                 ],
               ),
@@ -1106,7 +1152,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   icon: const Icon(Icons.inventory_2_outlined, size: 18),
                   label: const Text(
-                    'KELOLA BARANG JUALAN ANDA',
+                    'Kelola Barang Jualan',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                   ),
                   onPressed: () {
@@ -1164,18 +1210,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           key: const Key('btn_chat_seller'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            backgroundColor: AppColors.neutral,
+                            foregroundColor: AppColors.secondary,
+                            side: BorderSide(color: AppColors.secondary.withValues(alpha: 0.35), width: 1),
                           ),
                           onPressed: _openChatWithSeller,
-                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                          label: const Text('Chat', style: TextStyle(fontSize: 12)),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                          label: const Text('Chat', style: TextStyle(fontSize: 11)),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           key: const Key('btn_add_to_cart'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            backgroundColor: AppColors.neutral,
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.primary, width: 1.5),
                           ),
                           onPressed: _isSellerOnVacation
                               ? () {
@@ -1192,8 +1244,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     );
                                   }
                                 },
-                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                          label: const Text('+ Keranjang', style: TextStyle(fontSize: 12)),
+                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
+                          label: const Text('Keranjang', style: TextStyle(fontSize: 11)),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1225,7 +1277,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                         );
                                         if (context.mounted) {
                                           ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(content: Text('Pengingat drop terpasang! Anda akan diberi tahu 5 menit sebelum rilis.')),
+                                            const SnackBar(content: Text('Pengingat drop aktif. Anda diberi tahu 5 menit sebelum rilis.')),
                                           );
                                         }
                                       }
@@ -1237,13 +1289,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                           builder: (_) => CheckoutSheet(product: _detailedProduct ?? widget.product),
                                         );
                                       },
-                            child: Text(
-                              _isSellerOnVacation
-                                  ? 'TOKO SEDANG LIBUR'
-                                  : isDropLocked
-                                      ? 'BELUM RILIS (INGATKAN SAYA)'
-                                      : 'BELI VIA HEARTS PAY',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _isSellerOnVacation
+                                    ? 'Toko Sedang Libur'
+                                    : isDropLocked
+                                        ? 'Ingatkan Saya'
+                                        : 'Beli via Hearts Pay',
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ),
@@ -1286,6 +1342,62 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         Text(code, style: const TextStyle(fontSize: 9, color: AppColors.secondary, fontWeight: FontWeight.w600)),
         const SizedBox(height: 2),
         Text(value, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
+  /// Deskripsi produk dengan pemotongan + "Baca selengkapnya".
+  /// Isi penuh tetap tersedia, hanya ditampilkan bertahap.
+  Widget _buildDescription(String description) {
+    final bool isLong = description.length > _descriptionCollapseThreshold;
+    final bool isExpanded = _isDescriptionExpanded || !isLong;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Deskripsi',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.secondary),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          maxLines: isExpanded ? null : 4,
+          overflow: isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.primary),
+        ),
+        if (isLong) ...[
+          const SizedBox(height: 4),
+          InkWell(
+            key: const Key('btn_read_more_description'),
+            onTap: () => setState(() => _isDescriptionExpanded = !_isDescriptionExpanded),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isExpanded ? 'Tampilkan lebih sedikit' : 'Baca selengkapnya',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

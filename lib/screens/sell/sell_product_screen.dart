@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
+import '../../core/constants/catalog_categories.dart';
+import '../../core/constants/product_sizes.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -38,8 +40,11 @@ class _SellProductScreenState extends State<SellProductScreen> {
   bool _isTimedDrop = false;
   DateTime? _dropTimeUtc;
 
-  final List<String> _categories = ['Tops', 'Outerwear', 'Pants', 'Footwear', 'Archive'];
-  final List<String> _sizes = ['S', 'M', 'L', 'XL'];
+  final List<String> _categories = kCatalogCategories
+      .where((category) => category.value != 'All')
+      .map((category) => category.value)
+      .toList();
+  List<String> get _availableSizes => sizeOptionsForCategory(_selectedCategory);
   final List<String> _conditions = [
     'Mint 99%',
     'Like New',
@@ -56,6 +61,14 @@ class _SellProductScreenState extends State<SellProductScreen> {
     _descriptionController.dispose();
     _priceController.dispose();
     super.dispose();
+  }
+
+  void _selectCategory(String? value) {
+    if (value == null) return;
+    setState(() {
+      _selectedCategory = value;
+      _selectedSize = defaultSizeForCategory(value);
+    });
   }
 
   Future<void> _pickImages(ImageSource source) async {
@@ -128,25 +141,28 @@ class _SellProductScreenState extends State<SellProductScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Ambil dari Kamera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImages(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickImages(ImageSource.gallery);
-              },
-            ),
-          ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Ambil dari Kamera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImages(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImages(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -263,6 +279,13 @@ class _SellProductScreenState extends State<SellProductScreen> {
       return;
     }
 
+    if (!isValidSizeForCategory(_selectedCategory, _selectedSize)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ukuran tidak valid untuk kategori yang dipilih.')),
+      );
+      return;
+    }
+
     final double? price = double.tryParse(priceStr);
     if (price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -360,7 +383,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('JUAL BARANG PRELOVED'),
+        title: const Text('Jual Barang Preloved'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -555,16 +578,19 @@ class _SellProductScreenState extends State<SellProductScreen> {
                     initialValue: _selectedCategory,
                     decoration: const InputDecoration(labelText: 'Kategori'),
                     items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                    onChanged: (val) => setState(() => _selectedCategory = val!),
+                    onChanged: _selectCategory,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    key: ValueKey('sell_size_$_selectedCategory'),
                     initialValue: _selectedSize,
                     decoration: const InputDecoration(labelText: 'Ukuran'),
-                    items: _sizes.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                    onChanged: (val) => setState(() => _selectedSize = val!),
+                    items: _availableSizes.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    onChanged: _availableSizes.length > 1
+                        ? (val) => setState(() => _selectedSize = val!)
+                        : null,
                   ),
                 ),
               ],

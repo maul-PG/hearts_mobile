@@ -304,14 +304,9 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
                 children: [
                   Text(
                     widget.initialAddress != null
-                        ? 'UBAH ALAMAT PENGIRIMAN'
-                        : 'TAMBAH ALAMAT PENGIRIMAN',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
-                      fontFamily: 'serif',
-                    ),
+                        ? 'Ubah Alamat'
+                        : 'Tambah Alamat',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
@@ -512,13 +507,16 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
               const SizedBox(height: 8),
 
               // Is Primary Switch
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: AppColors.primary,
-                title: const Text('Jadikan Alamat Utama', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Otomatis digunakan saat checkout produk', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                value: _isPrimary,
-                onChanged: (val) => setState(() => _isPrimary = val),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.primary,
+                  title: const Text('Jadikan Alamat Utama', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Dipakai otomatis saat checkout', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                  value: _isPrimary,
+                  onChanged: (val) => setState(() => _isPrimary = val),
+                ),
               ),
 
               if (_errorMessage != null) ...[

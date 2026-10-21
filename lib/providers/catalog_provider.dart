@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
+import '../core/constants/product_sizes.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
 import '../core/services/notification_service.dart';
@@ -12,6 +13,7 @@ class CatalogProvider with ChangeNotifier {
   List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _timedDropProducts = [];
   bool _isLoading = false;
+  bool _isUsingCachedCatalog = false;
   String? _errorMessage;
 
   String _selectedCurrency = 'IDR';
@@ -19,12 +21,26 @@ class CatalogProvider with ChangeNotifier {
   Duration _serverTimeDiff = Duration.zero;
 
   // Filter & Search states
-  String _searchKeyword = '';
   String _selectedCategory = 'All';
   String _selectedSize = 'All';
   String _selectedSort = 'latest';
   double? _userLat;
   double? _userLng;
+
+  // Live search state — dipakai SearchScreen, terpisah dari filter katalog utama
+  List<Map<String, dynamic>> _searchResults = [];
+  bool _isSearching = false;
+  String _searchQuery = '';
+
+  // Filter khusus halaman pencarian (tidak memengaruhi katalog Explore)
+  String _searchCategory = 'All';
+  String _searchSize = 'All';
+  String _searchSort = 'latest';
+
+  // Pilihan ukuran per kategori untuk sheet filter dan form jual.
+  List<ProductSizeGroup> _sizeGroups = kProductSizeGroups;
+  Map<String, List<String>> _sizeOptionsByCategory = kDefaultSizeOptionsByCategory;
+  Map<String, String> _categorySizeGroup = kCategorySizeGroup;
 
   Timer? _debounceTimer;
 
@@ -32,13 +48,74 @@ class CatalogProvider with ChangeNotifier {
   List<Map<String, dynamic>> get products => _products;
   List<Map<String, dynamic>> get timedDropProducts => _timedDropProducts;
   bool get isLoading => _isLoading;
+  bool get isUsingCachedCatalog => _isUsingCachedCatalog;
   String? get errorMessage => _errorMessage;
   String get selectedCurrency => _selectedCurrency;
   Map<String, dynamic> get fxRates => _fxRates;
-  String get searchKeyword => _searchKeyword;
   String get selectedCategory => _selectedCategory;
   String get selectedSize => _selectedSize;
   String get selectedSort => _selectedSort;
+
+  // --- Live search (SearchScreen) ---
+
+  /// Hasil pencarian live, terpisah dari katalog utama di Explore.
+  List<Map<String, dynamic>> get searchResults => _searchResults;
+  bool get isSearching => _isSearching;
+  String get searchQuery => _searchQuery;
+
+  /// Filter khusus pencarian — dipakai halaman Search.
+  String get searchCategory => _searchCategory;
+  String get searchSize => _searchSize;
+  String get searchSort => _searchSort;
+
+  /// True bila ada filter pencarian aktif (bukan nilai default).
+  bool get hasSearchFilters =>
+      _searchCategory != 'All' || _searchSize != 'All' || _searchSort != 'latest';
+
+  /// Lokasi user tersedia (untuk urutan "Terdekat").
+  bool get hasUserLocation => _userLat != null && _userLng != null;
+
+  /// Daftar grup ukuran yang tersedia.
+  List<ProductSizeGroup> get sizeGroups => _sizeGroups;
+
+  /// Opsi ukuran per kategori dari backend.
+  Map<String, List<String>> get sizeOptionsByCategory => _sizeOptionsByCategory;
+
+  /// Pemetaan kategori ke grup ukuran.
+  Map<String, String> get categorySizeGroup => _categorySizeGroup;
+
+  /// Semua ukuran kanonik yang dikenal.
+  List<String> get allSizes => [
+        for (final group in _sizeGroups)
+          for (final size in group.sizes) size,
+      ];
+
+  /// Opsi ukuran untuk kategori tertentu.
+  List<String> sizeOptionsForCategory(String category) {
+    final options = _sizeOptionsByCategory[category];
+    if (options != null && options.isNotEmpty) return options;
+    final groupKey = _categorySizeGroup[category];
+    if (groupKey == null) return const [];
+    for (final group in _sizeGroups) {
+      if (group.key == groupKey) return group.sizes;
+    }
+    return const [];
+  }
+
+  /// Grup ukuran untuk kategori tertentu.
+  ProductSizeGroup? sizeGroupForCategory(String category) {
+    final groupKey = _categorySizeGroup[category];
+    if (groupKey == null) return null;
+    for (final group in _sizeGroups) {
+      if (group.key == groupKey) return group;
+    }
+    return null;
+  }
+
+  /// True bila ukuran valid untuk kategori.
+  bool isValidSizeForCategory(String category, String size) {
+    return sizeOptionsForCategory(category).contains(size);
+  }
 
   /// Returns current server-synchronized UTC time
   DateTime get currentServerTimeUtc {
@@ -69,6 +146,41 @@ class CatalogProvider with ChangeNotifier {
         if (data['serverTimeUtc'] != null) {
           final serverTime = DateTime.parse(data['serverTimeUtc'].toString());
           _serverTimeDiff = serverTime.difference(DateTime.now().toUtc());
+        }
+        final groups = (data['sizeGroups'] as List?)
+            ?.whereType<Map>()
+            .map((raw) {
+              final group = Map<String, dynamic>.from(raw);
+              final sizes = (group['sizes'] as List?)
+                      ?.map((size) => size.toString())
+                      .toList() ??
+                  const <String>[];
+              return (
+                key: group['key']?.toString() ?? '',
+                label: group['label']?.toString() ?? '',
+                sizes: sizes,
+              );
+            })
+            .where((group) => group.key.isNotEmpty && group.sizes.isNotEmpty)
+            .toList();
+        if (groups != null && groups.isNotEmpty) {
+          _sizeGroups = groups;
+        }
+
+        final options = data['sizeOptionsByCategory'] as Map?;
+        if (options != null) {
+          _sizeOptionsByCategory = options.map((key, value) {
+            final sizes = (value as List?)?.map((size) => size.toString()).toList() ??
+                const <String>[];
+            return MapEntry(key.toString(), sizes);
+          });
+        }
+
+        final categoryGroups = data['categorySizeGroup'] as Map?;
+        if (categoryGroups != null) {
+          _categorySizeGroup = categoryGroups.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          );
         }
         notifyListeners();
         return;
@@ -115,9 +227,6 @@ class CatalogProvider with ChangeNotifier {
       await loadMetaAndFxRates();
 
       final queryParams = <String, String>{};
-      if (_searchKeyword.isNotEmpty) {
-        queryParams['search'] = _searchKeyword;
-      }
       if (_selectedCategory != 'All') {
         queryParams['category'] = _selectedCategory;
       }
@@ -143,6 +252,7 @@ class CatalogProvider with ChangeNotifier {
             .toList();
 
         _products = list;
+        _isUsingCachedCatalog = false;
 
         // Extract timed drops
         _timedDropProducts = list.where((p) => p['isTimedDrop'] == true).toList();
@@ -185,7 +295,9 @@ class CatalogProvider with ChangeNotifier {
       if (cached.isNotEmpty) {
         _products = cached;
         _timedDropProducts = cached.where((p) => p['isTimedDrop'] == true).toList();
+        _isUsingCachedCatalog = true;
       } else {
+        _isUsingCachedCatalog = false;
         _errorMessage = e.toString();
       }
     } finally {
@@ -202,25 +314,111 @@ class CatalogProvider with ChangeNotifier {
     }
   }
 
-  void onSearchChanged(String query) {
+  /// Jalankan pencarian live dengan filter khusus halaman Search.
+  ///
+  /// Query dan filter dikirim bersamaan ke backend sehingga hasil pencarian
+  /// benar-benar menghormati kategori/ukuran/urutan yang dipilih. Bila query
+  /// kosong tetapi filter aktif, katalog tersaring tetap ditampilkan.
+  void runSearch(String query) {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
-      _searchKeyword = query.trim();
-      if (_searchKeyword.isNotEmpty) {
-        HiveService.addSearchHistory(_searchKeyword);
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () async {
+      final q = query.trim();
+      final hasFilters = _searchCategory != 'All' ||
+          _searchSize != 'All' ||
+          _searchSort != 'latest';
+
+      if (q.isEmpty && !hasFilters) {
+        _searchQuery = '';
+        _searchResults = [];
+        _isSearching = false;
+        notifyListeners();
+        return;
       }
-      loadCatalog();
+
+      _searchQuery = q;
+      _isSearching = true;
+      notifyListeners();
+      try {
+        final queryParams = <String, String>{};
+        if (q.isNotEmpty) queryParams['search'] = q;
+        if (_searchCategory != 'All') queryParams['category'] = _searchCategory;
+        if (_searchSize != 'All') queryParams['size'] = _searchSize;
+        if (_searchSort.isNotEmpty) queryParams['sort'] = _searchSort;
+        if (_userLat != null && _userLng != null) {
+          queryParams['lat'] = _userLat.toString();
+          queryParams['lng'] = _userLng.toString();
+        }
+
+        final data = await ApiService.get(
+          ApiConstants.products,
+          queryParams: queryParams,
+        ) as Map<String, dynamic>?;
+        if (data != null && data['products'] != null) {
+          _searchResults = (data['products'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        } else {
+          _searchResults = [];
+        }
+      } catch (_) {
+        _searchResults = [];
+      } finally {
+        _isSearching = false;
+        notifyListeners();
+      }
     });
   }
 
-  void selectSearchHistory(String keyword) {
-    _searchKeyword = keyword.trim();
-    loadCatalog();
+  /// Terapkan filter khusus pencarian lalu jalankan ulang query aktif.
+  void applySearchFilters({
+    required String category,
+    required String size,
+    required String sort,
+  }) {
+    _searchCategory = category;
+    _searchSize = size;
+    _searchSort = sort;
+    if (_searchSize != 'All' &&
+        _searchCategory != 'All' &&
+        !isValidSizeForCategory(_searchCategory, _searchSize)) {
+      _searchSize = 'All';
+    }
+    notifyListeners();
+    runSearch(_searchQuery);
+  }
+
+  /// Reset filter khusus pencarian.
+  void resetSearchFilters() {
+    _searchCategory = 'All';
+    _searchSize = 'All';
+    _searchSort = 'latest';
+    notifyListeners();
+    runSearch(_searchQuery);
+  }
+
+  /// Reset hasil pencarian live.
+  void clearSearch() {
+    _debounceTimer?.cancel();
+    _searchQuery = '';
+    _searchResults = [];
+    _isSearching = false;
+    notifyListeners();
+  }
+
+  /// Simpan query ke riwayat pencarian.
+  void recordSearchHistory(String keyword) {
+    final q = keyword.trim();
+    if (q.isEmpty) return;
+    HiveService.addSearchHistory(q);
+    notifyListeners();
   }
 
   void setCategory(String category) {
     if (_selectedCategory != category) {
       _selectedCategory = category;
+      if (_selectedSize != 'All' && !isValidSizeForCategory(category, _selectedSize)) {
+        _selectedSize = 'All';
+      }
       loadCatalog();
     }
   }

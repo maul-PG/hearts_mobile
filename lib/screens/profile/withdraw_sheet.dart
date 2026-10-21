@@ -162,8 +162,8 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'TARIK SALDO HEARTS PAY',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.5, fontFamily: 'serif'),
+                  'Tarik Saldo',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -193,7 +193,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'SALDO AKTIF HEARTS PAY',
+                        'Saldo Aktif',
                         style: TextStyle(fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w600, color: AppColors.muted),
                       ),
                       Container(
@@ -295,7 +295,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
 
             // Pilihan Tujuan Penarikan: Tab Bank vs E-Wallet
             const Text(
-              'TUJUAN PENARIKAN DANA',
+              'Tujuan Penarikan',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
             ),
             const SizedBox(height: 8),
@@ -389,7 +389,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
 
             // Nama Pemilik Rekening
             const Text(
-              'NAMA LENGKAP PEMILIK REKENING / AKUN',
+              'Nama Lengkap Pemilik',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
