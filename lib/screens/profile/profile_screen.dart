@@ -524,20 +524,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   title: Row(
                     children: [
-                      const Text('Status Verifikasi KYC', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isKycVerified ? const Color(0xFF1D9BF0).withValues(alpha: 0.15) : AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
+                      Expanded(
                         child: Text(
-                          isKycVerified ? 'VERIFIED' : 'BELUM TERVERIFIKASI',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.secondary,
+                          'Status Verifikasi KYC',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isKycVerified ? const Color(0xFF1D9BF0).withValues(alpha: 0.15) : AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          child: Text(
+                            isKycVerified ? 'VERIFIED' : 'BELUM TERVERIFIKASI',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.secondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),

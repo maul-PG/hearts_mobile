@@ -3,11 +3,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
-import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_converter.dart';
+import '../../core/utils/map_utils.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
@@ -15,6 +15,7 @@ import '../../providers/chat_provider.dart';
 import '../../widgets/app_ui.dart';
 import 'cross_border_sheet.dart';
 import 'product_detail_screen.dart';
+import 'search_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -24,32 +25,13 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  final _searchController = TextEditingController();
-  final _searchFocusNode = FocusNode();
   Timer? _countdownTicker;
-  List<String> _historyTerms = const [];
-
-  /// All recent searches when the search bar is focused; otherwise only matching ones.
-  List<String> get _visibleHistory {
-    final query = _searchController.text.trim().toLowerCase();
-    final hasQuery = query.isNotEmpty;
-    final isFocused = _searchFocusNode.hasFocus;
-
-    if (!isFocused && !hasQuery) return const [];
-
-    if (!hasQuery) return _historyTerms;
-
-    return _historyTerms
-        .where((term) => term.toLowerCase().contains(query))
-        .toList();
-  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChatProvider>().loadConversations();
-      _refreshHistory();
     });
     // 1-second countdown ticker for Timed Drops
     _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -57,17 +39,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     });
   }
 
-  void _refreshHistory() {
-    if (!mounted) return;
-    setState(() {
-      _historyTerms = HiveService.getSearchHistory();
-    });
-  }
-
   @override
   void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
     _countdownTicker?.cancel();
     super.dispose();
   }
@@ -216,31 +189,41 @@ class _ExploreScreenState extends State<ExploreScreen> {
             children: [
               // 1. Search Bar & Filter (FR-12, FR-13)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextField(
-                        key: const Key('input_search_catalog'),
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        onChanged: (val) {
-                          catalog.onSearchChanged(val);
-                          setState(() {});
+                      child: GestureDetector(
+                        key: const Key('btn_open_search'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const SearchScreen()),
+                          );
                         },
-                        decoration: InputDecoration(
-                          hintText: 'Cari baju, outerwear, archive, atau brand...',
-                          prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.secondary),
-                          suffixIcon: _searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear, size: 18),
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    catalog.onSearchChanged('');
-                                    setState(() {});
-                                  },
-                                )
-                              : null,
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: AppColors.neutral,
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded, size: 20, color: AppColors.secondary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Cari baju, outerwear, archive, atau brand...',
+                                  style: const TextStyle(fontSize: 13, color: AppColors.secondary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -262,53 +245,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
 
-              // Search History List (from Hive) — muncul vertikal di bawah search bar saat difokuskan
-              if (_searchFocusNode.hasFocus && _visibleHistory.isNotEmpty)
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: AppColors.neutral,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.history, size: 18, color: AppColors.secondary),
-                        title: const Text(
-                          'Riwayat Pencarian',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.secondary),
-                          tooltip: 'Hapus Semua Riwayat',
-                          onPressed: () {
-                            // TODO: clear history from Hive
-                          },
-                        ),
-                      ),
-                      ..._visibleHistory.map((term) {
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          leading: const Icon(Icons.access_time_rounded, size: 16, color: AppColors.secondary),
-                          title: Text(
-                            term,
-                            style: const TextStyle(fontSize: 13, color: AppColors.primary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () {
-                            _searchController.text = term;
-                            _searchFocusNode.unfocus();
-                            catalog.selectSearchHistory(term);
-                            setState(() {});
-                          },
-                        );
-                      }),
-                    ],
-                  ),
-                ),
               // 2. Carousel "Exclusive Timed Vintage Drop" (FR-16, FR-21, FR-35)
               if (timedDrops.isNotEmpty) ...[
                 Padding(
@@ -517,7 +453,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     final String condition = p['conditionRating'] ?? '';
                     final double? distanceKm = (p['distanceKm'] as num?)?.toDouble();
                     final bool isWish = cartWishlist.isWishlisted(pid);
-                    final seller = p['seller'] as Map<String, dynamic>?;
+                    final Map<String, dynamic>? seller = asStringMapOrNull(p['seller']);
                     final bool isSellerVerified = seller?['isKycVerified'] == true;
                     final String status = (p['status'] ?? 'AVAILABLE').toString().toUpperCase();
                     final bool isSold = status == 'SOLD' || status == 'IN_ESCROW';

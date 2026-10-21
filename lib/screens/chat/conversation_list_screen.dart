@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
+import '../../core/utils/map_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import 'chat_screen.dart';
@@ -66,9 +67,9 @@ class ConversationListView extends StatelessWidget {
                     final conv = conversations[idx];
                     final isBuyer = conv['buyerId'] == currentUserId;
                     final otherUser = isBuyer
-                        ? (conv['seller'] as Map<String, dynamic>?)
-                        : (conv['buyer'] as Map<String, dynamic>?);
-                    final product = conv['product'] as Map<String, dynamic>?;
+                        ? asStringMapOrNull(conv['seller'])
+                        : asStringMapOrNull(conv['buyer']);
+                    final product = asStringMapOrNull(conv['product']);
                     final int unreadCount = (conv['unreadCount'] as num?)?.toInt() ?? 0;
                     final otherUsername = otherUser?['username'] ?? 'User';
                     final otherAvatar = otherUser?['avatarUrl'] as String?;

@@ -365,10 +365,15 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Vintage Mystery Vault',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                    const Expanded(
+                      child: Text(
+                        'Vintage Mystery Vault',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
@@ -424,16 +429,24 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.circle, size: 8, color: Color(0xFF8E8E93)),
-                    SizedBox(width: 6),
-                    Text(
-                      'Hearts Archive Safe No. 1984',
-                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Color(0xFFC7C7CC), fontFamily: 'monospace'),
-                    ),
-                  ],
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.circle, size: 8, color: Color(0xFF8E8E93)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Hearts Archive Safe No. 1984',
+                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Color(0xFFC7C7CC), fontFamily: 'monospace'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(

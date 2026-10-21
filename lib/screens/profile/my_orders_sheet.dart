@@ -9,6 +9,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
+import '../../core/utils/map_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/wallet_order_provider.dart';
 import '../catalog/product_detail_screen.dart';
@@ -737,9 +738,9 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final double shippingCost = (order['shippingCostIdr'] as num?)?.toDouble() ?? 0.0;
         final String? courierName = order['courierName'];
         final String? trackingNumber = order['trackingNumber'];
-        final Map<String, dynamic>? address = order['shippingAddress'] as Map<String, dynamic>?;
+        final Map<String, dynamic>? address = asStringMapOrNull(order['shippingAddress']);
 
-        final product = order['product'] as Map<String, dynamic>? ?? {};
+        final product = asStringMapOrNull(order['product']) ?? {};
         final String title = product['title'] ?? 'Preloved Garment';
         final String imageUrl = ApiConstants.resolveImageUrl(product['imageUrl']);
 

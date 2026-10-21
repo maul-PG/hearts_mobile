@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/hub_icons.dart';
 import '../catalog/cart_sheet.dart';
 import '../catalog/notification_center_screen.dart';
 import '../catalog/wishlist_sheet.dart';
@@ -37,46 +38,32 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen> {
         title: const AppBarTitle('Troli Keranjang'),
         actions: [
           // Pesan / obrolan
-          Consumer<CartWishlistProvider>(
-            builder: (context, cart, _) {
-              return IconButton(
-                key: const Key('btn_messages_header'),
-                tooltip: 'Pesan',
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 22),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ConversationListScreen(),
-                    ),
-                  );
-                },
+          IconButton(
+            key: const Key('btn_messages_header'),
+            tooltip: 'Pesan',
+            icon: const HubIcon(HubIconKind.messageLines, size: 22),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ConversationListScreen(),
+                ),
               );
             },
           ),
           const SizedBox(width: 8),
 
-          // Wishlist / Lov (tanpa warna)
-          Consumer<CartWishlistProvider>(
-            builder: (context, cart, _) {
-              final wishCount = cart.wishlist.length;
-              return Badge(
-                isLabelVisible: wishCount > 0,
-                label: Text('$wishCount'),
-                backgroundColor: AppColors.secondary,
-                child: IconButton(
-                  key: const Key('btn_wishlist_header'),
-                  tooltip: 'Wishlist',
-                  icon: const Icon(Icons.favorite_border_rounded, size: 22),
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const WishlistSheet(embedded: false),
-                    );
-                  },
-                ),
+          // Wishlist / Lov (tanpa warna, tanpa badge angka)
+          IconButton(
+            key: const Key('btn_wishlist_header'),
+            tooltip: 'Wishlist',
+            icon: const Icon(Icons.favorite_border_rounded, size: 22),
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => const WishlistSheet(embedded: false),
               );
             },
           ),

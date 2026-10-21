@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import '../constants/api_constants.dart';
+import '../utils/map_utils.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -52,27 +53,13 @@ class ApiService {
     return headers;
   }
 
-  /// Konversi `Map<dynamic, dynamic>` hasil `jsonDecode` ke `Map<String, dynamic>`
-  /// secara rekursif agar semua cast downstream ke `Map<String, dynamic>?` aman.
-  static dynamic _toStringMap(dynamic value) {
-    if (value is Map) {
-      return Map<String, dynamic>.fromEntries(
-        value.entries.map((e) => MapEntry(e.key.toString(), _toStringMap(e.value))),
-      );
-    }
-    if (value is List) {
-      return value.map(_toStringMap).toList();
-    }
-    return value;
-  }
-
   static dynamic _handleResponse(http.Response response) {
     try {
-      final jsonBody = _toStringMap(jsonDecode(response.body)) as Map<String, dynamic>;
+      final jsonBody = toStringKeyed(jsonDecode(response.body)) as Map<String, dynamic>;
       final bool success = jsonBody['success'] ?? false;
 
       if (success) {
-        return jsonBody['data'];
+        return toStringKeyed(jsonBody['data']);
       } else {
         final error = jsonBody['error'] as Map<String, dynamic>?;
         final code = error?['code']?.toString() ?? 'ERROR';

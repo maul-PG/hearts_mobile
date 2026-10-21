@@ -26,6 +26,11 @@ class CatalogProvider with ChangeNotifier {
   double? _userLat;
   double? _userLng;
 
+  // Live search state — dipakai SearchScreen, terpisah dari filter katalog utama
+  List<Map<String, dynamic>> _searchResults = [];
+  bool _isSearching = false;
+  String _searchQuery = '';
+
   Timer? _debounceTimer;
 
   // Getters
@@ -39,6 +44,13 @@ class CatalogProvider with ChangeNotifier {
   String get selectedCategory => _selectedCategory;
   String get selectedSize => _selectedSize;
   String get selectedSort => _selectedSort;
+
+  // --- Live search (SearchScreen) ---
+
+  /// Hasil pencarian live, terpisah dari katalog utama di Explore.
+  List<Map<String, dynamic>> get searchResults => _searchResults;
+  bool get isSearching => _isSearching;
+  String get searchQuery => _searchQuery;
 
   /// Returns current server-synchronized UTC time
   DateTime get currentServerTimeUtc {
@@ -216,6 +228,58 @@ class CatalogProvider with ChangeNotifier {
   void selectSearchHistory(String keyword) {
     _searchKeyword = keyword.trim();
     loadCatalog();
+  }
+
+  /// Jalankan pencarian live tanpa mengganggu filter katalog di Explore.
+  void runSearch(String query) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () async {
+      final q = query.trim();
+      _searchQuery = q;
+      if (q.isEmpty) {
+        _searchResults = [];
+        _isSearching = false;
+        notifyListeners();
+        return;
+      }
+      _isSearching = true;
+      notifyListeners();
+      try {
+        final data = await ApiService.get(
+          ApiConstants.products,
+          queryParams: {'search': q},
+        ) as Map<String, dynamic>?;
+        if (data != null && data['products'] != null) {
+          _searchResults = (data['products'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        } else {
+          _searchResults = [];
+        }
+      } catch (_) {
+        _searchResults = [];
+      } finally {
+        _isSearching = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  /// Reset hasil pencarian live.
+  void clearSearch() {
+    _debounceTimer?.cancel();
+    _searchQuery = '';
+    _searchResults = [];
+    _isSearching = false;
+    notifyListeners();
+  }
+
+  /// Simpan query ke riwayat pencarian.
+  void recordSearchHistory(String keyword) {
+    final q = keyword.trim();
+    if (q.isEmpty) return;
+    HiveService.addSearchHistory(q);
+    notifyListeners();
   }
 
   void setCategory(String category) {

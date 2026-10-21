@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/map_utils.dart';
 
 /// Interactive Courier Tracking Sheet (FR-65)
 class CourierTrackingSheet extends StatefulWidget {
@@ -39,7 +40,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
     final String status = order['status'] ?? 'SHIPPED';
     final String courierName = order['courierName'] ?? 'JNE Express';
     final String trackingNumber = order['trackingNumber'] ?? 'JNE-HEARTS-EXP';
-    final Map<String, dynamic>? address = order['shippingAddress'] as Map<String, dynamic>?;
+    final Map<String, dynamic>? address = asStringMapOrNull(order['shippingAddress']);
 
     // Parse shipped / creation time
     DateTime shippedDate = DateTime.tryParse(order['shippedAt']?.toString() ?? '') ??
