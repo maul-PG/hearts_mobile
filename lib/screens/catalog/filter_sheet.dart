@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/catalog_categories.dart';
+import '../../core/constants/product_sizes.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Hasil draft filter katalog.
@@ -34,6 +36,9 @@ class CatalogFilterDraft {
 Future<CatalogFilterDraft?> showCatalogFilterSheet(
   BuildContext context, {
   required CatalogFilterDraft initial,
+  required List<ProductSizeGroup> sizeGroups,
+  required Map<String, List<String>> sizeOptionsByCategory,
+  required Map<String, String> categorySizeGroup,
   bool locationAvailable = false,
 }) {
   return showModalBottomSheet<CatalogFilterDraft>(
@@ -42,6 +47,9 @@ Future<CatalogFilterDraft?> showCatalogFilterSheet(
     isScrollControlled: true,
     builder: (ctx) => _CatalogFilterSheet(
       initial: initial,
+      sizeGroups: sizeGroups,
+      sizeOptionsByCategory: sizeOptionsByCategory,
+      categorySizeGroup: categorySizeGroup,
       locationAvailable: locationAvailable,
     ),
   );
@@ -50,10 +58,16 @@ Future<CatalogFilterDraft?> showCatalogFilterSheet(
 class _CatalogFilterSheet extends StatefulWidget {
   const _CatalogFilterSheet({
     required this.initial,
+    required this.sizeGroups,
+    required this.sizeOptionsByCategory,
+    required this.categorySizeGroup,
     required this.locationAvailable,
   });
 
   final CatalogFilterDraft initial;
+  final List<ProductSizeGroup> sizeGroups;
+  final Map<String, List<String>> sizeOptionsByCategory;
+  final Map<String, String> categorySizeGroup;
   final bool locationAvailable;
 
   @override
@@ -64,17 +78,7 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
   late String _category = widget.initial.category;
   late String _size = widget.initial.size;
   late String _sort = widget.initial.sort;
-
-  static const List<String> _categories = [
-    'All',
-    'Tops',
-    'Outerwear',
-    'Pants',
-    'Footwear',
-    'Archive',
-  ];
-
-  static const List<String> _sizes = ['All', 'S', 'M', 'L', 'XL'];
+  late String _sizeGroupKey = _initialSizeGroupKey();
 
   static const List<Map<String, String>> _sortOptions = [
     {'label': 'Terbaru', 'value': 'latest'},
@@ -82,8 +86,76 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
     {'label': 'Terdekat (LBS)', 'value': 'nearest'},
   ];
 
+  String _initialSizeGroupKey() {
+    final categoryGroup = widget.categorySizeGroup[widget.initial.category];
+    if (categoryGroup != null) return categoryGroup;
+
+    if (widget.initial.size != 'All') {
+      for (final group in widget.sizeGroups) {
+        if (group.sizes.contains(widget.initial.size)) return group.key;
+      }
+    }
+
+    return widget.sizeGroups.isNotEmpty ? widget.sizeGroups.first.key : 'APPAREL';
+  }
+
+  List<String> _sizesForGroup(String key) {
+    for (final group in widget.sizeGroups) {
+      if (group.key == key) return group.sizes;
+    }
+    return const [];
+  }
+
+  List<String> get _availableSizes {
+    if (_category != 'All') {
+      final options = widget.sizeOptionsByCategory[_category];
+      if (options != null && options.isNotEmpty) return options;
+      return _sizesForGroup(widget.categorySizeGroup[_category] ?? '');
+    }
+    return _sizesForGroup(_sizeGroupKey);
+  }
+
+  String get _activeGroupLabel {
+    for (final group in widget.sizeGroups) {
+      if (group.key == _sizeGroupKey) return group.label;
+    }
+    return 'Ukuran';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_size != 'All' && !_availableSizes.contains(_size)) {
+      _size = 'All';
+    }
+  }
+
+  void _selectCategory(String category) {
+    setState(() {
+      _category = category;
+      final groupKey = widget.categorySizeGroup[category];
+      if (groupKey != null) {
+        _sizeGroupKey = groupKey;
+      }
+      if (_size != 'All' && !_availableSizes.contains(_size)) {
+        _size = 'All';
+      }
+    });
+  }
+
+  void _selectSizeGroup(String key) {
+    setState(() {
+      _sizeGroupKey = key;
+      if (_size != 'All' && !_sizesForGroup(key).contains(_size)) {
+        _size = 'All';
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sizeOptions = _availableSizes;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       decoration: const BoxDecoration(
@@ -124,30 +196,56 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
-                children: _categories.map((cat) {
+                children: kCatalogCategories.map((cat) {
                   return ChoiceChip(
-                    label: Text(cat),
-                    selected: _category == cat,
-                    onSelected: (_) => setState(() => _category = cat),
+                    label: Text(cat.label),
+                    selected: _category == cat.value,
+                    onSelected: (_) => _selectCategory(cat.value),
                   );
                 }).toList(),
               ),
+              if (_category == 'All') ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Jenis Ukuran:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: widget.sizeGroups.map((group) {
+                    return ChoiceChip(
+                      label: Text(group.label),
+                      selected: _sizeGroupKey == group.key,
+                      onSelected: (_) => _selectSizeGroup(group.key),
+                    );
+                  }).toList(),
+                ),
+              ],
               const SizedBox(height: 12),
-              const Text(
-                'Ukuran:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary),
+              Text(
+                _category == 'All' ? 'Ukuran ($_activeGroupLabel):' : 'Ukuran:',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary),
               ),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
-                children: _sizes.map((s) {
-                  return ChoiceChip(
-                    label: Text(s),
-                    selected: _size == s,
-                    onSelected: (_) => setState(() => _size = s),
-                  );
-                }).toList(),
+                children: [
+                  ChoiceChip(
+                    label: const Text('Semua Ukuran'),
+                    selected: _size == 'All',
+                    onSelected: (_) => setState(() => _size = 'All'),
+                  ),
+                  ...sizeOptions.map(
+                    (size) => ChoiceChip(
+                      label: Text(size),
+                      selected: _size == size,
+                      onSelected: (_) => setState(() => _size = size),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               const Text(
@@ -183,6 +281,9 @@ class _CatalogFilterSheetState extends State<_CatalogFilterSheet> {
                           _category = 'All';
                           _size = 'All';
                           _sort = 'latest';
+                          _sizeGroupKey = widget.sizeGroups.isNotEmpty
+                              ? widget.sizeGroups.first.key
+                              : 'APPAREL';
                         });
                       },
                       style: TextButton.styleFrom(

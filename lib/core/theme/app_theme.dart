@@ -139,6 +139,27 @@ class AppTheme {
         selectedLabelStyle: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
         unselectedLabelStyle: textTheme.labelSmall,
       ),
+
+      // Chip gaya pill editorial: garis tipis, tanpa centang, tanpa warna
+      // bawaan Material 3 (abu-abu) yang tidak sesuai brand.
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.neutral,
+        selectedColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.border, width: 1),
+        labelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.neutral,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.full)),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        showCheckmark: false,
+      ),
     );
   }
 

@@ -2,16 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/cart_wishlist_provider.dart';
-import '../../providers/notification_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../catalog/cart_sheet.dart';
-import '../catalog/notification_center_screen.dart';
-import '../catalog/wishlist_sheet.dart';
 
 /// Troli Keranjang — tempat utama belanjaan yang mau dibeli.
 ///
-/// Di sini hanya ada keranjang. Aksi pendukung (pesan, lov/wishlist,
-/// notifikasi) tersedia sebagai ikon di kanan AppBar.
+/// Di sini hanya ada keranjang. Wishlist dan notifikasi sudah jadi tab
+/// sendiri di bottom navigation.
 class MessagesOrdersScreen extends StatefulWidget {
   const MessagesOrdersScreen({super.key});
 
@@ -34,49 +31,6 @@ class _MessagesOrdersScreenState extends State<MessagesOrdersScreen> {
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         title: const AppBarTitle('Troli Keranjang'),
-        actions: [
-          // Wishlist / Lov (tanpa warna, tanpa badge angka)
-          IconButton(
-            key: const Key('btn_wishlist_header'),
-            tooltip: 'Wishlist',
-            icon: const Icon(Icons.favorite_border_rounded, size: 22),
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => const WishlistSheet(embedded: false),
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-
-          // Notifikasi
-          Consumer<NotificationProvider>(
-            builder: (context, notif, _) {
-              final unread = notif.unreadCount;
-              return IconButton(
-                key: const Key('btn_notification_center_header'),
-                tooltip: 'Pusat Notifikasi',
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text('$unread'),
-                  backgroundColor: AppColors.tertiary,
-                  child: const Icon(Icons.notifications_outlined, size: 22),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationCenterScreen(),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: const CartSheet(embedded: true),
     );

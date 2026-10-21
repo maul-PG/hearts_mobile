@@ -1,22 +1,21 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/api_constants.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/utils/currency_converter.dart';
-import '../../providers/cart_wishlist_provider.dart';
+import '../../core/utils/search_suggestions.dart';
 import '../../providers/catalog_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/preloved_product_grid.dart';
 import 'filter_sheet.dart';
-import 'product_detail_screen.dart';
 
 /// Halaman pencarian dedicated.
 ///
-/// Berisi riwayat pencarian (bisa dihapus per item maupun semua) dan
-/// rekomendasi produk saat belum ada query. Hasil pencarian live tampil
-/// di bawah input.
+/// Tiga kondisi tampilan:
+/// 1. Query kosong — riwayat pencarian (bisa dihapus per item maupun semua).
+/// 2. Sedang mengetik — rekomendasi pencarian (saran dari katalog, riwayat,
+///    dan istilah populer) yang menggantikan riwayat.
+/// 3. Query sudah disubmit — hasil pencarian beserta filter khusus halaman.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -28,6 +27,10 @@ class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   List<String> _history = const [];
+
+  /// Query yang sudah disubmit user. Null berarti belum ada pencarian yang
+  /// dijalankan, jadi halaman menampilkan riwayat atau rekomendasi.
+  String? _submittedQuery;
 
   @override
   void initState() {
@@ -62,13 +65,33 @@ class _SearchScreenState extends State<SearchScreen> {
     _reloadHistory();
   }
 
-  void _applyTerm(String term) {
-    _controller.text = term;
-    _controller.selection = TextSelection.collapsed(offset: term.length);
+  /// Jalankan pencarian: simpan ke riwayat, query backend, dan tampilkan hasil.
+  void _submitQuery(String value) {
+    final query = value.trim();
+    if (query.isEmpty) return;
+    _controller.text = query;
+    _controller.selection = TextSelection.collapsed(offset: query.length);
+    setState(() {
+      _submittedQuery = query;
+    });
     final catalog = context.read<CatalogProvider>();
-    catalog.recordSearchHistory(term);
-    catalog.runSearch(term);
-    setState(() {});
+    catalog.recordSearchHistory(query);
+    catalog.runSearch(query);
+    _focusNode.unfocus();
+  }
+
+  /// Bersihkan input dan kembali ke tampilan riwayat.
+  void _clearInput() {
+    _controller.clear();
+    setState(() {
+      _submittedQuery = null;
+    });
+    final catalog = context.read<CatalogProvider>();
+    catalog.clearSearch();
+    if (catalog.hasSearchFilters) {
+      catalog.runSearch('');
+    }
+    _focusNode.requestFocus();
   }
 
   /// Buka sheet filter khusus pencarian dan terapkan hasilnya.
@@ -81,6 +104,9 @@ class _SearchScreenState extends State<SearchScreen> {
         size: catalog.searchSize,
         sort: catalog.searchSort,
       ),
+      sizeGroups: catalog.sizeGroups,
+      sizeOptionsByCategory: catalog.sizeOptionsByCategory,
+      categorySizeGroup: catalog.categorySizeGroup,
       locationAvailable: catalog.hasUserLocation,
     );
     if (draft == null || !mounted) return;
@@ -154,8 +180,9 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogProvider>();
-    final hasQuery = catalog.searchQuery.isNotEmpty;
-    final showResults = hasQuery || catalog.hasSearchFilters;
+    final typedQuery = _controller.text.trim();
+    final showResults = _submittedQuery != null || catalog.hasSearchFilters;
+    final showSuggestions = !showResults && typedQuery.length >= kMinSuggestionQueryLength;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -164,40 +191,40 @@ class _SearchScreenState extends State<SearchScreen> {
           icon: const Icon(Icons.arrow_back_rounded, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
-        titleSpacing: 0,
-        title: TextField(
-          key: const Key('input_search_page'),
-          controller: _controller,
-          focusNode: _focusNode,
-          textInputAction: TextInputAction.search,
-          onChanged: (val) {
-            context.read<CatalogProvider>().runSearch(val);
-            setState(() {});
-          },
-          onSubmitted: (val) {
-            context.read<CatalogProvider>().recordSearchHistory(val);
-          },
-          decoration: InputDecoration(
-            hintText: 'Cari busana, brand, atau kategori...',
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-            suffixIcon: _controller.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () {
-                      _controller.clear();
-                      final provider = context.read<CatalogProvider>();
-                      provider.clearSearch();
-                      if (provider.hasSearchFilters) {
-                        provider.runSearch('');
-                      }
-                      setState(() {});
-                    },
-                  )
-                : null,
+        titleSpacing: 4,
+        title: SizedBox(
+          height: 40,
+          child: TextField(
+            key: const Key('input_search_page'),
+            controller: _controller,
+            focusNode: _focusNode,
+            textInputAction: TextInputAction.search,
+            textAlignVertical: TextAlignVertical.center,
+            style: const TextStyle(fontSize: 14, color: AppColors.primary),
+            onChanged: (_) {
+              // Ketikan baru memunculkan rekomendasi; hasil muncul setelah submit.
+              setState(() {});
+            },
+            onSubmitted: _submitQuery,
+            decoration: InputDecoration(
+              hintText: 'Cari busana, brand, atau kategori...',
+              hintStyle: const TextStyle(fontSize: 13, color: AppColors.secondary),
+              hintMaxLines: 1,
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.neutral,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              suffixIcon: _controller.text.isNotEmpty
+                  ? IconButton(
+                      key: const Key('btn_clear_search_input'),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                      onPressed: _clearInput,
+                    )
+                  : null,
+            ),
           ),
         ),
         actions: [
@@ -239,19 +266,18 @@ class _SearchScreenState extends State<SearchScreen> {
           Expanded(
             child: showResults
                 ? _buildResults(context, catalog)
-                : _buildIdle(context, catalog),
+                : showSuggestions
+                    ? _buildSuggestions(context, catalog, typedQuery)
+                    : _buildHistory(context),
           ),
         ],
       ),
     );
   }
 
-  // --- Riwayat + rekomendasi ---
+  // --- Riwayat pencarian ---
 
-  Widget _buildIdle(BuildContext context, CatalogProvider catalog) {
-    final cartWishlist = context.watch<CartWishlistProvider>();
-    final recommendations = catalog.products;
-
+  Widget _buildHistory(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
@@ -317,140 +343,116 @@ class _SearchScreenState extends State<SearchScreen> {
                 tooltip: 'Hapus',
                 onPressed: () => _deleteTerm(term),
               ),
-              onTap: () => _applyTerm(term),
+              onTap: () => _submitQuery(term),
             ),
           ),
-
-        if (recommendations.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text(
-              'Rekomendasi Untukmu',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w400,
-                fontFamily: 'PlayfairDisplay',
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-          GridView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.62,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: recommendations.length,
-            itemBuilder: (context, index) {
-              final p = recommendations[index];
-              final pid = p['id'] ?? '';
-              final isWish = cartWishlist.isWishlisted(pid);
-              final imageUrl = ApiConstants.resolveImageUrl(p['imageUrl']);
-              final double priceIdr = (p['priceIdr'] as num?)?.toDouble() ?? 0.0;
-              final String condition = p['conditionRating'] ?? '';
-              final String title = p['title'] ?? '';
-
-              return GestureDetector(
-                key: Key('search_recommendation_$index'),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
-                  );
-                },
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.neutral,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
-                              child: CachedNetworkImage(
-                                imageUrl: imageUrl,
-                                width: double.infinity,
-                                height: double.infinity,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image)),
-                              ),
-                            ),
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: GestureDetector(
-                                onTap: () => cartWishlist.toggleWishlist(p),
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.neutral.withValues(alpha: 0.85),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    isWish ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    size: 15,
-                                    color: isWish ? AppColors.tertiary : AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              condition,
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              title,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              CurrencyConverter.format(
-                                priceIdr,
-                                currency: catalog.selectedCurrency,
-                                fxRates: catalog.fxRates,
-                              ),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
       ],
+    );
+  }
+
+  // --- Rekomendasi pencarian ---
+
+  Widget _buildSuggestions(BuildContext context, CatalogProvider catalog, String typedQuery) {
+    final suggestions = buildSearchSuggestions(
+      catalog.products,
+      query: typedQuery,
+      history: _history,
+    );
+
+    if (suggestions.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.search_off_rounded, size: 40, color: AppColors.border),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Tidak ada rekomendasi untuk "$typedQuery".',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyMuted,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            'Rekomendasi Pencarian',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w400,
+              fontFamily: 'PlayfairDisplay',
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        ...suggestions.asMap().entries.map(
+          (entry) => _buildSuggestionTile(entry.key, entry.value, typedQuery),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSuggestionTile(int index, SearchSuggestion suggestion, String typedQuery) {
+    final query = typedQuery.toLowerCase();
+    final text = suggestion.text;
+    final matchIndex = text.toLowerCase().indexOf(query);
+
+    final TextStyle baseStyle = const TextStyle(fontSize: 13, color: AppColors.primary);
+    final TextStyle matchStyle = const TextStyle(
+      fontSize: 13,
+      color: AppColors.primary,
+      fontWeight: FontWeight.w700,
+    );
+
+    final Widget label = matchIndex >= 0
+        ? RichText(
+            text: TextSpan(
+              children: [
+                TextSpan(text: text.substring(0, matchIndex), style: baseStyle),
+                TextSpan(
+                  text: text.substring(matchIndex, matchIndex + query.length),
+                  style: matchStyle,
+                ),
+                TextSpan(text: text.substring(matchIndex + query.length), style: baseStyle),
+              ],
+            ),
+          )
+        : Text(text, style: baseStyle);
+
+    return ListTile(
+      key: Key('search_suggestion_$index'),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+      leading: const Icon(Icons.north_west_rounded, size: 16, color: AppColors.secondary),
+      title: label,
+      trailing: Text(
+        suggestion.type.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.6,
+          color: AppColors.secondary,
+        ),
+      ),
+      onTap: () => _submitQuery(suggestion.text),
     );
   }
 
   // --- Hasil pencarian ---
 
   Widget _buildResults(BuildContext context, CatalogProvider catalog) {
-    if (catalog.isSearching) {
+    // Hasil belum sinkron dengan query yang disubmit (runSearch di-debounce).
+    final isPending = _submittedQuery != null && catalog.searchQuery != _submittedQuery;
+    if (catalog.isSearching || isPending) {
       return const Center(child: BrandedLoader(label: 'Mencari busana'));
     }
 
@@ -494,89 +496,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ),
-        GridView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 0.62,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: results.length,
-          itemBuilder: (context, index) {
-            final p = results[index];
-            final imageUrl = ApiConstants.resolveImageUrl(p['imageUrl']);
-            final double priceIdr = (p['priceIdr'] as num?)?.toDouble() ?? 0.0;
-            final String condition = p['conditionRating'] ?? '';
-            final String title = p['title'] ?? '';
-
-            return GestureDetector(
-              key: Key('search_result_$index'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
-                );
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.neutral,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
-                        child: CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => const Center(child: Icon(Icons.broken_image)),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            condition,
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.secondary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            title,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            CurrencyConverter.format(
-                              priceIdr,
-                              currency: catalog.selectedCurrency,
-                              fxRates: catalog.fxRates,
-                            ),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'monospace'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+        PrelovedProductGrid(products: results),
       ],
     );
   }

@@ -4,10 +4,10 @@ import '../screens/hub/hub_feature_pages.dart';
 import 'hub_feature_card.dart';
 import 'hub_icons.dart';
 
-/// Baris horizontal "Fitur Unik" — pintasan ke 4 fitur specially Thrift Hub.
+/// Baris fitur unik Thrift Hub (Peta, Shake, AI Stylist, Thrift Catch).
 ///
-/// Dipakai di Explore (di bawah Timed Drops) sebagai cara cepat mencapai
-/// Peta, Shake, AI Stylist, dan Thrift Catch.
+/// Empat fitur ditata dalam kolom sama besar supaya tidak ada kartu yang
+/// terpotong di tepi layar, dan tanpa teks penjelasan.
 class HubFeatureRow extends StatelessWidget {
   const HubFeatureRow({super.key, this.title = 'Fitur Unik'});
 
@@ -17,25 +17,21 @@ class HubFeatureRow extends StatelessWidget {
     _HubFeature(
       icon: HubIconKind.compass,
       title: 'Peta',
-      subtitle: 'Penjual terdekat',
       builder: _buildLbsMap,
     ),
     _HubFeature(
       icon: HubIconKind.shake,
       title: 'Shake',
-      subtitle: 'Putar roda rahasia',
       builder: _buildShakeRoulette,
     ),
     _HubFeature(
       icon: HubIconKind.hanger,
       title: 'AI Stylist',
-      subtitle: 'Padu-padan pilihan',
       builder: _buildAiStylist,
     ),
     _HubFeature(
       icon: HubIconKind.gem,
       title: 'Thrift Catch',
-      subtitle: 'Buka mystery vault',
       builder: _buildThriftCatch,
     ),
   ];
@@ -51,7 +47,7 @@ class HubFeatureRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: Text(
             title,
             style: const TextStyle(
@@ -62,27 +58,28 @@ class HubFeatureRow extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
-          height: 138,
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            scrollDirection: Axis.horizontal,
-            itemCount: _features.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final feature = _features[index];
-              return HubFeatureCard(
-                icon: feature.icon,
-                title: feature.title,
-                subtitle: feature.subtitle,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: feature.builder),
-                  );
-                },
-              );
-            },
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < _features.length; index++) ...[
+                if (index > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: HubFeatureCard(
+                    icon: _features[index].icon,
+                    title: _features[index].title,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: _features[index].builder),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -95,12 +92,10 @@ class _HubFeature {
   const _HubFeature({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.builder,
   });
 
   final HubIconKind icon;
   final String title;
-  final String subtitle;
   final WidgetBuilder builder;
 }
