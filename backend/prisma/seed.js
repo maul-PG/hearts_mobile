@@ -2,8 +2,59 @@ const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { calculateBlockHash, createGenesisBlockData } = require('../src/utils/blockchain.util');
+const { normalizeSizeForCategory } = require('../src/constants/productSizes');
+const { vestiaireCatalog } = require('./data/vestiaireCatalog');
 
 const prisma = new PrismaClient();
+
+const USD_TO_IDR = 15625;
+const VESTIAIRE_CONDITIONS = ['Mint 99%', 'Used - Very Good', 'Used - Good', 'Like New'];
+
+function toTitleCase(value) {
+  return value
+    .split(' ')
+    .map((word) => (word.length > 1 ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : word))
+    .join(' ');
+}
+
+function categorizeVestiaireProduct(name) {
+  const normalized = name.toLowerCase();
+  if (/(trainers|sneakers|boots|shoes)/.test(normalized)) return 'Footwear';
+  if (/(handbag|crossbody bag|mini bag|clutch|\bbag\b)/.test(normalized)) return 'Bags';
+  if (/(earrings|scarf|necklace|bracelet|\bring\b)/.test(normalized)) return 'Accessories';
+  if (/(dress|skirt)/.test(normalized)) return 'Dresses';
+  if (/(trousers|jeans|leggings|pants)/.test(normalized)) return 'Pants';
+  if (/(coat|jacket|blazer|trench|suit)/.test(normalized)) return 'Outerwear';
+  return 'Tops';
+}
+
+function buildVestiaireProducts(sellers) {
+  return vestiaireCatalog.map((item, index) => {
+    const brand = toTitleCase(item.brand);
+    const category = categorizeVestiaireProduct(item.name);
+    const conditionRating = VESTIAIRE_CONDITIONS[index % VESTIAIRE_CONDITIONS.length];
+    const isJakartaSeller = index % 2 === 0;
+    const size = normalizeSizeForCategory(item.size, category);
+    const imagePath = `/uploads/vestiaire/${item.file}`;
+
+    return {
+      title: `${item.color} ${brand} ${item.name}`,
+      description: `${item.color} ${item.name.toLowerCase()} by ${brand}. ${conditionRating} condition, size ${size}. Curated vintage piece sourced from our international archive partner.`,
+      category,
+      size,
+      conditionRating,
+      priceIdr: Math.round((item.priceUsd * USD_TO_IDR) / 1000) * 1000,
+      imageUrl: imagePath,
+      imageUrls: [imagePath],
+      styleTags: [brand, 'Vintage', item.color, category],
+      isTimedDrop: false,
+      dropTimeUtc: null,
+      latitude: isJakartaSeller ? -6.2432 : 51.5074,
+      longitude: isJakartaSeller ? 106.7978 : -0.1278,
+      sellerId: isJakartaSeller ? sellers.seller1.id : sellers.curatorLondon.id,
+    };
+  });
+}
 
 async function main() {
   console.log('🌱 Starting idempotent database seed for Hearts Collective...');
@@ -101,8 +152,9 @@ async function main() {
 
   console.log(`✅ Created users: ${seller1.username}, ${buyer1.username}, ${curatorLondon.username}`);
 
-  // 4. Seed 5 Regular Products (AVAILABLE) with Genesis Block #0
-  console.log('👕 Seeding 5 regular products with Genesis Block #0...');
+  // 4. Seed Regular Products (AVAILABLE) with Genesis Block #0
+  const vestiaireProductsData = buildVestiaireProducts({ seller1, curatorLondon });
+  console.log(`👕 Seeding ${5 + vestiaireProductsData.length} regular products with Genesis Block #0...`);
   const regularProductsData = [
     {
       title: 'Vintage 1996 Nirvana In Utero Tour Tee',
@@ -179,12 +231,30 @@ async function main() {
       longitude: -0.1278,
       sellerId: curatorLondon.id,
     },
+    {
+      title: 'Woolrich Wool Blend Overcoat Black',
+      description: 'Classic heavy wool blend overcoat in jet black. Structured shoulders with clean lapels and a relaxed straight silhouette. Ideal for layering in transitional weather.',
+      category: 'Outerwear',
+      size: 'M',
+      conditionRating: 'Used - Very Good',
+      priceIdr: 1850000.00,
+      imageUrl: '/uploads/vestiaire/black-wool-woolrich-coat-72628941-1_2.jpg',
+      imageUrls: ['/uploads/vestiaire/black-wool-woolrich-coat-72628941-1_2.jpg'],
+      styleTags: ['Wool', 'Overcoat', 'Minimalist', 'Winter'],
+      isTimedDrop: false,
+      dropTimeUtc: null,
+      latitude: -6.2432,
+      longitude: 106.7978,
+      sellerId: seller1.id,
+    },
+    ...vestiaireProductsData,
   ];
 
   for (const item of regularProductsData) {
     const product = await prisma.product.create({
       data: {
         ...item,
+        size: normalizeSizeForCategory(item.size, item.category),
         status: 'AVAILABLE',
       },
     });
@@ -211,7 +281,7 @@ async function main() {
       title: 'Helmut Lang 1999 Astro Biker Jacket (Exclusive Drop)',
       description: 'The definitive grail of 90s minimalism. Features collar strap with bonded wire reinforcement and internal bondage backpack straps.',
       category: 'Archive',
-      size: 'M',
+      size: normalizeSizeForCategory('M', 'Archive'),
       conditionRating: 'Mint 99%',
       priceIdr: 6200000.00,
       imageUrl: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800',
@@ -241,7 +311,7 @@ async function main() {
       title: 'Vintage Stussy 1989 Crown Logo Hoodie',
       description: 'Original late 80s Laguna Beach heavyweight cotton weave. Intact drawstrings and flawless puff-print graphic.',
       category: 'Tops',
-      size: 'L',
+      size: normalizeSizeForCategory('L', 'Tops'),
       conditionRating: 'Used - Very Good',
       priceIdr: 1100000.00,
       imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=800',
@@ -271,7 +341,7 @@ async function main() {
       title: 'Vintage 1994 Pink Floyd The Division Bell Tee',
       description: 'Original 1994 tour tee purchased from Archie Vintage and now relisted through Hearts Collective One-Click Relist.',
       category: 'Tops',
-      size: 'L',
+      size: normalizeSizeForCategory('L', 'Tops'),
       conditionRating: 'Used - Very Good',
       priceIdr: 1050000.00, // New relisted price
       imageUrl: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=800',

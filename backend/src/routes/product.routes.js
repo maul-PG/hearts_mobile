@@ -8,6 +8,7 @@ const upload = require('../middlewares/upload.middleware');
 const { calculateDistanceKm } = require('../utils/haversine.util');
 const { createGenesisBlockData } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
+const { isValidSizeForCategory } = require('../constants/productSizes');
 
 const router = express.Router();
 
@@ -60,11 +61,16 @@ router.get('/', async (req, res) => {
     }
 
     if (search && search.trim() !== '') {
-      where.OR = [
-        { title: { contains: search.trim(), mode: 'insensitive' } },
-        { description: { contains: search.trim(), mode: 'insensitive' } },
-        { styleTags: { has: search.trim() } },
-      ];
+      // Pencarian multi-kata: setiap kata WAJIB muncul (urutan bebas) di
+      // title / description / styleTags supaya hasil benar-benar "sesuai".
+      const tokens = search.trim().split(/\s+/).filter(Boolean);
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { title: { contains: token, mode: 'insensitive' } },
+          { description: { contains: token, mode: 'insensitive' } },
+          { styleTags: { has: token } },
+        ],
+      }));
     }
 
     let orderBy = { createdAt: 'desc' };
@@ -349,6 +355,15 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
 
     if (!title || !description || !category || !size || !conditionRating || !priceIdr) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Semua field produk wajib diisi.');
+    }
+
+    if (!isValidSizeForCategory(category, size)) {
+      return sendError(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        `Ukuran "${size}" tidak valid untuk kategori ${category}.`,
+      );
     }
 
     let parsedTags = [];

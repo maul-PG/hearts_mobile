@@ -1,6 +1,12 @@
 const express = require('express');
 const { sendSuccess, sendError } = require('../utils/response.util');
 const { SAFE_COD_SPOTS } = require('../constants/cod_spots');
+const {
+  SIZE_GROUPS_LIST,
+  SIZE_OPTIONS_BY_CATEGORY,
+  CATEGORY_SIZE_GROUP,
+  ALL_SIZES,
+} = require('../constants/productSizes');
 
 const router = express.Router();
 
@@ -66,6 +72,10 @@ router.get('/meta', async (req, res) => {
     return sendSuccess(res, {
       serverTimeUtc,
       fxRates,
+      sizeGroups: SIZE_GROUPS_LIST,
+      sizeOptionsByCategory: SIZE_OPTIONS_BY_CATEGORY,
+      categorySizeGroup: CATEGORY_SIZE_GROUP,
+      productSizes: ALL_SIZES,
       codSpots: SAFE_COD_SPOTS,
     });
   } catch (error) {

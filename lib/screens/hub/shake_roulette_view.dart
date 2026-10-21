@@ -97,7 +97,7 @@ class _Subtab2ShakeRouletteState extends State<Subtab2ShakeRoulette> with Single
       'title': 'Retro 1988 Low Runner OG',
       'brand': 'Track Archive Originals',
       'category': 'Footwear',
-      'size': '42 EUR',
+      'size': 'EU 42',
       'conditionRating': '9/10 Deadstock',
       'priceIdr': 2950000,
       'imageUrl': 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800',
