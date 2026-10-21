@@ -570,7 +570,275 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Curator & Verified Seller Badge (FR-43) & Aggregate Rating (FR-53)
+                  // 3. Timed Drop 4 Timezones Schedule (if applicable)
+                  if (isTimedDrop && dropTimeUtc != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDropLocked ? AppColors.muted : AppColors.neutral,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: isDropLocked ? AppColors.tertiary.withValues(alpha: 0.5) : AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded, size: 16, color: isDropLocked ? AppColors.tertiary : AppColors.primary),
+                                  const SizedBox(width: 6),
+                                  const Text('Jadwal Rilis', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                                ],
+                              ),
+                              if (isDropLocked)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(color: AppColors.tertiary, borderRadius: BorderRadius.circular(AppRadius.sm)),
+                                  child: const Text('Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            () {
+                              final tz = TimeConverter.formatIn4Timezones(dropTimeUtc);
+                              return '${tz['WIB']} • ${tz['WITA']} • ${tz['WIT']} • ${tz['London']}';
+                            }(),
+                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+
+                  // 4. Digital Garment Passport Card (3D Hologram Matrix4 + Reflective Foil Shader) (FR-24, FR-29, FR-31, FR-41, FR-55)
+                  Transform(
+                    alignment: FractionalOffset.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012) // 3D Perspective projection
+                      ..rotateX((_tiltY * 0.012).clamp(-0.25, 0.25)) // 3D Pitch tilt
+                      ..rotateY((-_tiltX * 0.012).clamp(-0.25, 0.25)), // 3D Roll tilt
+                    child: GestureDetector(
+                      onPanUpdate: (details) {
+                        // Gesture tilt fallback for emulator & desktop (FR-55)
+                        setState(() {
+                          _tiltX = (_tiltX + details.delta.dx * 0.25).clamp(-16.0, 16.0);
+                          _tiltY = (_tiltY + details.delta.dy * 0.25).clamp(-16.0, 16.0);
+                        });
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.neutral,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.4), width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 16,
+                              offset: Offset((-_tiltX * 0.5).clamp(-8.0, 8.0), (_tiltY * 0.5).clamp(-8.0, 8.0)),
+                            ),
+                          ],
+                        ),
+                        child: Stack(
+                          children: [
+                            // 3D Gyroscope Reflective Prismatic Foil Shader Layer (FR-55)
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment(-1.2 + (_tiltX / 8.0), -1.2 + (_tiltY / 8.0)),
+                                      end: Alignment(1.2 + (_tiltX / 8.0), 1.2 + (_tiltY / 8.0)),
+                                      colors: const [
+                                        Color(0x28E63946), // Ruby Red
+                                        Color(0x35F4A261), // Warm Gold
+                                        Color(0x282A9D8F), // Emerald / Peacock
+                                        Color(0x35457B9D), // Sapphire Blue
+                                        Color(0x288338EC), // Prismatic Violet
+                                        Color(0x28E63946), // Red Loop
+                                      ],
+                                      stops: const [0.0, 0.22, 0.45, 0.68, 0.88, 1.0],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Dynamic Specular Light Glare Beam (FR-55)
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment(-1.8 + (_tiltX / 5.0), -1.8 + (_tiltY / 5.0)),
+                                      end: Alignment(1.8 + (_tiltX / 5.0), 1.8 + (_tiltY / 5.0)),
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.0),
+                                        Colors.white.withValues(alpha: 0.28),
+                                        Colors.white.withValues(alpha: 0.0),
+                                      ],
+                                      stops: const [0.38, 0.50, 0.62],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Card Content
+                            Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.shield_outlined, size: 16, color: AppColors.primary),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Digital Garment Passport',
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                                          maxLines: 2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  // Hologram Security Seal Stamp (FR-55)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment(-_tiltX / 10.0, -_tiltY / 10.0),
+                                        end: Alignment(_tiltX / 10.0, _tiltY / 10.0),
+                                        colors: const [
+                                          Color(0xFFFFDF73),
+                                          Color(0xFF80E27E),
+                                          Color(0xFF81D4FA),
+                                          Color(0xFFCE93D8),
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.12),
+                                          blurRadius: 3,
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.verified_outlined, size: 11, color: Colors.black87),
+                                        SizedBox(width: 3),
+                                        Text(
+                                          '3D HOLO PASSPORT',
+                                          style: TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.black87,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+
+                              // Blocks Timeline
+                              if (_blockchainBlocks.isEmpty)
+                                const Text('Memuat riwayat blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
+                              else
+                                Column(
+                                  children: _blockchainBlocks.map((block) {
+                                    final int index = block['blockIndex'] ?? 0;
+                                    final String hash = block['currentHash'] ?? '';
+                                    final String prevHash = block['previousHash'] ?? '';
+                                    final double bPrice = (block['priceIdr'] as num?)?.toDouble() ?? 0.0;
+                                    final String bDate = block['timestamp'] != null
+                                        ? block['timestamp'].toString().substring(0, 10)
+                                        : '';
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.all(9),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                                        border: Border.all(color: AppColors.border),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  index == 0 ? 'Block #0 (Genesis)' : 'Block #$index (Ownership Transfer)',
+                                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              Text(bDate, style: const TextStyle(fontSize: 10, color: AppColors.secondary)),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            'Hash: ${hash.length > 20 ? '${hash.substring(0, 10)}...${hash.substring(hash.length - 8)}' : hash}',
+                                            style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppColors.primary),
+                                          ),
+                                          Text(
+                                            'Prev: ${prevHash.length > 20 ? '${prevHash.substring(0, 10)}...${prevHash.substring(prevHash.length - 8)}' : prevHash}',
+                                            style: const TextStyle(fontSize: 9, fontFamily: 'monospace', color: AppColors.secondary),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Nominal Blok: ${CurrencyConverter.format(bPrice)}',
+                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                key: const Key('btn_verify_chain'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 38),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                ),
+                                onPressed: _isVerifyingChain ? null : _verifyBlockchainChain,
+                                icon: _isVerifyingChain
+                                    ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.5))
+                                    : const Icon(Icons.check_circle_outline, size: 15),
+                                label: const Text('Verify Chain Authenticity (Audit SHA-256)', style: TextStyle(fontSize: 11)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+                  const SizedBox(height: 22),
+
+                  // Description (dengan "Baca selengkapnya")
+                  _buildDescription(description),
+                  const SizedBox(height: 22),
+
+                  // 5. Curator & Verified Seller Badge (FR-43) & Aggregate Rating (FR-53)
                   () {
                     final prod = asStringMap(_detailedProduct ?? widget.product);
                     final seller = asStringMapOrNull(prod['seller']);
@@ -728,58 +996,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ],
                     );
                   }(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
 
-                  // 3. Timed Drop 4 Timezones Schedule (if applicable)
-                  if (isTimedDrop && dropTimeUtc != null) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: isDropLocked ? AppColors.muted : AppColors.neutral,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: isDropLocked ? AppColors.tertiary.withValues(alpha: 0.5) : AppColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.schedule_rounded, size: 16, color: isDropLocked ? AppColors.tertiary : AppColors.primary),
-                                  const SizedBox(width: 6),
-                                  const Text('Jadwal Rilis', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                                ],
-                              ),
-                              if (isDropLocked)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: AppColors.tertiary, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                                  child: const Text('Terkunci', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral)),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            () {
-                              final tz = TimeConverter.formatIn4Timezones(dropTimeUtc);
-                              return '${tz['WIB']} • ${tz['WITA']} • ${tz['WIT']} • ${tz['London']}';
-                            }(),
-                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Description (dengan "Baca selengkapnya")
-                  _buildDescription(description),
-                  const SizedBox(height: 24),
-
-                  // 4. Ulasan Toko & Produk (FR-53: Two-Way C2C Review System)
+                  // 6. Ulasan Toko & Produk (FR-53: Two-Way C2C Review System)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
@@ -909,229 +1128,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
 
-              const SizedBox(height: 20),
-                  // 5. Digital Garment Passport Card (3D Hologram Matrix4 + Reflective Foil Shader) (FR-24, FR-29, FR-31, FR-41, FR-55)
-                  Transform(
-                    alignment: FractionalOffset.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012) // 3D Perspective projection
-                      ..rotateX((_tiltY * 0.012).clamp(-0.25, 0.25)) // 3D Pitch tilt
-                      ..rotateY((-_tiltX * 0.012).clamp(-0.25, 0.25)), // 3D Roll tilt
-                    child: GestureDetector(
-                      onPanUpdate: (details) {
-                        // Gesture tilt fallback for emulator & desktop (FR-55)
-                        setState(() {
-                          _tiltX = (_tiltX + details.delta.dx * 0.25).clamp(-16.0, 16.0);
-                          _tiltY = (_tiltY + details.delta.dy * 0.25).clamp(-16.0, 16.0);
-                        });
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: AppColors.neutral,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.4), width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 16,
-                              offset: Offset((-_tiltX * 0.5).clamp(-8.0, 8.0), (_tiltY * 0.5).clamp(-8.0, 8.0)),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          children: [
-                            // 3D Gyroscope Reflective Prismatic Foil Shader Layer (FR-55)
-                            Positioned.fill(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(AppRadius.md),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment(-1.2 + (_tiltX / 8.0), -1.2 + (_tiltY / 8.0)),
-                                      end: Alignment(1.2 + (_tiltX / 8.0), 1.2 + (_tiltY / 8.0)),
-                                      colors: const [
-                                        Color(0x28E63946), // Ruby Red
-                                        Color(0x35F4A261), // Warm Gold
-                                        Color(0x282A9D8F), // Emerald / Peacock
-                                        Color(0x35457B9D), // Sapphire Blue
-                                        Color(0x288338EC), // Prismatic Violet
-                                        Color(0x28E63946), // Red Loop
-                                      ],
-                                      stops: const [0.0, 0.22, 0.45, 0.68, 0.88, 1.0],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // Dynamic Specular Light Glare Beam (FR-55)
-                            Positioned.fill(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(AppRadius.md),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment(-1.8 + (_tiltX / 5.0), -1.8 + (_tiltY / 5.0)),
-                                      end: Alignment(1.8 + (_tiltX / 5.0), 1.8 + (_tiltY / 5.0)),
-                                      colors: [
-                                        Colors.white.withValues(alpha: 0.0),
-                                        Colors.white.withValues(alpha: 0.28),
-                                        Colors.white.withValues(alpha: 0.0),
-                                      ],
-                                      stops: const [0.38, 0.50, 0.62],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // Card Content
-                            Padding(
-                              padding: const EdgeInsets.all(18),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Expanded(
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.shield_outlined, size: 18, color: AppColors.primary),
-                                            SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                'Digital Garment Passport',
-                                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // Hologram Security Seal Stamp (FR-55)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment(-_tiltX / 10.0, -_tiltY / 10.0),
-                                            end: Alignment(_tiltX / 10.0, _tiltY / 10.0),
-                                            colors: const [
-                                              Color(0xFFFFDF73),
-                                              Color(0xFF80E27E),
-                                              Color(0xFF81D4FA),
-                                              Color(0xFFCE93D8),
-                                            ],
-                                          ),
-                                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.12),
-                                              blurRadius: 3,
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.verified_outlined, size: 11, color: Colors.black87),
-                                            SizedBox(width: 3),
-                                            Text(
-                                              '3D HOLO PASSPORT',
-                                              style: TextStyle(
-                                                fontSize: 8.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.black87,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Sertifikat keaslian dan riwayat kepemilikan yang dicatat deterministik pada hash chain (Hologram stiker bergerak dengan sensor kemiringan ponsel).',
-                                    style: TextStyle(fontSize: 11, color: AppColors.secondary, height: 1.3),
-                                  ),
-                                  const Divider(height: 24, color: AppColors.border),
-
-                              // Blocks Timeline
-                              if (_blockchainBlocks.isEmpty)
-                                const Text('Memuat riwayat blockchain...', style: TextStyle(fontSize: 12, color: AppColors.secondary))
-                              else
-                                Column(
-                                  children: _blockchainBlocks.map((block) {
-                                    final int index = block['blockIndex'] ?? 0;
-                                    final String hash = block['currentHash'] ?? '';
-                                    final String prevHash = block['previousHash'] ?? '';
-                                    final double bPrice = (block['priceIdr'] as num?)?.toDouble() ?? 0.0;
-                                    final String bDate = block['timestamp'] != null
-                                        ? block['timestamp'].toString().substring(0, 10)
-                                        : '';
-
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 10),
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.surface,
-                                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                                        border: Border.all(color: AppColors.border),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                index == 0 ? 'Block #0 (Genesis)' : 'Block #$index (Ownership Transfer)',
-                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                                              ),
-                                              Text(bDate, style: const TextStyle(fontSize: 10, color: AppColors.secondary)),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Hash: ${hash.length > 20 ? '${hash.substring(0, 10)}...${hash.substring(hash.length - 8)}' : hash}',
-                                            style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppColors.primary),
-                                          ),
-                                          Text(
-                                            'Prev: ${prevHash.length > 20 ? '${prevHash.substring(0, 10)}...${prevHash.substring(prevHash.length - 8)}' : prevHash}',
-                                            style: const TextStyle(fontSize: 9, fontFamily: 'monospace', color: AppColors.secondary),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'Nominal Blok: ${CurrencyConverter.format(bPrice)}',
-                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                key: const Key('btn_verify_chain'),
-                                style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 40)),
-                                onPressed: _isVerifyingChain ? null : _verifyBlockchainChain,
-                                icon: _isVerifyingChain
-                                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.5))
-                                    : const Icon(Icons.check_circle_outline, size: 16),
-                                label: const Text('Verify Chain Authenticity (Audit SHA-256)', style: TextStyle(fontSize: 12)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
                   const SizedBox(height: 80), // Reserve bottom bar space (antislop-layoutmobile)
                 ],
               ),
@@ -1214,21 +1210,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           key: const Key('btn_chat_seller'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             backgroundColor: AppColors.neutral,
                             foregroundColor: AppColors.secondary,
-                            side: const BorderSide(color: AppColors.border, width: 1),
+                            side: BorderSide(color: AppColors.secondary.withValues(alpha: 0.35), width: 1),
                           ),
                           onPressed: _openChatWithSeller,
-                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                          label: const Text('Chat', style: TextStyle(fontSize: 12)),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                          label: const Text('Chat', style: TextStyle(fontSize: 11)),
                         ),
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           key: const Key('btn_add_to_cart'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             backgroundColor: AppColors.neutral,
                             foregroundColor: AppColors.primary,
                             side: const BorderSide(color: AppColors.primary, width: 1.5),
@@ -1248,8 +1244,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     );
                                   }
                                 },
-                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                          label: const Text('+ Keranjang', style: TextStyle(fontSize: 12)),
+                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 17),
+                          label: const Text('Keranjang', style: TextStyle(fontSize: 11)),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1293,13 +1289,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                           builder: (_) => CheckoutSheet(product: _detailedProduct ?? widget.product),
                                         );
                                       },
-                            child: Text(
-                              _isSellerOnVacation
-                                  ? 'Toko Sedang Libur'
-                                  : isDropLocked
-                                      ? 'Ingatkan Saya'
-                                      : 'Beli via Hearts Pay',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _isSellerOnVacation
+                                    ? 'Toko Sedang Libur'
+                                    : isDropLocked
+                                        ? 'Ingatkan Saya'
+                                        : 'Beli via Hearts Pay',
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ),

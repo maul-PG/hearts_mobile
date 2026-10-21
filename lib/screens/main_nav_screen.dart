@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/hub_icons.dart';
 import '../widgets/offline_banner.dart';
 import 'catalog/explore_screen.dart';
-import 'chat/messages_orders_screen.dart';
+import 'feedback/pam_feedback_tab.dart';
 import 'hub/hub_screen.dart';
-import 'sell/sell_product_screen.dart';
 import 'profile/profile_screen.dart';
+import 'sell/sell_product_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -21,7 +22,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     const ExploreScreen(),
     const HubScreen(),
     const SellProductScreen(),
-    const MessagesOrdersScreen(),
+    const PamFeedbackTab(),
     const ProfileScreen(),
   ];
 
@@ -68,14 +69,14 @@ class _MainNavScreenState extends State<MainNavScreen> {
               label: 'Thrift Hub',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.add_box_outlined),
-              activeIcon: Icon(Icons.add_box),
+              icon: Icon(Icons.sell_outlined),
+              activeIcon: Icon(Icons.sell),
               label: 'Jual',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_cart_outlined),
-              activeIcon: Icon(Icons.shopping_cart),
-              label: 'Keranjang',
+              icon: HubIcon(HubIconKind.feedback, size: 22),
+              activeIcon: HubIcon(HubIconKind.feedback, size: 22),
+              label: 'Saran',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline),

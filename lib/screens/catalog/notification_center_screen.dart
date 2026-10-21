@@ -190,6 +190,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                                     fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800,
                                     color: AppColors.primary,
                                   ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (!item.isRead) ...[
@@ -213,17 +215,23 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                               color: AppColors.secondary,
                               height: 1.35,
                             ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                _formatRelativeTime(item.timestamp),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.secondary,
+                              Flexible(
+                                child: Text(
+                                  _formatRelativeTime(item.timestamp),
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.secondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (!item.isRead)
@@ -270,6 +278,8 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
             Text(
               'Pembaruan Transaksi, Tawaran & Promo',
               style: TextStyle(fontSize: 10, color: AppColors.secondary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -304,18 +314,26 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
           unselectedLabelColor: AppColors.secondary,
           indicatorColor: AppColors.primary,
           indicatorWeight: 2.5,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 6),
           labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
           tabs: [
             Tab(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Transaksi'),
+                  const Flexible(
+                    child: Text(
+                      'Transaksi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   if (notif.unreadTransactionsCount > 0) ...[
                     const SizedBox(width: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: const Color(0xFF1D9BF0),
                         borderRadius: BorderRadius.circular(AppRadius.full),
@@ -323,7 +341,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                       child: Text(
                         '${notif.unreadTransactionsCount}',
                         style: const TextStyle(
-                          fontSize: 9,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.neutral,
                         ),
@@ -336,12 +354,19 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
             Tab(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Tawaran & Chat'),
+                  const Flexible(
+                    child: Text(
+                      'Tawaran & Chat',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   if (notif.unreadOfferChatCount > 0) ...[
                     const SizedBox(width: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: const Color(0xFFD4AF37),
                         borderRadius: BorderRadius.circular(AppRadius.full),
@@ -349,7 +374,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                       child: Text(
                         '${notif.unreadOfferChatCount}',
                         style: const TextStyle(
-                          fontSize: 9,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.neutral,
                         ),
@@ -362,12 +387,19 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
             Tab(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Promo & Drop'),
+                  const Flexible(
+                    child: Text(
+                      'Promo & Drop',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   if (notif.unreadPromoDropCount > 0) ...[
                     const SizedBox(width: 5),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: AppColors.tertiary,
                         borderRadius: BorderRadius.circular(AppRadius.full),
@@ -375,7 +407,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen>
                       child: Text(
                         '${notif.unreadPromoDropCount}',
                         style: const TextStyle(
-                          fontSize: 9,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.neutral,
                         ),

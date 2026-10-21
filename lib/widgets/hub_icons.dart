@@ -7,9 +7,12 @@ import '../core/theme/app_theme.dart';
 /// Ikon digambar manual lewat [CustomPainter] supaya konsisten dengan
 /// identitas visual aplikasi: garis tipis monokrom, sudut membulat, dan
 /// bentuk yang terasa seperti thrift/arsip — bukan Material icon generik.
-enum HubIconKind { compass, shake, hanger, gem, messageLines }
+enum HubIconKind { compass, shake, hanger, gem, chat, feedback, tag }
 
-/// Ikon garis kustom. Ukuran default 24, warna mengikuti [AppColors.primary].
+/// Ikon garis kustom. Ukuran default 24.
+///
+/// Kalau [color] tidak diisi, warna diambil dari [IconTheme] sehingga ikon
+/// otomatis mengikuti state selected/unselected di dalam [BottomNavigationBar].
 class HubIcon extends StatelessWidget {
   const HubIcon(this.kind, {super.key, this.size = 24, this.color});
 
@@ -19,13 +22,14 @@ class HubIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = color ?? IconTheme.of(context).color ?? AppColors.primary;
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _HubIconPainter(
           kind: kind,
-          color: color ?? AppColors.primary,
+          color: effectiveColor,
         ),
       ),
     );
@@ -63,8 +67,12 @@ class _HubIconPainter extends CustomPainter {
         _paintHanger(canvas, stroke, fill);
       case HubIconKind.gem:
         _paintGem(canvas, stroke, fill);
-      case HubIconKind.messageLines:
-        _paintMessageLines(canvas, stroke);
+      case HubIconKind.chat:
+        _paintChat(canvas, stroke);
+      case HubIconKind.feedback:
+        _paintFeedback(canvas, stroke, fill);
+      case HubIconKind.tag:
+        _paintTag(canvas, stroke, fill);
     }
 
     canvas.restore();
@@ -161,11 +169,91 @@ class _HubIconPainter extends CustomPainter {
     _sparkle(canvas, const Offset(3.4, 16.6), 1.3, fill);
   }
 
-  /// Baris pesan sederhana untuk tombol "Pesan".
-  void _paintMessageLines(Canvas canvas, Paint stroke) {
-    canvas.drawLine(const Offset(4, 7.5), const Offset(20, 7.5), stroke);
-    canvas.drawLine(const Offset(4, 12), const Offset(16.5, 12), stroke);
-    canvas.drawLine(const Offset(4, 16.5), const Offset(12.5, 16.5), stroke);
+  /// Gelembung obrolan (speech bubble) untuk tombol chat.
+  void _paintChat(Canvas canvas, Paint stroke) {
+    final bubble = Path()
+      ..moveTo(4.4, 6.4)
+      ..quadraticBezierTo(4.4, 3.9, 7, 3.9)
+      ..lineTo(17, 3.9)
+      ..quadraticBezierTo(19.6, 3.9, 19.6, 6.4)
+      ..lineTo(19.6, 12.6)
+      ..quadraticBezierTo(19.6, 15.1, 17, 15.1)
+      ..lineTo(10.4, 15.1)
+      ..lineTo(6.2, 19.2)
+      ..lineTo(6.2, 15.1)
+      ..lineTo(7, 15.1)
+      ..quadraticBezierTo(4.4, 15.1, 4.4, 12.6)
+      ..close();
+    canvas.drawPath(bubble, stroke);
+  }
+
+  /// Gelembung obrolan berisi deretan bintang rating untuk "Saran & Kesan".
+  void _paintFeedback(Canvas canvas, Paint stroke, Paint fill) {
+    final bubble = Path()
+      ..moveTo(4.4, 7)
+      ..quadraticBezierTo(4.4, 4.7, 6.8, 4.7)
+      ..lineTo(17.2, 4.7)
+      ..quadraticBezierTo(19.6, 4.7, 19.6, 7)
+      ..lineTo(19.6, 12.4)
+      ..quadraticBezierTo(19.6, 14.7, 17.2, 14.7)
+      ..lineTo(10.2, 14.7)
+      ..lineTo(6.1, 18.1)
+      ..lineTo(6.1, 14.7)
+      ..lineTo(6.8, 14.7)
+      ..quadraticBezierTo(4.4, 14.7, 4.4, 12.4)
+      ..close();
+    canvas.drawPath(bubble, stroke);
+
+    // Tiga bintang rating di dalam gelembung
+    for (var i = 0; i < 3; i++) {
+      _star(canvas, Offset(8.4 + i * 3.6, 9.7), 1.55, fill);
+    }
+  }
+
+  /// Bintang lima titik (rating), digambar sebagai polyline.
+  void _star(Canvas canvas, Offset c, double r, Paint fill) {
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final double radius = i.isEven ? r : r * 0.45;
+      final double angle = -pi / 2 + i * pi / 5;
+      final point = Offset(c.dx + radius * cos(angle), c.dy + radius * sin(angle));
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, fill);
+  }
+
+  /// Gantungan pakaian dengan tag harga untuk "Jual Barang Preloved".
+  void _paintTag(Canvas canvas, Paint stroke, Paint fill) {
+    // Tangkai gantung
+    final hook = Path()
+      ..moveTo(12, 4.2)
+      ..lineTo(12, 5.8)
+      ..cubicTo(12, 4.0, 9.4, 3.5, 9.3, 5.7)
+      ..cubicTo(9.25, 6.5, 9.7, 6.9, 10.3, 7.1);
+    canvas.drawPath(hook, stroke);
+
+    // Bahu gantungan
+    final hanger = Path()
+      ..moveTo(12, 5.8)
+      ..lineTo(5.4, 11.6)
+      ..lineTo(18.6, 11.6)
+      ..close();
+    canvas.drawPath(hanger, stroke);
+
+    // Tag harga yang bergantung di bawah batang gantungan
+    final tag = Path()
+      ..moveTo(7.6, 14.4)
+      ..lineTo(14.4, 14.4)
+      ..lineTo(16.8, 17.1)
+      ..lineTo(14.4, 19.8)
+      ..lineTo(7.6, 19.8)
+      ..close();
+    canvas.drawPath(tag, stroke);
   }
 
   /// Bintang empat arah kecil.

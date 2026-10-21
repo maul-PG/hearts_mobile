@@ -13,6 +13,10 @@ import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/hub_feature_row.dart';
+import '../../widgets/hub_icons.dart';
+import '../chat/conversation_list_screen.dart';
+import '../chat/messages_orders_screen.dart';
 import 'cross_border_sheet.dart';
 import 'product_detail_screen.dart';
 import 'search_screen.dart';
@@ -45,94 +49,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.dispose();
   }
 
-  void _showFilterSheet() {
-    final catalog = context.read<CatalogProvider>();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: AppColors.neutral,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Filter & Urutkan',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
-                  ),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text('Kategori:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: ['All', 'Tops', 'Outerwear', 'Pants', 'Footwear', 'Archive'].map((cat) {
-                  final isSelected = catalog.selectedCategory == cat;
-                  return ChoiceChip(
-                    label: Text(cat),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      catalog.setCategory(cat);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              const Text('Ukuran:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: ['All', 'S', 'M', 'L', 'XL'].map((s) {
-                  final isSelected = catalog.selectedSize == s;
-                  return ChoiceChip(
-                    label: Text(s),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      catalog.setSize(s);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              const Text('Urutkan:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondary)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  {'label': 'Terbaru', 'value': 'latest'},
-                  {'label': 'Termurah', 'value': 'cheapest'},
-                  {'label': 'Terdekat (LBS)', 'value': 'nearest'},
-                ].map((item) {
-                  final isSelected = catalog.selectedSort == item['value'];
-                  return ChoiceChip(
-                    label: Text(item['label']!),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      catalog.setSort(item['value']!);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +95,54 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           const SizedBox(width: 8),
         ],
+      ),
+      floatingActionButton: Consumer<ChatProvider>(
+        builder: (context, chat, _) {
+          final unread = chat.totalUnreadCount;
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              FloatingActionButton(
+                key: const Key('fab_open_chat'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ConversationListScreen()),
+                  );
+                },
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.neutral,
+                elevation: 0,
+                shape: const CircleBorder(),
+                child: const HubIcon(HubIconKind.chat, size: 22, color: AppColors.neutral),
+              ),
+              if (unread > 0)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: Container(
+                    key: const Key('badge_chat_unread'),
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    decoration: BoxDecoration(
+                      color: AppColors.tertiary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.surface, width: 2),
+                    ),
+                    child: Text(
+                      '$unread',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.neutral,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
       body: RefreshIndicator(
         onRefresh: () => catalog.loadCatalog(),
@@ -228,18 +192,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      height: 48,
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: AppColors.neutral,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: IconButton(
-                        icon: const Icon(Icons.tune_rounded, size: 20, color: AppColors.primary),
-                        onPressed: _showFilterSheet,
-                      ),
+                    // Tombol keranjang (pengganti tombol filter)
+                    _CartButton(
+                      itemCount: cartWishlist.cart.length,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const MessagesOrdersScreen()),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -393,7 +354,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 const SizedBox(height: 20),
               ],
 
-              // 3. Main Catalog Section
+              // 3. Fitur Unik Thrift Hub
+              const HubFeatureRow(),
+
+              // 4. Main Catalog Section
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -630,10 +594,66 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     );
                   },
                 ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 96),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Tombol bulat keranjang dengan badge jumlah item.
+class _CartButton extends StatelessWidget {
+  const _CartButton({required this.itemCount, required this.onTap});
+
+  final int itemCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 48,
+      width: 48,
+      decoration: BoxDecoration(
+        color: AppColors.neutral,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          IconButton(
+            key: const Key('btn_open_cart'),
+            tooltip: 'Keranjang Belanja',
+            icon: const Icon(Icons.shopping_bag_outlined, size: 20, color: AppColors.primary),
+            onPressed: onTap,
+          ),
+          if (itemCount > 0)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                key: const Key('badge_cart_count'),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.tertiary,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                  border: Border.all(color: AppColors.neutral, width: 1.5),
+                ),
+                child: Text(
+                  '$itemCount',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.neutral,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

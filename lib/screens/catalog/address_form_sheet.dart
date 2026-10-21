@@ -507,13 +507,16 @@ class _AddressFormSheetState extends State<AddressFormSheet> {
               const SizedBox(height: 8),
 
               // Is Primary Switch
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: AppColors.primary,
-                title: const Text('Jadikan Alamat Utama', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Dipakai otomatis saat checkout', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                value: _isPrimary,
-                onChanged: (val) => setState(() => _isPrimary = val),
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.primary,
+                  title: const Text('Jadikan Alamat Utama', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Dipakai otomatis saat checkout', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                  value: _isPrimary,
+                  onChanged: (val) => setState(() => _isPrimary = val),
+                ),
               ),
 
               if (_errorMessage != null) ...[

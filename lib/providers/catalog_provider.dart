@@ -31,6 +31,11 @@ class CatalogProvider with ChangeNotifier {
   bool _isSearching = false;
   String _searchQuery = '';
 
+  // Filter khusus halaman pencarian (tidak memengaruhi katalog Explore)
+  String _searchCategory = 'All';
+  String _searchSize = 'All';
+  String _searchSort = 'latest';
+
   Timer? _debounceTimer;
 
   // Getters
@@ -51,6 +56,18 @@ class CatalogProvider with ChangeNotifier {
   List<Map<String, dynamic>> get searchResults => _searchResults;
   bool get isSearching => _isSearching;
   String get searchQuery => _searchQuery;
+
+  /// Filter khusus pencarian — dipakai halaman Search.
+  String get searchCategory => _searchCategory;
+  String get searchSize => _searchSize;
+  String get searchSort => _searchSort;
+
+  /// True bila ada filter pencarian aktif (bukan nilai default).
+  bool get hasSearchFilters =>
+      _searchCategory != 'All' || _searchSize != 'All' || _searchSort != 'latest';
+
+  /// Lokasi user tersedia (untuk urutan "Terdekat").
+  bool get hasUserLocation => _userLat != null && _userLng != null;
 
   /// Returns current server-synchronized UTC time
   DateTime get currentServerTimeUtc {
@@ -230,24 +247,44 @@ class CatalogProvider with ChangeNotifier {
     loadCatalog();
   }
 
-  /// Jalankan pencarian live tanpa mengganggu filter katalog di Explore.
+  /// Jalankan pencarian live dengan filter khusus halaman Search.
+  ///
+  /// Query dan filter dikirim bersamaan ke backend sehingga hasil pencarian
+  /// benar-benar menghormati kategori/ukuran/urutan yang dipilih. Bila query
+  /// kosong tetapi filter aktif, katalog tersaring tetap ditampilkan.
   void runSearch(String query) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 400), () async {
       final q = query.trim();
-      _searchQuery = q;
-      if (q.isEmpty) {
+      final hasFilters = _searchCategory != 'All' ||
+          _searchSize != 'All' ||
+          _searchSort != 'latest';
+
+      if (q.isEmpty && !hasFilters) {
+        _searchQuery = '';
         _searchResults = [];
         _isSearching = false;
         notifyListeners();
         return;
       }
+
+      _searchQuery = q;
       _isSearching = true;
       notifyListeners();
       try {
+        final queryParams = <String, String>{};
+        if (q.isNotEmpty) queryParams['search'] = q;
+        if (_searchCategory != 'All') queryParams['category'] = _searchCategory;
+        if (_searchSize != 'All') queryParams['size'] = _searchSize;
+        if (_searchSort.isNotEmpty) queryParams['sort'] = _searchSort;
+        if (_userLat != null && _userLng != null) {
+          queryParams['lat'] = _userLat.toString();
+          queryParams['lng'] = _userLng.toString();
+        }
+
         final data = await ApiService.get(
           ApiConstants.products,
-          queryParams: {'search': q},
+          queryParams: queryParams,
         ) as Map<String, dynamic>?;
         if (data != null && data['products'] != null) {
           _searchResults = (data['products'] as List)
@@ -263,6 +300,28 @@ class CatalogProvider with ChangeNotifier {
         notifyListeners();
       }
     });
+  }
+
+  /// Terapkan filter khusus pencarian lalu jalankan ulang query aktif.
+  void applySearchFilters({
+    required String category,
+    required String size,
+    required String sort,
+  }) {
+    _searchCategory = category;
+    _searchSize = size;
+    _searchSort = sort;
+    notifyListeners();
+    runSearch(_searchQuery);
+  }
+
+  /// Reset filter khusus pencarian.
+  void resetSearchFilters() {
+    _searchCategory = 'All';
+    _searchSize = 'All';
+    _searchSort = 'latest';
+    notifyListeners();
+    runSearch(_searchQuery);
   }
 
   /// Reset hasil pencarian live.

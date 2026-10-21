@@ -12,7 +12,6 @@ import '../../core/utils/image_compress_util.dart';
 import '../../widgets/app_ui.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
-import '../feedback/pam_feedback_screen.dart';
 import 'ledger_transactions_sheet.dart';
 import 'my_orders_sheet.dart';
 import 'topup_sheet.dart';
@@ -77,25 +76,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       backgroundColor: AppColors.neutral,
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Ambil Foto Kamera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _updateAvatar(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari Galeri'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _updateAvatar(ImageSource.gallery);
-              },
-            ),
-          ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Ambil Foto Kamera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _updateAvatar(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _updateAvatar(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -481,20 +483,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => const AddressManagementScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.rate_review_outlined, color: AppColors.primary),
-                      title: const Text('Saran & Kesan PAM', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const PamFeedbackScreen(),
                           ),
                         );
                       },

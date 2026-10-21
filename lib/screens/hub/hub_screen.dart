@@ -6,17 +6,60 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
 import '../../widgets/app_ui.dart';
-import '../../widgets/hub_feature_card.dart';
 import '../../widgets/hub_icons.dart';
 import '../catalog/product_detail_screen.dart';
-import 'hub_feature_pages.dart';
 
 /// Beranda Thrift Hub — landing page yang更像 "etalase" aplikasi.
 ///
 /// Dulu berisi tab Peta/Shake/AI Stylist/Thrift Catch, kini 4 fitur
 /// tersebut dipindah ke Explore sebagai card dan halaman terpisah.
-class HubScreen extends StatelessWidget {
+class HubScreen extends StatefulWidget {
   const HubScreen({super.key});
+
+  @override
+  State<HubScreen> createState() => _HubScreenState();
+}
+
+class _HubScreenState extends State<HubScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  /// Anchor section "Koleksi Terbaru" untuk tombol CTA hero banner.
+  final GlobalKey _collectionKey = GlobalKey();
+
+  /// Anchor section "Kategori Pilihan" sebagai fallback scroll.
+  final GlobalKey _categoryKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Scroll halus ke section koleksi terbaru.
+  void _scrollToCollection() {
+    final target = _collectionKey.currentContext ?? _categoryKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.02,
+    );
+  }
+
+  /// CTA "Cari Archive": set filter kategori Archive lalu scroll ke koleksi.
+  Future<void> _browseArchive() async {
+    final catalog = context.read<CatalogProvider>();
+    catalog.setCategory('Archive');
+
+    // Tunggu katalog selesai dimuat ulang agar section terbaru ter-render.
+    while (mounted && catalog.isLoading) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    _scrollToCollection();
+  }
 
   static const List<String> _categories = [
     'All',
@@ -25,33 +68,6 @@ class HubScreen extends StatelessWidget {
     'Pants',
     'Footwear',
     'Archive',
-  ];
-
-  static final List<_HubFeature> _features = [
-    _HubFeature(
-      icon: HubIconKind.compass,
-      title: 'Peta',
-      subtitle: 'Penjual terdekat',
-      builder: (_) => const LbsMapPage(),
-    ),
-    _HubFeature(
-      icon: HubIconKind.shake,
-      title: 'Shake',
-      subtitle: 'Putar roda rahasia',
-      builder: (_) => const ShakeRoulettePage(),
-    ),
-    _HubFeature(
-      icon: HubIconKind.hanger,
-      title: 'AI Stylist',
-      subtitle: 'Padu-padan pilihan',
-      builder: (_) => const AiStylistPage(),
-    ),
-    _HubFeature(
-      icon: HubIconKind.gem,
-      title: 'Thrift Catch',
-      subtitle: 'Buka mystery vault',
-      builder: (_) => const ThriftCatchPage(),
-    ),
   ];
 
   @override
@@ -67,6 +83,7 @@ class HubScreen extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () => catalog.loadCatalog(),
         child: SingleChildScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,49 +91,16 @@ class HubScreen extends StatelessWidget {
               // Hero Banner
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: const _HubHeroBanner(),
-              ),
-
-              // Pintasan fitur
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 22, 16, 0),
-                child: Text(
-                  'Fitur Unik',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    fontFamily: 'PlayfairDisplay',
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 138,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _features.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final feature = _features[index];
-                    return HubFeatureCard(
-                      icon: feature.icon,
-                      title: feature.title,
-                      subtitle: feature.subtitle,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: feature.builder),
-                        );
-                      },
-                    );
-                  },
+                child: _HubHeroBanner(
+                  onBrowse: _scrollToCollection,
+                  onArchive: _browseArchive,
                 ),
               ),
 
               // Koleksi terbaru
               if (products.isNotEmpty) ...[
                 Padding(
+                  key: _collectionKey,
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -153,9 +137,10 @@ class HubScreen extends StatelessWidget {
               ],
 
               // Kategori
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 24, 16, 0),
-                child: Text(
+              Padding(
+                key: _categoryKey,
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                child: const Text(
                   'Kategori Pilihan',
                   style: TextStyle(
                     fontSize: 15,
@@ -227,8 +212,14 @@ class HubScreen extends StatelessWidget {
 }
 
 /// Hero banner gelap — identitas visual Thrift Hub.
+///
+/// Dua CTA di bawahnya fungsional: [onBrowse] menggulir ke Koleksi Terbaru,
+/// [onArchive] memfilter katalog ke kategori Archive lalu menggulir ke sana.
 class _HubHeroBanner extends StatelessWidget {
-  const _HubHeroBanner();
+  const _HubHeroBanner({required this.onBrowse, required this.onArchive});
+
+  final VoidCallback onBrowse;
+  final Future<void> Function() onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -295,36 +286,18 @@ class _HubHeroBanner extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.neutral,
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                    ),
-                    child: const Text(
-                      'Mulai Belanja',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
+                  _HeroCta(
+                    key: const Key('btn_hub_browse'),
+                    label: 'Mulai Belanja',
+                    filled: true,
+                    onTap: onBrowse,
                   ),
                   const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                      border: Border.all(color: AppColors.neutral.withValues(alpha: 0.35)),
-                    ),
-                    child: const Text(
-                      'Cari Archive',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.neutral,
-                      ),
-                    ),
+                  _HeroCta(
+                    key: const Key('btn_hub_archive'),
+                    label: 'Cari Archive',
+                    filled: false,
+                    onTap: () => onArchive(),
                   ),
                 ],
               ),
@@ -421,17 +394,44 @@ class _HubProductCard extends StatelessWidget {
   }
 }
 
-/// Deskripsi satu fitur Thrift Hub.
-class _HubFeature {
-  const _HubFeature({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.builder,
+/// Tombol pill CTA di hero banner Thrift Hub.
+class _HeroCta extends StatelessWidget {
+  const _HeroCta({
+    super.key,
+    required this.label,
+    required this.filled,
+    required this.onTap,
   });
 
-  final HubIconKind icon;
-  final String title;
-  final String subtitle;
-  final WidgetBuilder builder;
+  final String label;
+  final bool filled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: filled ? AppColors.neutral : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        side: filled
+            ? BorderSide.none
+            : BorderSide(color: AppColors.neutral.withValues(alpha: 0.35)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: filled ? FontWeight.w700 : FontWeight.w600,
+              color: filled ? AppColors.primary : AppColors.neutral,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

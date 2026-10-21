@@ -9,6 +9,7 @@ import '../../core/utils/currency_converter.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../widgets/app_ui.dart';
+import 'filter_sheet.dart';
 import 'product_detail_screen.dart';
 
 /// Halaman pencarian dedicated.
@@ -70,10 +71,91 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(() {});
   }
 
+  /// Buka sheet filter khusus pencarian dan terapkan hasilnya.
+  Future<void> _openFilterSheet() async {
+    final catalog = context.read<CatalogProvider>();
+    final draft = await showCatalogFilterSheet(
+      context,
+      initial: CatalogFilterDraft(
+        category: catalog.searchCategory,
+        size: catalog.searchSize,
+        sort: catalog.searchSort,
+      ),
+      locationAvailable: catalog.hasUserLocation,
+    );
+    if (draft == null || !mounted) return;
+    catalog.applySearchFilters(
+      category: draft.category,
+      size: draft.size,
+      sort: draft.sort,
+    );
+    catalog.runSearch(_controller.text);
+  }
+
+  String _sortLabel(String sort) {
+    switch (sort) {
+      case 'cheapest':
+        return 'Termurah';
+      case 'nearest':
+        return 'Terdekat';
+      default:
+        return 'Terbaru';
+    }
+  }
+
+  Widget _buildActiveFilters(CatalogProvider catalog) {
+    final chips = <Widget>[];
+
+    void addChip(String label, VoidCallback onTap) {
+      chips.add(
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ActionChip(
+            label: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            onPressed: onTap,
+            backgroundColor: AppColors.neutral,
+            side: const BorderSide(color: AppColors.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.full)),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+          ),
+        ),
+      );
+    }
+
+    if (catalog.searchCategory != 'All') {
+      addChip('Kategori: ${catalog.searchCategory}', _openFilterSheet);
+    }
+    if (catalog.searchSize != 'All') {
+      addChip('Ukuran: ${catalog.searchSize}', _openFilterSheet);
+    }
+    if (catalog.searchSort != 'latest') {
+      addChip(_sortLabel(catalog.searchSort), _openFilterSheet);
+    }
+    addChip('Reset Filter', () {
+      context.read<CatalogProvider>().resetSearchFilters();
+      context.read<CatalogProvider>().runSearch(_controller.text);
+    });
+
+    return Container(
+      height: 44,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        children: chips,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogProvider>();
     final hasQuery = catalog.searchQuery.isNotEmpty;
+    final showResults = hasQuery || catalog.hasSearchFilters;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -107,17 +189,60 @@ class _SearchScreenState extends State<SearchScreen> {
                     icon: const Icon(Icons.close_rounded, size: 18),
                     onPressed: () {
                       _controller.clear();
-                      context.read<CatalogProvider>().clearSearch();
+                      final provider = context.read<CatalogProvider>();
+                      provider.clearSearch();
+                      if (provider.hasSearchFilters) {
+                        provider.runSearch('');
+                      }
                       setState(() {});
                     },
                   )
                 : null,
           ),
         ),
+        actions: [
+          IconButton(
+            key: const Key('btn_search_filter'),
+            tooltip: 'Filter & Urutkan',
+            onPressed: _openFilterSheet,
+            icon: SizedBox(
+              width: 20,
+              height: 20,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.tune_rounded, size: 20, color: AppColors.primary),
+                  if (catalog.hasSearchFilters)
+                    Positioned(
+                      right: -2,
+                      top: -3,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: AppColors.tertiary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.surface, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
-      body: hasQuery
-          ? _buildResults(context, catalog)
-          : _buildIdle(context, catalog),
+      body: Column(
+        children: [
+          if (catalog.hasSearchFilters) _buildActiveFilters(catalog),
+          Expanded(
+            child: showResults
+                ? _buildResults(context, catalog)
+                : _buildIdle(context, catalog),
+          ),
+        ],
+      ),
     );
   }
 
@@ -330,6 +455,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     final results = catalog.searchResults;
+    final hasQuery = catalog.searchQuery.isNotEmpty;
     if (results.isEmpty) {
       return Center(
         child: Padding(
@@ -340,7 +466,9 @@ class _SearchScreenState extends State<SearchScreen> {
               const Icon(Icons.search_off_rounded, size: 40, color: AppColors.border),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Tidak ada busana untuk "${catalog.searchQuery}".',
+                hasQuery
+                    ? 'Tidak ada busana untuk "${catalog.searchQuery}".'
+                    : 'Tidak ada busana untuk filter ini.',
                 textAlign: TextAlign.center,
                 style: AppTypography.bodyMuted,
               ),
@@ -356,7 +484,9 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Text(
-            '${results.length} busana untuk "${catalog.searchQuery}"',
+            hasQuery
+                ? '${results.length} busana untuk "${catalog.searchQuery}"'
+                : '${results.length} busana tersaring',
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,

@@ -40,30 +40,26 @@ class _CartSheetState extends State<CartSheet> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.shopping_cart_outlined, size: 20, color: AppColors.primary),
-                    if (cartProvider.isSyncing) ...[
-                      const SizedBox(width: 8),
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
-                      ),
-                    ],
-                  ],
-                ),
-                if (!widget.embedded)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Indikator sinkronisasi (header sudah ada di AppBar halaman)
+            if (cartProvider.isSyncing)
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary),
+              )
+            else
+              const SizedBox.shrink(),
+            if (!widget.embedded)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: () => Navigator.pop(context),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
 
           // FR-58: Bundle & Save Promotion Banner if cart has 2+ items from same seller
           () {

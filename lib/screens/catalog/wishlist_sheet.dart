@@ -28,38 +28,43 @@ class WishlistSheet extends StatelessWidget {
       children: [
         // Header
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
-                const SizedBox(width: 8),
-                const Text(
-                  'Daftar Keinginan',
-                  style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                    border: Border.all(color: AppColors.border),
+            Expanded(
+              child: Row(
+                children: [
+                  const Icon(Icons.favorite_rounded, size: 20, color: AppColors.tertiary),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Daftar Keinginan',
+                      style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  child: Text(
-                    '${wishlistItems.length}',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      '${wishlistItems.length}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             if (!embedded)
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
-            ],
-          ),
+          ],
+        ),
           const SizedBox(height: 4),
           const Text(
             'Barang preloved impian Anda.',
@@ -167,6 +172,8 @@ class WishlistSheet extends StatelessWidget {
                                     fontFamily: 'monospace',
                                     color: AppColors.primary,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 if (!isAvailable)
@@ -180,22 +187,47 @@ class WishlistSheet extends StatelessWidget {
                                       status == 'IN_ESCROW' ? 'SEDANG DIPROSES' : 'TERJUAL',
                                       style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.neutral),
                                     ),
+                                  )
+                                else if (inCart)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: const Text(
+                                      'DI KERANJANG',
+                                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.secondary),
+                                    ),
                                   ),
                               ],
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.secondary),
+                            key: Key('btn_wishlist_remove_$index'),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.secondary),
                             tooltip: 'Hapus dari Wishlist',
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+                            padding: EdgeInsets.zero,
                             onPressed: () => cartWishlist.toggleWishlist(item),
                           ),
                           if (isAvailable)
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(60, 36),
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                            IconButton(
+                              key: Key('btn_wishlist_add_$index'),
+                              icon: Icon(
+                                inCart ? Icons.check_rounded : Icons.add_shopping_cart_outlined,
+                                size: 18,
+                                color: inCart ? AppColors.secondary : AppColors.neutral,
+                              ),
+                              tooltip: inCart ? 'Sudah ada di keranjang' : 'Tambah ke Keranjang',
+                              style: IconButton.styleFrom(
                                 backgroundColor: inCart ? AppColors.surface : AppColors.primary,
-                                foregroundColor: inCart ? AppColors.primary : AppColors.neutral,
+                                foregroundColor: inCart ? AppColors.secondary : AppColors.neutral,
+                                disabledBackgroundColor: AppColors.surface,
+                                minimumSize: const Size(36, 36),
+                                padding: EdgeInsets.zero,
                                 side: inCart ? const BorderSide(color: AppColors.border) : null,
                               ),
                               onPressed: inCart
@@ -211,7 +243,6 @@ class WishlistSheet extends StatelessWidget {
                                         );
                                       }
                                     },
-                              child: Text(inCart ? 'Ada di Keranjang' : '+ Keranjang', style: const TextStyle(fontSize: 11)),
                             ),
                         ],
                       ),
