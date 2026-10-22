@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 import '../core/services/hive_service.dart';
+import '../providers/auth_provider.dart';
 
 class NotificationItem {
   final String id;
@@ -49,6 +51,7 @@ class NotificationItem {
 
 class NotificationProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
+  String? _currentUserId;
 
   List<NotificationItem> get notifications => List.unmodifiable(_notifications);
 
@@ -73,16 +76,25 @@ class NotificationProvider extends ChangeNotifier {
       _notifications.where((n) => n.category == 'promo_drop' && !n.isRead).length;
 
   NotificationProvider() {
-    _loadNotifications();
+    _loadNotifications(null);
   }
 
-  void _loadNotifications() {
+  /// Load notifications for a specific user
+  void loadForUser(String? userId) {
+    _loadNotifications(userId);
+  }
+
+  void _loadNotifications(String? userId) {
     try {
-      final stored = HiveService.getStoredNotifications();
-      if (stored.isNotEmpty) {
-        _notifications = stored.map((e) => NotificationItem.fromMap(e)).toList();
+      if (userId != null) {
+        final stored = HiveService.getStoredNotifications(userId);
+        if (stored.isNotEmpty) {
+          _notifications = stored.map((e) => NotificationItem.fromMap(e)).toList();
+        } else {
+          _seedInitialNotifications();
+        }
       } else {
-        _seedInitialNotifications();
+        _notifications = [];
       }
     } catch (_) {
       _seedInitialNotifications();
@@ -240,10 +252,20 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    try {
-      await HiveService.saveStoredNotifications(
-        _notifications.map((n) => n.toMap()).toList(),
-      );
-    } catch (_) {}
+    if (_currentUserId != null) {
+      try {
+        await HiveService.saveStoredNotifications(
+          _currentUserId!,
+          _notifications.map((n) => n.toMap()).toList(),
+        );
+      } catch (_) {}
+    }
+  }
+
+  /// Clear all notifications for the current user (called on logout)
+  void clearForUser(String userId) {
+    HiveService.getStoredNotifications(userId);
+    _notifications.clear();
+    notifyListeners();
   }
 }

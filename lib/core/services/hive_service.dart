@@ -63,6 +63,21 @@ class HiveService {
     await _authBox.delete('cached_user');
   }
 
+  /// Hapus SEMUA data per-user dari Hive (dipanggil saat logout)
+  static Future<void> clearAllUserData(String userId) async {
+    await Future.wait([
+      _wishlistCartBox.delete('wishlist_items_$userId'),
+      _wishlistCartBox.delete('cart_items_$userId'),
+      _pamGameBox.delete('pam_feedbacks_$userId'),
+      _pamGameBox.delete('user_notifications_$userId'),
+      _pamGameBox.delete('claimed_vouchers_$userId'),
+      _pamGameBox.delete('game_high_score_$userId'),
+      _pamGameBox.delete('badge_grail_hunter_$userId'),
+      _catalogBox.delete('search_history_$userId'),
+      _authBox.delete('selected_currency_$userId'),
+    ]);
+  }
+
   static bool isBiometricEnabled() {
     return _authBox.get('biometric_enabled', defaultValue: false) as bool;
   }
@@ -71,48 +86,49 @@ class HiveService {
     await _authBox.put('biometric_enabled', enabled);
   }
 
-  static String getSelectedCurrency() {
+  static String getSelectedCurrency(String? userId) {
+    if (userId == null) return 'IDR';
     try {
-      return _authBox.get('selected_currency', defaultValue: 'IDR') as String;
+      return _authBox.get('selected_currency_$userId', defaultValue: 'IDR') as String;
     } catch (_) {
       return 'IDR';
     }
   }
 
-  static Future<void> setSelectedCurrency(String currency) async {
+  static Future<void> setSelectedCurrency(String userId, String currency) async {
     try {
-      await _authBox.put('selected_currency', currency);
+      await _authBox.put('selected_currency_$userId', currency);
     } catch (_) {}
   }
 
-  // --- Wishlist & Cart Helpers ---
-  static List<Map<String, dynamic>> getWishlist() {
+  // --- Wishlist & Cart Helpers (per-user) ---
+  static List<Map<String, dynamic>> getWishlist(String userId) {
     try {
-      final raw = _wishlistCartBox.get('wishlist_items', defaultValue: []) as List;
+      final raw = _wishlistCartBox.get('wishlist_items_$userId', defaultValue: []) as List;
       return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
   }
 
-  static Future<void> saveWishlist(List<Map<String, dynamic>> items) async {
+  static Future<void> saveWishlist(String userId, List<Map<String, dynamic>> items) async {
     try {
-      await _wishlistCartBox.put('wishlist_items', items);
+      await _wishlistCartBox.put('wishlist_items_$userId', items);
     } catch (_) {}
   }
 
-  static List<Map<String, dynamic>> getCart() {
+  static List<Map<String, dynamic>> getCart(String userId) {
     try {
-      final raw = _wishlistCartBox.get('cart_items', defaultValue: []) as List;
+      final raw = _wishlistCartBox.get('cart_items_$userId', defaultValue: []) as List;
       return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
   }
 
-  static Future<void> saveCart(List<Map<String, dynamic>> items) async {
+  static Future<void> saveCart(String userId, List<Map<String, dynamic>> items) async {
     try {
-      await _wishlistCartBox.put('cart_items', items);
+      await _wishlistCartBox.put('cart_items_$userId', items);
     } catch (_) {}
   }
 
@@ -148,101 +164,101 @@ class HiveService {
     }
   }
 
-  static List<String> getSearchHistory() {
-    final raw = _catalogBox.get('search_history', defaultValue: <dynamic>[]) as List;
+  static List<String> getSearchHistory(String userId) {
+    final raw = _catalogBox.get('search_history_$userId', defaultValue: <dynamic>[]) as List;
     return raw.map((e) => e.toString()).toList();
   }
 
-  static Future<void> addSearchHistory(String query) async {
+  static Future<void> addSearchHistory(String userId, String query) async {
     if (query.trim().isEmpty) return;
-    final current = getSearchHistory();
+    final current = getSearchHistory(userId);
     current.remove(query.trim());
     current.insert(0, query.trim());
     if (current.length > 10) {
       current.removeRange(10, current.length);
     }
-    await _catalogBox.put('search_history', current);
+    await _catalogBox.put('search_history_$userId', current);
   }
 
-  static Future<void> clearSearchHistory() async {
-    await _catalogBox.delete('search_history');
+  static Future<void> clearSearchHistory(String userId) async {
+    await _catalogBox.delete('search_history_$userId');
   }
 
   /// Hapus satu entri riwayat pencarian.
-  static Future<void> removeSearchHistory(String query) async {
-    final current = getSearchHistory();
+  static Future<void> removeSearchHistory(String userId, String query) async {
+    final current = getSearchHistory(userId);
     current.remove(query.trim());
-    await _catalogBox.put('search_history', current);
+    await _catalogBox.put('search_history_$userId', current);
   }
 
-  // --- PAM Feedback & Game Offline Box ---
-  static List<Map<String, dynamic>> getOfflinePamFeedbacks() {
-    final raw = _pamGameBox.get('pam_feedbacks', defaultValue: []) as List;
+  // --- PAM Feedback & Game Offline Box (per-user) ---
+  static List<Map<String, dynamic>> getOfflinePamFeedbacks(String userId) {
+    final raw = _pamGameBox.get('pam_feedbacks_$userId', defaultValue: []) as List;
     return raw.map((e) => asStringMap(e)).toList();
   }
 
-  static Future<void> saveOfflinePamFeedbacks(List<Map<String, dynamic>> list) async {
-    await _pamGameBox.put('pam_feedbacks', list);
+  static Future<void> saveOfflinePamFeedbacks(String userId, List<Map<String, dynamic>> list) async {
+    await _pamGameBox.put('pam_feedbacks_$userId', list);
   }
 
-  // --- Mini-Game High Score & Vouchers ---
-  static int getGameHighScore() {
-    return _pamGameBox.get('game_high_score', defaultValue: 0) as int;
+  // --- Mini-Game High Score & Vouchers (per-user) ---
+  static int getGameHighScore(String userId) {
+    return _pamGameBox.get('game_high_score_$userId', defaultValue: 0) as int;
   }
 
-  static Future<void> saveGameHighScore(int score) async {
-    final current = getGameHighScore();
+  static Future<void> saveGameHighScore(String userId, int score) async {
+    final current = getGameHighScore(userId);
     if (score > current) {
-      await _pamGameBox.put('game_high_score', score);
+      await _pamGameBox.put('game_high_score_$userId', score);
     }
   }
 
-  static List<Map<String, dynamic>> getClaimedVouchers() {
-    final raw = _pamGameBox.get('claimed_vouchers', defaultValue: []) as List;
+  static List<Map<String, dynamic>> getClaimedVouchers(String userId) {
+    final raw = _pamGameBox.get('claimed_vouchers_$userId', defaultValue: []) as List;
     return raw.map((e) => asStringMap(e)).toList();
   }
 
-  static Future<void> saveClaimedVoucher(Map<String, dynamic> voucher) async {
-    final current = getClaimedVouchers();
+  static Future<void> saveClaimedVoucher(String userId, Map<String, dynamic> voucher) async {
+    final current = getClaimedVouchers(userId);
     current.insert(0, voucher);
-    await _pamGameBox.put('claimed_vouchers', current);
+    await _pamGameBox.put('claimed_vouchers_$userId', current);
   }
 
-  static Future<void> markVoucherUsed(String code) async {
-    final current = getClaimedVouchers();
+  static Future<void> markVoucherUsed(String userId, String code) async {
+    final current = getClaimedVouchers(userId);
     for (final v in current) {
       if (v['voucherCode'] == code) {
         v['isClaimed'] = true;
       }
     }
-    await _pamGameBox.put('claimed_vouchers', current);
+    await _pamGameBox.put('claimed_vouchers_$userId', current);
   }
 
-  static bool hasGrailHunterBadge() {
-    if (_pamGameBox.get('badge_grail_hunter', defaultValue: false) == true) {
+  static bool hasGrailHunterBadge(String userId) {
+    if (_pamGameBox.get('badge_grail_hunter_$userId', defaultValue: false) == true) {
       return true;
     }
-    final vouchers = getClaimedVouchers();
+    final vouchers = getClaimedVouchers(userId);
     return vouchers.any((v) => v['badge'] == 'Grail Hunter' || v['rarityTier'] == 'GRAIL');
   }
 
-  static Future<void> setGrailHunterBadge(bool value) async {
-    await _pamGameBox.put('badge_grail_hunter', value);
+  static Future<void> setGrailHunterBadge(String userId, bool value) async {
+    await _pamGameBox.put('badge_grail_hunter_$userId', value);
   }
 
   // --- Notification Center Stored Cache (FR-69) ---
-  static List<Map<String, dynamic>> getStoredNotifications() {
+  static List<Map<String, dynamic>> getStoredNotifications(String userId) {
     try {
-      final raw = _pamGameBox.get('user_notifications', defaultValue: []) as List;
+      final raw = _pamGameBox.get('user_notifications_$userId', defaultValue: []) as List;
       return raw.map((e) => asStringMap(e)).toList();
     } catch (_) {
       return [];
     }
   }
 
-  static Future<void> saveStoredNotifications(List<Map<String, dynamic>> list) async {
+  static Future<void> saveStoredNotifications(String userId, List<Map<String, dynamic>> list) async {
     try {
-      await _pamGameBox.put('user_notifications', list);
+      await _pamGameBox.put('user_notifications_$userId', list);
     } catch (_) {}
   }
 }

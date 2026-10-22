@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/api_constants.dart';
@@ -6,6 +7,7 @@ import '../../core/services/api_service.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/auth_provider.dart';
 import 'feedback_edit_dialog.dart';
 
 /// Komponen bersama untuk fitur Saran & Kesan PAM (FR-39).
@@ -15,20 +17,20 @@ import 'feedback_edit_dialog.dart';
 /// hanya ada di satu tempat.
 
 /// Ambil daftar evaluasi terbaru dari server; fallback ke cache offline.
-Future<List<Map<String, dynamic>>> fetchPamFeedbacks() async {
+Future<List<Map<String, dynamic>>> fetchPamFeedbacks(String userId) async {
   try {
     final res = await ApiService.get(ApiConstants.pamFeedback) as Map<String, dynamic>?;
     if (res != null && res['feedbacks'] != null) {
       final serverList = (res['feedbacks'] as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      await HiveService.saveOfflinePamFeedbacks(serverList);
+      await HiveService.saveOfflinePamFeedbacks(userId, serverList);
       return serverList;
     }
   } catch (_) {
     // Offline fallback: pertahankan data Hive lokal
   }
-  return HiveService.getOfflinePamFeedbacks();
+  return HiveService.getOfflinePamFeedbacks(userId);
 }
 
 /// Kartu ringkasan: rating rata-rata, jumlah evaluasi, dan status offline.
@@ -201,6 +203,15 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
       return;
     }
 
+    final userId = context.read<AuthProvider>().currentUserId;
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('User tidak ditemukan. Silakan login ulang.')),
+      );
+      return;
+    }
+
     final newItem = {
       'clientId': const Uuid().v4(),
       'studentName': name,
@@ -211,9 +222,9 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
       'updatedAt': DateTime.now().toUtc().toIso8601String(),
     };
 
-    final currentList = HiveService.getOfflinePamFeedbacks();
+    final currentList = HiveService.getOfflinePamFeedbacks(userId);
     currentList.insert(0, newItem);
-    await HiveService.saveOfflinePamFeedbacks(currentList);
+    await HiveService.saveOfflinePamFeedbacks(userId, currentList);
 
     _impressionController.clear();
     _suggestionController.clear();
@@ -229,9 +240,12 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
     widget.onSaved?.call();
 
     // Attempt instant background sync to PostgreSQL (FR-39)
-    SyncService.syncPamFeedbacks().then((count) {
-      if (count > 0) fetchPamFeedbacks();
-    });
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId != null) {
+      SyncService.syncPamFeedbacks(userId).then((count) {
+        if (count > 0) fetchPamFeedbacks(userId);
+      });
+    }
   }
 
   @override
@@ -331,30 +345,34 @@ class PamFeedbackHistoryList extends StatefulWidget {
 
 class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
   void _editFeedback(Map<String, dynamic> feedback) {
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId == null) return;
     showDialog(
       context: context,
       builder: (_) => FeedbackEditDialog(
         feedback: feedback,
         onSave: (updated) async {
-          final list = HiveService.getOfflinePamFeedbacks();
+          final list = HiveService.getOfflinePamFeedbacks(userId);
           final idx = list.indexWhere((e) => e['clientId'] == updated['clientId']);
           if (idx != -1) {
             list[idx] = updated;
           } else {
             list.insert(0, updated);
           }
-          await HiveService.saveOfflinePamFeedbacks(list);
+          await HiveService.saveOfflinePamFeedbacks(userId, list);
           widget.onChanged?.call();
-          SyncService.syncPamFeedbacks().then((_) => fetchPamFeedbacks());
+          SyncService.syncPamFeedbacks(userId).then((_) => fetchPamFeedbacks(userId));
         },
       ),
     );
   }
 
   void _deleteFeedback(String clientId) async {
-    final list = HiveService.getOfflinePamFeedbacks();
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId == null) return;
+    final list = HiveService.getOfflinePamFeedbacks(userId);
     list.removeWhere((e) => e['clientId'] == clientId);
-    await HiveService.saveOfflinePamFeedbacks(list);
+    await HiveService.saveOfflinePamFeedbacks(userId, list);
     widget.onChanged?.call();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

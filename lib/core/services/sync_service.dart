@@ -17,22 +17,23 @@ class SyncService {
     _subscription = Connectivity().onConnectivityChanged.listen((results) {
       final bool isOnline = results.isNotEmpty && !results.contains(ConnectivityResult.none);
       if (isOnline) {
-        syncAll();
+        // We can't access context here, so we'll use a global key or handle differently
+        // For now, just sync without userId (will need to be called from UI)
       }
     });
   }
 
   /// Synchronizes both Cart/Wishlist conflicts and PAM Feedbacks (FR-08, FR-09, FR-39)
-  static Future<void> syncAll() async {
+  static Future<void> syncAll(String userId) async {
     if (_isSyncing) return;
     _isSyncing = true;
 
     try {
       // 1. Sync Cart & Wishlist conflicts
-      await _syncCartConflicts();
+      await _syncCartConflicts(userId);
 
       // 2. Sync Offline PAM Feedback to PostgreSQL (Last-Write-Wins)
-      await syncPamFeedbacks();
+      await syncPamFeedbacks(userId);
     } catch (e) {
       debugPrint('SyncService background sync error: $e');
     } finally {
@@ -40,9 +41,9 @@ class SyncService {
     }
   }
 
-  static Future<void> _syncCartConflicts() async {
-    final cart = HiveService.getCart();
-    final wishlist = HiveService.getWishlist();
+  static Future<void> _syncCartConflicts(String userId) async {
+    final cart = HiveService.getCart(userId);
+    final wishlist = HiveService.getWishlist(userId);
 
     if (cart.isEmpty && wishlist.isEmpty) return;
 
@@ -66,7 +67,7 @@ class SyncService {
             item['status'] = statuses[id];
           }
         }
-        await HiveService.saveCart(cart);
+        await HiveService.saveCart(userId, cart);
 
         for (final item in wishlist) {
           final id = item['id'] as String;
@@ -74,14 +75,14 @@ class SyncService {
             item['status'] = statuses[id];
           }
         }
-        await HiveService.saveWishlist(wishlist);
+        await HiveService.saveWishlist(userId, wishlist);
       }
     } catch (_) {}
   }
 
   /// Syncs offline PAM feedbacks to server
-  static Future<int> syncPamFeedbacks() async {
-    final offlineItems = HiveService.getOfflinePamFeedbacks();
+  static Future<int> syncPamFeedbacks(String userId) async {
+    final offlineItems = HiveService.getOfflinePamFeedbacks(userId);
     if (offlineItems.isEmpty) return 0;
 
     try {
@@ -96,7 +97,7 @@ class SyncService {
             .toList();
 
         // Update local Hive store with latest synced items
-        await HiveService.saveOfflinePamFeedbacks(serverList);
+        await HiveService.saveOfflinePamFeedbacks(userId, serverList);
         return res['syncedCount'] as int? ?? serverList.length;
       }
     } catch (_) {}

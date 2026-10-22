@@ -128,11 +128,17 @@ class CatalogProvider with ChangeNotifier {
   }
 
   void _initCurrencyAndRates() {
-    _selectedCurrency = HiveService.getSelectedCurrency();
+    // Currency will be loaded when user logs in via AuthProvider
     final cachedFx = HiveService.getFxRatesCache();
     if (cachedFx != null) {
       _fxRates = cachedFx;
     }
+    _selectedCurrency = 'IDR'; // Default
+  }
+
+  void loadCurrencyForUser(String userId) {
+    _selectedCurrency = HiveService.getSelectedCurrency(userId);
+    notifyListeners();
   }
 
   Future<void> loadMetaAndFxRates() async {
@@ -306,10 +312,12 @@ class CatalogProvider with ChangeNotifier {
     }
   }
 
-  void setCurrency(String currency) {
+  void setCurrency(String currency, String? userId) {
     if (_selectedCurrency != currency) {
       _selectedCurrency = currency;
-      HiveService.setSelectedCurrency(currency);
+      if (userId != null) {
+        HiveService.setSelectedCurrency(userId, currency);
+      }
       notifyListeners();
     }
   }
@@ -406,10 +414,10 @@ class CatalogProvider with ChangeNotifier {
   }
 
   /// Simpan query ke riwayat pencarian.
-  void recordSearchHistory(String keyword) {
+  void recordSearchHistory(String keyword, String userId) {
     final q = keyword.trim();
     if (q.isEmpty) return;
-    HiveService.addSearchHistory(q);
+    HiveService.addSearchHistory(userId, q);
     notifyListeners();
   }
 

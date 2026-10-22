@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/app_ui.dart';
+import '../../providers/auth_provider.dart';
 import 'pam_feedback_view.dart';
 
 /// Tab "Saran" pada bottom navigation.
@@ -29,38 +31,53 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
 
   void _loadFeedbacks() {
     if (!mounted) return;
-    setState(() {
-      _feedbacks = HiveService.getOfflinePamFeedbacks();
-    });
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId != null) {
+      setState(() {
+        _feedbacks = HiveService.getOfflinePamFeedbacks(userId);
+      });
+    }
   }
 
   Future<void> _refresh() async {
-    final list = await fetchPamFeedbacks();
-    if (!mounted) return;
-    setState(() {
-      _feedbacks = list;
-    });
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId != null) {
+      final list = await fetchPamFeedbacks(userId);
+      if (!mounted) return;
+      setState(() {
+        _feedbacks = list;
+      });
+    }
   }
 
   Future<void> _manualSync() async {
     setState(() => _isSyncing = true);
-    try {
-      final synced = await SyncService.syncPamFeedbacks();
-      await _refresh();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.statusSuccess,
-          content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sinkronisasi gagal: $e')),
-      );
-    } finally {
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId == null) {
       if (mounted) setState(() => _isSyncing = false);
+      return;
+    }
+
+    await SyncService.syncPamFeedbacks(userId)
+        .then((synced) async {
+          await _refresh();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.statusSuccess,
+              content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
+            ),
+          );
+        })
+        .catchError((e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Sinkronisasi gagal: $e')),
+          );
+        })
+        .whenComplete(() {
+          if (mounted) setState(() => _isSyncing = false);
+        });
     }
   }
 
@@ -110,10 +127,9 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
                 Text(
                   'Riwayat Evaluasi (${_feedbacks.length})',
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    color: AppColors.secondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    fontFamily: 'PlayfairDisplay',
                   ),
                 ),
                 TextButton(
@@ -122,7 +138,7 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
 
             PamFeedbackHistoryList(
               feedbacks: _feedbacks,

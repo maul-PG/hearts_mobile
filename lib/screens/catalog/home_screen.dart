@@ -11,9 +11,10 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/auction_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
-import '../../providers/chat_provider.dart';
+import '../../providers/chat_provider.dart',
 import '../../widgets/app_ui.dart';
 import '../../widgets/countdown_text.dart';
 import '../../widgets/hub_category_chips.dart';
@@ -145,7 +146,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 return DropdownMenuItem(value: c, child: Text(c));
               }).toList(),
               onChanged: (val) {
-                if (val != null) catalog.setCurrency(val);
+                if (val != null) {
+                  final userId = context.read<AuthProvider>().currentUserId;
+                  catalog.setCurrency(val, userId);
+                }
               },
             ),
           ),

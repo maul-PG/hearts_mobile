@@ -1,14 +1,17 @@
 import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
 import '../core/services/notification_service.dart';
 import '../core/utils/currency_converter.dart';
+import '../providers/auth_provider.dart';
 
 class CartWishlistProvider with ChangeNotifier {
   List<Map<String, dynamic>> _wishlist = [];
   List<Map<String, dynamic>> _cart = [];
   bool _isSyncing = false;
+  String? _currentUserId;
 
   List<Map<String, dynamic>> get wishlist => _wishlist;
   List<Map<String, dynamic>> get cart => _cart;
@@ -28,12 +31,23 @@ class CartWishlistProvider with ChangeNotifier {
   }
 
   CartWishlistProvider() {
-    _loadFromHive();
+    _loadFromHive(null);
   }
 
-  void _loadFromHive() {
-    _wishlist = HiveService.getWishlist();
-    _cart = HiveService.getCart();
+  /// Load data for a specific user
+  void loadForUser(String? userId) {
+    _loadFromHive(userId);
+  }
+
+  void _loadFromHive(String? userId) {
+    _currentUserId = userId;
+    if (userId != null) {
+      _wishlist = HiveService.getWishlist(userId);
+      _cart = HiveService.getCart(userId);
+    } else {
+      _wishlist = [];
+      _cart = [];
+    }
     notifyListeners();
   }
 
@@ -51,7 +65,9 @@ class CartWishlistProvider with ChangeNotifier {
       _wishlist.add(Map<String, dynamic>.from(product));
     }
 
-    await HiveService.saveWishlist(_wishlist);
+    if (_currentUserId != null) {
+      await HiveService.saveWishlist(_currentUserId!, _wishlist);
+    }
     notifyListeners();
   }
 
@@ -63,20 +79,26 @@ class CartWishlistProvider with ChangeNotifier {
     final id = product['id'] as String;
     if (!isInCart(id)) {
       _cart.add(Map<String, dynamic>.from(product));
-      await HiveService.saveCart(_cart);
+      if (_currentUserId != null) {
+        await HiveService.saveCart(_currentUserId!, _cart);
+      }
       notifyListeners();
     }
   }
 
   Future<void> removeFromCart(String productId) async {
     _cart.removeWhere((p) => p['id'] == productId);
-    await HiveService.saveCart(_cart);
+    if (_currentUserId != null) {
+      await HiveService.saveCart(_currentUserId!, _cart);
+    }
     notifyListeners();
   }
 
   Future<void> clearCart() async {
     _cart.clear();
-    await HiveService.saveCart(_cart);
+    if (_currentUserId != null) {
+      await HiveService.saveCart(_currentUserId!, _cart);
+    }
     notifyListeners();
   }
 
@@ -116,8 +138,10 @@ class CartWishlistProvider with ChangeNotifier {
           }
         }
 
-        await HiveService.saveCart(_cart);
-        await HiveService.saveWishlist(_wishlist);
+        if (_currentUserId != null) {
+          await HiveService.saveCart(_currentUserId!, _cart);
+          await HiveService.saveWishlist(_currentUserId!, _wishlist);
+        }
       }
     } catch (_) {
       // Retain offline status
@@ -163,8 +187,8 @@ class CartWishlistProvider with ChangeNotifier {
       }
     }
 
-    if (hasUpdates) {
-      await HiveService.saveWishlist(_wishlist);
+    if (hasUpdates && _currentUserId != null) {
+      await HiveService.saveWishlist(_currentUserId!, _wishlist);
       notifyListeners();
     }
   }

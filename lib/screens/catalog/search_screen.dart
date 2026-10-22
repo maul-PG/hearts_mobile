@@ -4,6 +4,7 @@ import '../../core/services/hive_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/search_suggestions.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/preloved_product_grid.dart';
@@ -35,7 +36,10 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    _history = HiveService.getSearchHistory();
+    final userId = context.read<AuthProvider>().currentUserId;
+    if (userId != null) {
+      _history = HiveService.getSearchHistory(userId);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
     });
@@ -49,20 +53,29 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _reloadHistory() {
-    if (!mounted) return;
-    setState(() {
-      _history = HiveService.getSearchHistory();
-    });
+    final userId = context.read<AuthProvider>().currentUserId;
+    if (userId != null) {
+      if (!mounted) return;
+      setState(() {
+        _history = HiveService.getSearchHistory(userId);
+      });
+    }
   }
 
   Future<void> _deleteTerm(String term) async {
-    await HiveService.removeSearchHistory(term);
-    _reloadHistory();
+    final userId = context.read<AuthProvider>().currentUserId;
+    if (userId != null) {
+      await HiveService.removeSearchHistory(userId, term);
+      _reloadHistory();
+    }
   }
 
   Future<void> _clearAll() async {
-    await HiveService.clearSearchHistory();
-    _reloadHistory();
+    final userId = context.read<AuthProvider>().currentUserId;
+    if (userId != null) {
+      await HiveService.clearSearchHistory(userId);
+      _reloadHistory();
+    }
   }
 
   /// Jalankan pencarian: simpan ke riwayat, query backend, dan tampilkan hasil.
@@ -75,7 +88,8 @@ class _SearchScreenState extends State<SearchScreen> {
       _submittedQuery = query;
     });
     final catalog = context.read<CatalogProvider>();
-    catalog.recordSearchHistory(query);
+    final userId = context.read<AuthProvider>().currentUserId;
+    catalog.recordSearchHistory(query, userId ?? '');
     catalog.runSearch(query);
     _focusNode.unfocus();
   }

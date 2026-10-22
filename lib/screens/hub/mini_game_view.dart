@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
@@ -9,6 +10,7 @@ import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
+import '../../providers/auth_provider.dart';
 
 class Subtab4MiniGame extends StatefulWidget {
   const Subtab4MiniGame({super.key});
@@ -74,9 +76,12 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
   }
 
   void _loadStoredData() {
-    setState(() {
-      _myVouchers = HiveService.getClaimedVouchers();
-    });
+    final userId = context.read<AuthProvider>().currentUserId;
+    if (userId != null) {
+      setState(() {
+        _myVouchers = HiveService.getClaimedVouchers(userId);
+      });
+    }
   }
 
   Future<void> _checkDailyStatus() async {
@@ -255,13 +260,14 @@ class _Subtab4MiniGameState extends State<Subtab4MiniGame> with SingleTickerProv
         },
       ) as Map<String, dynamic>?;
 
-      if (res != null && res['reward'] != null) {
-        final reward = Map<String, dynamic>.from(res['reward'] as Map);
-        await HiveService.saveClaimedVoucher(reward);
+      final userId = context.read<AuthProvider>().currentUserId;
+        if (res != null && res['reward'] != null && userId != null) {
+          final reward = Map<String, dynamic>.from(res['reward'] as Map);
+          await HiveService.saveClaimedVoucher(userId, reward);
 
-        if (tierString == 'GRAIL') {
-          await HiveService.setGrailHunterBadge(true);
-        }
+          if (tierString == 'GRAIL') {
+            await HiveService.setGrailHunterBadge(userId, true);
+          }
 
         // Celebratory instant local notification (FR-33 & FR-36)
         final String perk = reward['perks'] ?? 'Voucher Diskon Terverifikasi';

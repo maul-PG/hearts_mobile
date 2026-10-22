@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/auth_provider.dart';
 import 'pam_feedback_view.dart';
 
 /// Halaman Saran & Kesan PAM (FR-39) — versi halaman penuh.
@@ -27,38 +29,53 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
 
   void _loadFeedbacks() {
     if (!mounted) return;
-    setState(() {
-      _feedbacks = HiveService.getOfflinePamFeedbacks();
-    });
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId != null) {
+      setState(() {
+        _feedbacks = HiveService.getOfflinePamFeedbacks(userId);
+      });
+    }
   }
 
   Future<void> _refresh() async {
-    final list = await fetchPamFeedbacks();
-    if (!mounted) return;
-    setState(() {
-      _feedbacks = list;
-    });
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId != null) {
+      final list = await fetchPamFeedbacks(userId);
+      if (!mounted) return;
+      setState(() {
+        _feedbacks = list;
+      });
+    }
   }
 
   Future<void> _manualSync() async {
     setState(() => _isSyncing = true);
-    try {
-      final synced = await SyncService.syncPamFeedbacks();
-      await _refresh();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.statusSuccess,
-          content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sinkronisasi gagal: $e')),
-      );
-    } finally {
+    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    if (userId == null) {
       if (mounted) setState(() => _isSyncing = false);
+      return;
+    }
+
+    await SyncService.syncPamFeedbacks(userId)
+        .then((synced) async {
+          await _refresh();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.statusSuccess,
+              content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
+            ),
+          );
+        })
+        .catchError((e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Sinkronisasi gagal: $e')),
+          );
+        })
+        .whenComplete(() {
+          if (mounted) setState(() => _isSyncing = false);
+        });
     }
   }
 
@@ -67,56 +84,42 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Saran & Kesan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2)),
-            Text('Evaluasi Mata Kuliah Pemrograman Aplikasi Mobile', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
-          ],
+        title: const Text(
+          'SARAN & KESAN PAM',
+          style: TextStyle(fontSize: 13, letterSpacing: 2),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Sinkronkan Data',
-            icon: _isSyncing
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync_rounded),
-            onPressed: _isSyncing ? null : _manualSync,
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
             PamFeedbackSummaryCard(feedbacks: _feedbacks),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
-            const Text(
-              'Formulir Evaluasi',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.5,
-                color: AppColors.secondary,
-              ),
+            AppPrimaryButton(
+              key: const Key('btn_pam_new_evaluation'),
+              label: 'Tulis Evaluasi Baru',
+              icon: Icons.edit_outlined,
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PamFeedbackFormPage()),
+                );
+                _refresh();
+              },
             ),
-            const SizedBox(height: 10),
-
-            PamFeedbackForm(onSaved: _loadFeedbacks),
             const SizedBox(height: 24),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'DAFTAR EVALUASI TERSIMPAN (${_feedbacks.length})',
+                  'Riwayat Evaluasi (${_feedbacks.length})',
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    color: AppColors.secondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    fontFamily: 'PlayfairDisplay',
                   ),
                 ),
                 TextButton(
@@ -125,7 +128,7 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
 
             PamFeedbackHistoryList(
               feedbacks: _feedbacks,
@@ -134,6 +137,12 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: _isSyncing
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: const LinearProgressIndicator(),
+            )
+          : null,
     );
   }
 }

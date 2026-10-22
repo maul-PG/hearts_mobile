@@ -35,6 +35,9 @@ class AuthProvider with ChangeNotifier {
   int get auctionDefaultCount =>
       (_currentUser?['auctionDefaultCount'] as num?)?.toInt() ?? 0;
 
+  String? get currentUserId =>
+      _currentUser?['id'] as String?;
+
   Future<void> refreshProfile({bool silent = true}) async {
     if (!_isAuthenticated) return;
 
@@ -381,6 +384,10 @@ class AuthProvider with ChangeNotifier {
     } catch (_) {}
 
     await ApiService.deleteToken();
+    final userId = _currentUser?['id'] as String?;
+    if (userId != null) {
+      await HiveService.clearAllUserData(userId);
+    }
     await HiveService.clearUserCache();
 
     _currentUser = null;

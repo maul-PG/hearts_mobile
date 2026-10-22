@@ -689,9 +689,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               ],
             ),
             () {
-              final activeVouchers = HiveService.getClaimedVouchers()
-                  .where((v) => v['isClaimed'] != true)
-                  .toList();
+final activeVouchers = HiveService.getClaimedVouchers(
+                      context.read<AuthProvider>().currentUserId ?? '',
+                    )
+                    .where((v) => v['isClaimed'] != true)
+                    .toList();
               if (activeVouchers.isEmpty) return const SizedBox.shrink();
 
               return Column(

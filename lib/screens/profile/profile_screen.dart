@@ -350,7 +350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                           ),
-                          if (HiveService.hasGrailHunterBadge()) ...[
+                          if (HiveService.hasGrailHunterBadge(context.read<AuthProvider>().currentUserId ?? '')) ...[
                             const SizedBox(height: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
