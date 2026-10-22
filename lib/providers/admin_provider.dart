@@ -82,31 +82,38 @@ class AdminProvider with ChangeNotifier {
 
   Future<Map<String, dynamic>> approveAuction(
     String auctionId, {
-    required double startingPriceIdr,
     required double bidIncrementIdr,
     required DateTime startsAtUtc,
     required DateTime endsAtUtc,
+    bool isRare = true,
   }) async {
     final response = await ApiService.patch(
       ApiConstants.adminAuctionAction(auctionId),
       body: {
         'action': 'approve',
-        'startingPriceIdr': startingPriceIdr,
         'bidIncrementIdr': bidIncrementIdr,
         'startsAtUtc': startsAtUtc.toIso8601String(),
         'endsAtUtc': endsAtUtc.toIso8601String(),
+        'isRare': isRare,
       },
     ) as Map<String, dynamic>;
     await loadDashboard();
     return response;
   }
 
-  Future<Map<String, dynamic>> rejectAuction(String auctionId, {String? note}) async {
+  Future<Map<String, dynamic>> rejectAuction(
+    String auctionId, {
+    required String rejectionCode,
+    String? note,
+    bool? isRare,
+  }) async {
     final response = await ApiService.patch(
       ApiConstants.adminAuctionAction(auctionId),
       body: {
         'action': 'reject',
+        'rejectionCode': rejectionCode,
         if (note != null && note.trim().isNotEmpty) 'reviewNote': note.trim(),
+        'isRare': ?isRare,
       },
     ) as Map<String, dynamic>;
     await loadDashboard();
@@ -125,12 +132,36 @@ class AdminProvider with ChangeNotifier {
     return response;
   }
 
-  Future<void> updateUser(String userId, {String? role, bool? isKycVerified}) async {
+  Future<void> updateUser(
+    String userId, {
+    String? role,
+    bool? isKycVerified,
+    bool? isAuctionBlacklisted,
+    String? auctionBlacklistReason,
+  }) async {
     await ApiService.patch(
       '${ApiConstants.adminUsers}/$userId',
       body: {
         'role': ?role,
         'isKycVerified': ?isKycVerified,
+        'isAuctionBlacklisted': ?isAuctionBlacklisted,
+        'auctionBlacklistReason': ?auctionBlacklistReason,
+      },
+    );
+    await loadUsers();
+  }
+
+  Future<void> setAuctionBlacklist(
+    String userId, {
+    required bool blacklisted,
+    String? reason,
+  }) async {
+    await ApiService.patch(
+      '${ApiConstants.adminUsers}/$userId',
+      body: {
+        'isAuctionBlacklisted': blacklisted,
+        if (blacklisted && reason != null && reason.trim().isNotEmpty)
+          'auctionBlacklistReason': reason.trim(),
       },
     );
     await loadUsers();

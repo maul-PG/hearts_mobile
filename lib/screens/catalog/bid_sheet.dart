@@ -64,10 +64,18 @@ class _BidSheetState extends State<BidSheet> {
     }
 
     final balance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0;
-    if (amount > balance) {
+    final isCurrentLeader =
+        widget.auction['winnerId'] != null &&
+        widget.auction['winnerId'] == auth.currentUser?['id'];
+    final existingHeld = isCurrentLeader
+        ? (widget.auction['heldAmountIdr'] as num?)?.toDouble() ?? 0
+        : 0.0;
+    final availableForBid = balance + existingHeld;
+
+    if (amount > availableForBid) {
       setState(() {
         _errorMessage =
-            'Saldo Hearts Pay tidak mencukupi. Saldo Anda ${CurrencyConverter.format(balance)}.';
+            'Saldo Hearts Pay tidak mencukupi. Tersedia ${CurrencyConverter.format(availableForBid)}${existingHeld > 0 ? ' (termasuk dana lelang tertahan)' : ''}.';
       });
       return;
     }
@@ -93,7 +101,16 @@ class _BidSheetState extends State<BidSheet> {
   @override
   Widget build(BuildContext context) {
     final auctionProvider = context.watch<AuctionProvider>();
+    final auth = context.watch<AuthProvider>();
     final currentBid = (widget.auction['currentBidIdr'] as num?)?.toDouble();
+    final balance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0;
+    final isCurrentLeader =
+        widget.auction['winnerId'] != null &&
+        widget.auction['winnerId'] == auth.currentUser?['id'];
+    final existingHeld = isCurrentLeader
+        ? (widget.auction['heldAmountIdr'] as num?)?.toDouble() ?? 0
+        : 0.0;
+    final availableForBid = balance + existingHeld;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
@@ -165,6 +182,13 @@ class _BidSheetState extends State<BidSheet> {
                   fontSize: 11,
                   color: AppColors.secondary,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                existingHeld > 0
+                    ? 'Tersedia ${CurrencyConverter.format(availableForBid)} (saldo + dana hold)'
+                    : 'Saldo Hearts Pay: ${CurrencyConverter.format(balance)}',
+                style: const TextStyle(fontSize: 10, color: AppColors.secondary),
               ),
               const SizedBox(height: 12),
               Wrap(

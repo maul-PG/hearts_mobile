@@ -52,7 +52,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     }
     final auction = await context.read<AuctionProvider>().loadDetail(
       widget.auctionId,
-      silent: true,
+      silent: silent,
     );
     if (!mounted) return;
     setState(() {
@@ -88,7 +88,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
       case 'SETTLED':
         return 'SELESAI';
       case 'EXPIRED':
-        return 'TIDAK ADA PEMENANG';
+        return 'KEDALUWARSA / GAGAL BAYAR';
       case 'CANCELLED':
         return 'DIBATALKAN';
       default:
@@ -96,11 +96,25 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     }
   }
 
+  DateTime _serverNow() =>
+      context.read<AuctionProvider>().currentServerTimeUtc;
+
   Future<void> _openBidSheet(Map<String, dynamic> auction) async {
     final auth = context.read<AuthProvider>();
     if (auth.currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Masuk terlebih dahulu untuk ikut lelang.')),
+      );
+      return;
+    }
+    if (auth.isAuctionBlacklisted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            auth.auctionBlacklistReason ??
+                'Akun Anda diblacklist dari lelang karena gagal bayar.',
+          ),
+        ),
       );
       return;
     }
@@ -120,13 +134,16 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => BidSheet(auction: auction),
     );
-    if (result != null) await _load(silent: true);
+    if (result != null) {
+      await auth.refreshProfile();
+      await _load(silent: true);
+    }
   }
 
-  void _openCheckout(Map<String, dynamic> auction) {
+  Future<void> _openCheckout(Map<String, dynamic> auction) async {
     final product = auction['product'] as Map<String, dynamic>?;
     if (product == null) return;
-    showModalBottomSheet(
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -134,8 +151,12 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
         product: product,
         agreedPriceIdr: (auction['winningBidIdr'] as num?)?.toDouble(),
         auctionId: auction['id'].toString(),
+        heldAmountIdr: (auction['heldAmountIdr'] as num?)?.toDouble(),
       ),
-    ).then((_) => _load(silent: true));
+    );
+    if (!mounted) return;
+    await context.read<AuthProvider>().refreshProfile();
+    await _load(silent: true);
   }
 
   @override
@@ -152,7 +173,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
         product?['sellerId'] != null && product!['sellerId'] == auth.currentUser?['id'];
     final isWinner =
         auction?['winnerId'] != null && auction!['winnerId'] == auth.currentUser?['id'];
-    final canBid = status == 'ACTIVE' && !isSeller;
+    final isBlacklisted = auth.isAuctionBlacklisted;
+    final canBid =
+        status == 'ACTIVE' && !isSeller && !isBlacklisted;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -172,6 +195,10 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   if (product != null) _buildProductCard(product, auction!),
+                  if (isBlacklisted) ...[
+                    const SizedBox(height: 12),
+                    _buildBlacklistBanner(auth),
+                  ],
                   const SizedBox(height: 16),
                   _buildStatusCard(auction!, status, currency, fxRates),
                   const SizedBox(height: 16),
@@ -183,7 +210,14 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
             ),
       bottomNavigationBar: auction == null
           ? null
-          : _buildBottomBar(auction, status, canBid, isWinner, isSeller),
+          : _buildBottomBar(
+              auction,
+              status,
+              canBid,
+              isWinner,
+              isSeller,
+              isBlacklisted,
+            ),
     );
   }
 
@@ -232,6 +266,36 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     );
   }
 
+  Widget _buildBlacklistBanner(AuthProvider auth) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.block_rounded, size: 16, color: AppColors.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              auth.auctionBlacklistReason ??
+                  'Akun Anda diblacklist dari lelang karena gagal menyelesaikan pembayaran.',
+              style: const TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatusCard(
     Map<String, dynamic> auction,
     String? status,
@@ -243,6 +307,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
         (auction['startingPriceIdr'] as num?)?.toDouble() ??
         0;
     final minimumNext = (auction['minimumNextBid'] as num?)?.toDouble() ?? 0;
+    final heldAmount = (auction['heldAmountIdr'] as num?)?.toDouble() ?? 0;
+    final extensions =
+        (auction['antiSnipingExtensions'] as num?)?.toInt() ?? 0;
     final endsAt = _parseUtc(auction['endsAtUtc']);
     final paymentDeadline = _parseUtc(auction['paymentDeadlineUtc']);
 
@@ -278,8 +345,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               if (status == 'ACTIVE' && endsAt != null)
                 CountdownText(
                   targetUtc: endsAt,
-                  nowProvider: () => DateTime.now().toUtc(),
+                  nowProvider: _serverNow,
                   prefix: 'Sisa ',
+                  onCompleted: () => _load(silent: true),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -313,13 +381,36 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               'Bid berikutnya minimal ${CurrencyConverter.format(minimumNext)}',
               style: const TextStyle(fontSize: 11, color: AppColors.secondary),
             ),
+            if (heldAmount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Dana tertahan penawar tertinggi: ${CurrencyConverter.format(heldAmount)}',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.secondary,
+                  ),
+                ),
+              ),
+            if (extensions > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Waktu diperpanjang $extensions kali karena bid mendekati penutupan.',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.tertiary,
+                  ),
+                ),
+              ),
           ],
           if (status == 'PENDING_PAYMENT' && paymentDeadline != null) ...[
             const SizedBox(height: 8),
             CountdownText(
               targetUtc: paymentDeadline,
-              nowProvider: () => DateTime.now().toUtc(),
+              nowProvider: _serverNow,
               prefix: 'Batas bayar ',
+              onCompleted: () => _load(silent: true),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -373,8 +464,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
             const SizedBox(height: 10),
             CountdownText(
               targetUtc: startsAt,
-              nowProvider: () => DateTime.now().toUtc(),
+              nowProvider: _serverNow,
               prefix: 'Mulai dalam ',
+              onCompleted: () => _load(silent: true),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -487,9 +579,20 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     bool canBid,
     bool isWinner,
     bool isSeller,
+    bool isBlacklisted,
   ) {
     final winnerId = auction['winnerId'];
     final showPay = status == 'PENDING_PAYMENT' && isWinner;
+
+    if (status == 'ACTIVE' && isBlacklisted) {
+      return _bottomContainer(
+        const Text(
+          'Penawaran dinonaktifkan karena akun Anda diblacklist dari lelang.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: AppColors.error),
+        ),
+      );
+    }
 
     if (!canBid && !showPay) {
       if (status == 'PENDING_PAYMENT' && winnerId != null && !isWinner) {

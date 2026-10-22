@@ -299,6 +299,20 @@ class _SellProductScreenState extends State<SellProductScreen> {
       return;
     }
 
+    if (_requestAuction) {
+      final proposed = double.tryParse(
+        _proposedStartPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+      );
+      if (proposed == null || proposed <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Harga awal lelang yang diusulkan wajib diisi.'),
+          ),
+        );
+        return;
+      }
+    }
+
     setState(() {
       _isSubmitting = true;
     });
@@ -320,8 +334,6 @@ class _SellProductScreenState extends State<SellProductScreen> {
       final createResponse = await ApiService.postMultipart(
         ApiConstants.products,
         fields: fields,
-        fileFieldName: 'image',
-        file: _selectedImages.first,
         filesFieldName: 'images',
         files: _selectedImages,
       );
@@ -332,10 +344,10 @@ class _SellProductScreenState extends State<SellProductScreen> {
         final proposed = double.tryParse(
           _proposedStartPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
         );
-        if (productId != null) {
+        if (productId != null && proposed != null && proposed > 0) {
           await auctionProvider.requestAuction(
             productId: productId,
-            proposedStartPrice: proposed != null && proposed > 0 ? proposed : price,
+            proposedStartPrice: proposed,
             note: 'Pengajuan lelang dari penjual.',
           );
         }

@@ -52,6 +52,10 @@ router.get('/me', requireAuth, async (req, res) => {
       isKycVerified: user.isKycVerified,
       kycDocumentUrl: user.kycDocumentUrl,
       walletBalance: Number(user.walletBalance),
+      isAuctionBlacklisted: user.isAuctionBlacklisted,
+      auctionDefaultCount: user.auctionDefaultCount,
+      auctionBlacklistedAt: user.auctionBlacklistedAt,
+      auctionBlacklistReason: user.auctionBlacklistReason,
       biometricEnabled: user.biometricEnabled,
       latitude: user.latitude,
       longitude: user.longitude,
@@ -264,6 +268,7 @@ router.get('/wallet/transactions', requireAuth, async (req, res) => {
     const formatted = transactions.map((t) => ({
       id: t.id,
       orderId: t.orderId,
+      auctionId: t.auctionId,
       type: t.type,
       amountIdr: Number(t.amountIdr),
       balanceAfter: Number(t.balanceAfter),

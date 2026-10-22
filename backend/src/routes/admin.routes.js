@@ -37,16 +37,19 @@ const auctionInclude = {
 
 const updateAuctionSchema = z.object({
   action: z.enum(['approve', 'reject', 'update']).default('update'),
-  startingPriceIdr: z.number().positive('Harga awal harus lebih dari 0').optional(),
   bidIncrementIdr: z.number().positive('Kelipatan bid harus lebih dari 0').optional(),
   startsAtUtc: z.coerce.date().optional(),
   endsAtUtc: z.coerce.date().optional(),
+  isRare: z.boolean().optional(),
+  rejectionCode: z.enum(['PRICE_NOT_SUITABLE', 'NOT_RARE', 'OTHER']).optional(),
   reviewNote: z.string().max(255).optional(),
 });
 
 const updateUserSchema = z.object({
   role: z.enum(['USER', 'ADMIN']).optional(),
   isKycVerified: z.boolean().optional(),
+  isAuctionBlacklisted: z.boolean().optional(),
+  auctionBlacklistReason: z.string().max(255).optional().nullable(),
 });
 
 // GET /api/admin/stats
@@ -54,7 +57,15 @@ router.get('/stats', async (req, res) => {
   try {
     await syncAuctionStates();
 
-    const [statusGroups, totalBids, settledAgg, totalUsers, pendingKyc, activeProducts] = await Promise.all([
+    const [
+      statusGroups,
+      totalBids,
+      settledAgg,
+      totalUsers,
+      pendingKyc,
+      activeProducts,
+      blacklistedUsers,
+    ] = await Promise.all([
       prisma.auction.groupBy({ by: ['status'], _count: { _all: true } }),
       prisma.auctionBid.count(),
       prisma.auction.aggregate({
@@ -64,6 +75,7 @@ router.get('/stats', async (req, res) => {
       prisma.user.count(),
       prisma.user.count({ where: { isKycVerified: false } }),
       prisma.product.count({ where: { status: 'AVAILABLE' } }),
+      prisma.user.count({ where: { isAuctionBlacklisted: true } }),
     ]);
 
     const auctionsByStatus = statusGroups.reduce((acc, group) => {
@@ -76,10 +88,12 @@ router.get('/stats', async (req, res) => {
       pendingAuctions: auctionsByStatus.PENDING || 0,
       activeAuctions: auctionsByStatus.ACTIVE || 0,
       scheduledAuctions: auctionsByStatus.SCHEDULED || 0,
+      pendingPaymentAuctions: auctionsByStatus.PENDING_PAYMENT || 0,
       settledAuctions: auctionsByStatus.SETTLED || 0,
       totalBids,
       gmvIdr: Number(settledAgg._sum.winningBidIdr || 0),
       totalUsers,
+      blacklistedUsers,
       pendingKyc,
       activeProducts,
       serverTimeUtc: new Date().toISOString(),
@@ -96,7 +110,12 @@ router.get('/auctions', async (req, res) => {
     await syncAuctionStates();
 
     const status = req.query.status ? String(req.query.status).toUpperCase() : null;
-    const where = status && status !== 'ALL' ? { status } : {};
+    let where = {};
+    if (status === 'REJECTED') {
+      where = { status: 'CANCELLED', rejectionCode: { not: null } };
+    } else if (status && status !== 'ALL') {
+      where = { status };
+    }
 
     const auctions = await prisma.auction.findMany({
       where,
@@ -117,41 +136,105 @@ router.get('/auctions', async (req, res) => {
 // PATCH /api/admin/auctions/:id
 router.patch('/auctions/:id', validateBody(updateAuctionSchema), async (req, res) => {
   try {
-    const { action, startingPriceIdr, bidIncrementIdr, startsAtUtc, endsAtUtc, reviewNote } = req.body;
+    const { action, bidIncrementIdr, startsAtUtc, endsAtUtc, isRare, rejectionCode, reviewNote } =
+      req.body;
 
-    const existing = await prisma.auction.findUnique({ where: { id: req.params.id } });
+    const existing = await prisma.auction.findUnique({
+      where: { id: req.params.id },
+      include: { product: true },
+    });
     if (!existing) {
       return sendError(res, 404, 'AUCTION_NOT_FOUND', 'Sesi lelang tidak ditemukan.');
     }
 
-    if (['SETTLED', 'CANCELLED'].includes(existing.status)) {
-      return sendError(res, 409, 'AUCTION_FINALIZED', 'Lelang yang sudah selesai atau dibatalkan tidak dapat diubah.');
+    if (action === 'approve' || action === 'reject') {
+      if (existing.status !== 'PENDING') {
+        return sendError(
+          res,
+          409,
+          'AUCTION_NOT_PENDING',
+          'Hanya pengajuan berstatus PENDING yang dapat disetujui atau ditolak.'
+        );
+      }
+    }
+
+    if (action === 'update' && !['PENDING', 'SCHEDULED', 'ACTIVE'].includes(existing.status)) {
+      return sendError(res, 409, 'AUCTION_FINALIZED', 'Sesi lelang ini tidak dapat diubah lagi.');
     }
 
     if (action === 'reject') {
-      const rejected = await prisma.auction.update({
-        where: { id: existing.id },
-        data: {
-          status: 'CANCELLED',
-          reviewNote: reviewNote || 'Pengajuan lelang ditolak admin.',
-          finalizedAt: new Date(),
-        },
-        include: auctionInclude,
+      if (!rejectionCode) {
+        return sendError(res, 400, 'VALIDATION_ERROR', 'Alasan penolakan wajib dipilih.');
+      }
+
+      const nextRare =
+        rejectionCode === 'NOT_RARE'
+          ? false
+          : isRare !== undefined
+            ? isRare
+            : Boolean(existing.product?.isRare);
+
+      const rejected = await prisma.$transaction(async (tx) => {
+        await tx.product.update({
+          where: { id: existing.productId },
+          data: { isRare: nextRare },
+        });
+
+        return tx.auction.update({
+          where: { id: existing.id },
+          data: {
+            status: 'CANCELLED',
+            rejectionCode,
+            reviewNote: reviewNote || 'Pengajuan lelang ditolak admin.',
+            startingPriceIdr: null,
+            bidIncrementIdr: null,
+            startsAtUtc: null,
+            endsAtUtc: null,
+            heldAmountIdr: 0,
+            finalizedAt: new Date(),
+          },
+          include: auctionInclude,
+        });
       });
+
       return sendSuccess(res, { auction: formatAuction(rejected) });
     }
 
-    const nextStartingPrice = startingPriceIdr ?? (existing.startingPriceIdr ? Number(existing.startingPriceIdr) : null);
-    const nextIncrement = bidIncrementIdr ?? (existing.bidIncrementIdr ? Number(existing.bidIncrementIdr) : null);
+    const nextStartingPrice =
+      action === 'approve'
+        ? Number(existing.proposedStartPrice)
+        : existing.startingPriceIdr
+          ? Number(existing.startingPriceIdr)
+          : null;
+    const nextIncrement =
+      bidIncrementIdr ?? (existing.bidIncrementIdr ? Number(existing.bidIncrementIdr) : null);
     const nextStartsAt = startsAtUtc ?? existing.startsAtUtc;
     const nextEndsAt = endsAtUtc ?? existing.endsAtUtc;
 
-    if (!nextStartingPrice || !nextIncrement || !nextStartsAt || !nextEndsAt) {
+    if (action === 'approve' && (!nextStartingPrice || !nextIncrement || !nextStartsAt || !nextEndsAt)) {
       return sendError(
         res,
         400,
         'VALIDATION_ERROR',
-        'Harga awal, kelipatan bid, jam buka, dan jam tutup wajib diisi untuk menyetujui lelang.'
+        'Harga usulan seller, kelipatan bid, jam buka, dan jam tutup wajib tersedia untuk menyetujui lelang.'
+      );
+    }
+
+    if (action === 'update' && (!nextIncrement || !nextStartsAt || !nextEndsAt)) {
+      return sendError(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Kelipatan bid, jam buka, dan jam tutup wajib diisi.'
+      );
+    }
+
+    if (action === 'approve' && isRare !== true) {
+      return sendError(
+        res,
+        400,
+        'AUCTION_NOT_RARE',
+        'Tandai produk sebagai rare terlebih dahulu, atau tolak pengajuan dengan alasan NOT_RARE.'
       );
     }
 
@@ -159,31 +242,50 @@ router.patch('/auctions/:id', validateBody(updateAuctionSchema), async (req, res
       return sendError(res, 400, 'VALIDATION_ERROR', 'Jam tutup harus setelah jam buka.');
     }
 
-    if (existing.currentBidIdr && Number(nextStartingPrice) > Number(existing.currentBidIdr)) {
-      return sendError(res, 400, 'VALIDATION_ERROR', 'Harga awal tidak boleh melebihi bid tertinggi saat ini.');
+    const now = new Date();
+    if (now >= new Date(nextEndsAt)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Jam tutup yang dipilih sudah lewat.');
     }
 
-    const now = new Date();
-    let nextStatus = existing.status;
+    if (
+      existing.currentBidIdr &&
+      nextStartingPrice &&
+      Number(nextStartingPrice) > Number(existing.currentBidIdr)
+    ) {
+      return sendError(
+        res,
+        400,
+        'VALIDATION_ERROR',
+        'Harga awal tidak boleh melebihi bid tertinggi saat ini.'
+      );
+    }
 
+    let nextStatus = existing.status;
     if (action === 'approve') {
-      if (now >= new Date(nextEndsAt)) {
-        return sendError(res, 400, 'VALIDATION_ERROR', 'Jam tutup yang dipilih sudah lewat.');
-      }
       nextStatus = now >= new Date(nextStartsAt) ? 'ACTIVE' : 'SCHEDULED';
     }
 
-    const updated = await prisma.auction.update({
-      where: { id: existing.id },
-      data: {
-        startingPriceIdr: nextStartingPrice,
-        bidIncrementIdr: nextIncrement,
-        startsAtUtc: nextStartsAt,
-        endsAtUtc: nextEndsAt,
-        status: nextStatus,
-        reviewNote: reviewNote ?? existing.reviewNote,
-      },
-      include: auctionInclude,
+    const updated = await prisma.$transaction(async (tx) => {
+      if (action === 'approve' || isRare !== undefined) {
+        await tx.product.update({
+          where: { id: existing.productId },
+          data: { isRare: action === 'approve' ? true : isRare },
+        });
+      }
+
+      return tx.auction.update({
+        where: { id: existing.id },
+        data: {
+          startingPriceIdr: nextStartingPrice,
+          bidIncrementIdr: nextIncrement,
+          startsAtUtc: nextStartsAt,
+          endsAtUtc: nextEndsAt,
+          status: nextStatus,
+          rejectionCode: action === 'approve' ? null : existing.rejectionCode,
+          reviewNote: reviewNote ?? existing.reviewNote,
+        },
+        include: auctionInclude,
+      });
     });
 
     return sendSuccess(res, { auction: formatAuction(updated) });
@@ -249,6 +351,10 @@ router.get('/users', async (req, res) => {
         role: true,
         isKycVerified: true,
         walletBalance: true,
+        isAuctionBlacklisted: true,
+        auctionDefaultCount: true,
+        auctionBlacklistedAt: true,
+        auctionBlacklistReason: true,
         createdAt: true,
       },
     });
@@ -265,17 +371,34 @@ router.get('/users', async (req, res) => {
 // PATCH /api/admin/users/:id
 router.patch('/users/:id', validateBody(updateUserSchema), async (req, res) => {
   try {
-    const { role, isKycVerified } = req.body;
+    const { role, isKycVerified, isAuctionBlacklisted, auctionBlacklistReason } = req.body;
 
     if (req.params.id === req.user.id && role === 'USER') {
       return sendError(res, 400, 'CANNOT_DEMOTE_SELF', 'Admin tidak dapat menurunkan role dirinya sendiri.');
     }
+
+    const blacklistData =
+      isAuctionBlacklisted === undefined
+        ? {}
+        : isAuctionBlacklisted
+          ? {
+              isAuctionBlacklisted: true,
+              auctionBlacklistedAt: new Date(),
+              auctionBlacklistReason:
+                auctionBlacklistReason?.trim() || 'Diblokir dari lelang oleh admin.',
+            }
+          : {
+              isAuctionBlacklisted: false,
+              auctionBlacklistedAt: null,
+              auctionBlacklistReason: null,
+            };
 
     const user = await prisma.user.update({
       where: { id: req.params.id },
       data: {
         ...(role !== undefined ? { role } : {}),
         ...(isKycVerified !== undefined ? { isKycVerified } : {}),
+        ...blacklistData,
       },
       select: {
         id: true,
@@ -285,6 +408,10 @@ router.patch('/users/:id', validateBody(updateUserSchema), async (req, res) => {
         role: true,
         isKycVerified: true,
         walletBalance: true,
+        isAuctionBlacklisted: true,
+        auctionDefaultCount: true,
+        auctionBlacklistedAt: true,
+        auctionBlacklistReason: true,
       },
     });
 

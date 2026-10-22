@@ -12,6 +12,16 @@ const { isValidSizeForCategory } = require('../constants/productSizes');
 
 const router = express.Router();
 
+const BLOCKING_AUCTION_STATUSES = ['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'];
+
+async function findBlockingAuction(productId) {
+  const auction = await prisma.auction.findUnique({
+    where: { productId },
+    select: { id: true, status: true },
+  });
+  return auction && BLOCKING_AUCTION_STATUSES.includes(auction.status) ? auction : null;
+}
+
 const uploadListingImages = (req, res, next) => {
   upload.fields([
     { name: 'images', maxCount: 5 },
@@ -73,6 +83,22 @@ router.get('/', async (req, res) => {
       }));
     }
 
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : []),
+      {
+        OR: [
+          { auction: { is: null } },
+          {
+            auction: {
+              is: {
+                status: { notIn: ['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'] },
+              },
+            },
+          },
+        ],
+      },
+    ];
+
     let orderBy = { createdAt: 'desc' };
     if (sort === 'cheapest') {
       orderBy = { priceIdr: 'asc' };
@@ -104,8 +130,11 @@ router.get('/', async (req, res) => {
             startsAtUtc: true,
             endsAtUtc: true,
             currentBidIdr: true,
+            heldAmountIdr: true,
             winningBidIdr: true,
             paymentDeadlineUtc: true,
+            paymentDefaultedAt: true,
+            antiSnipingExtensions: true,
             _count: { select: { bids: true } },
           },
         },
@@ -132,6 +161,7 @@ router.get('/', async (req, res) => {
         imageUrls: (p.imageUrls && p.imageUrls.length > 0) ? p.imageUrls : [p.imageUrl],
         styleTags: p.styleTags,
         isTimedDrop: p.isTimedDrop,
+        isRare: p.isRare,
         dropTimeUtc: p.dropTimeUtc,
         status: p.status,
         distanceKm,
@@ -142,6 +172,7 @@ router.get('/', async (req, res) => {
               startingPriceIdr: p.auction.startingPriceIdr ? Number(p.auction.startingPriceIdr) : null,
               bidIncrementIdr: p.auction.bidIncrementIdr ? Number(p.auction.bidIncrementIdr) : null,
               currentBidIdr: p.auction.currentBidIdr ? Number(p.auction.currentBidIdr) : null,
+              heldAmountIdr: p.auction.heldAmountIdr ? Number(p.auction.heldAmountIdr) : 0,
               winningBidIdr: p.auction.winningBidIdr ? Number(p.auction.winningBidIdr) : null,
               bidCount: p.auction._count?.bids ?? 0,
               minimumNextBid:
@@ -358,8 +389,11 @@ router.get('/:id', async (req, res) => {
               startsAtUtc: product.auction.startsAtUtc,
               endsAtUtc: product.auction.endsAtUtc,
               currentBidIdr: product.auction.currentBidIdr ? Number(product.auction.currentBidIdr) : null,
+              heldAmountIdr: product.auction.heldAmountIdr ? Number(product.auction.heldAmountIdr) : 0,
               winningBidIdr: product.auction.winningBidIdr ? Number(product.auction.winningBidIdr) : null,
               paymentDeadlineUtc: product.auction.paymentDeadlineUtc,
+              paymentDefaultedAt: product.auction.paymentDefaultedAt,
+              antiSnipingExtensions: product.auction.antiSnipingExtensions ?? 0,
               bidCount: product.auction._count?.bids ?? 0,
               minimumNextBid:
                 product.auction.currentBidIdr && product.auction.bidIncrementIdr
@@ -599,6 +633,16 @@ router.put('/:id', requireAuth, async (req, res) => {
       return sendError(res, 403, 'FORBIDDEN', 'Hanya penjual produk yang berhak memperbarui informasi produk.');
     }
 
+    const blockingAuction = await findBlockingAuction(id);
+    if (blockingAuction) {
+      return sendError(
+        res,
+        409,
+        'AUCTION_LOCKED',
+        'Produk sedang terikat sesi lelang dan tidak dapat diubah sampai lelang selesai.'
+      );
+    }
+
     const oldPrice = Number(product.priceIdr);
     const updateData = {};
     let priceDropped = false;
@@ -664,6 +708,16 @@ router.delete('/:id', requireAuth, async (req, res) => {
         400,
         'CANNOT_DELETE_ACTIVE_OR_SOLD_PRODUCT',
         'Tidak dapat menghapus produk yang sedang dalam transaksi atau telah terjual.'
+      );
+    }
+
+    const blockingAuction = await findBlockingAuction(id);
+    if (blockingAuction) {
+      return sendError(
+        res,
+        409,
+        'AUCTION_LOCKED',
+        'Produk sedang terikat sesi lelang dan tidak dapat dihapus sampai lelang selesai.'
       );
     }
 

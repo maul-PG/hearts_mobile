@@ -15,6 +15,10 @@ model User {
   passwordHash       String              @map("password_hash")
   avatarUrl          String?             @map("avatar_url")
   walletBalance      Decimal             @default(0.00) @map("wallet_balance") @db.Decimal(15, 2)
+  isAuctionBlacklisted Boolean           @default(false) @map("is_auction_blacklisted")
+  auctionDefaultCount Int                @default(0) @map("auction_default_count")
+  auctionBlacklistedAt DateTime?         @map("auction_blacklisted_at")
+  auctionBlacklistReason String?         @map("auction_blacklist_reason") @db.VarChar(255)
   biometricEnabled   Boolean             @default(false) @map("biometric_enabled")
   phone              String?             @unique @db.VarChar(30)
   isKycVerified      Boolean             @default(false) @map("is_kyc_verified")
@@ -70,7 +74,8 @@ model WalletTransaction {
   id           String   @id @default(uuid()) @db.Uuid
   userId       String   @map("user_id") @db.Uuid
   orderId      String?  @map("order_id") @db.Uuid
-  type         String   @db.VarChar(30) // TOPUP, ESCROW_HOLD, ESCROW_RELEASE, ESCROW_REFUND
+  auctionId    String?  @map("auction_id") @db.Uuid
+  type         String   @db.VarChar(30) // TOPUP, ESCROW_HOLD, ESCROW_RELEASE, ESCROW_REFUND, AUCTION_HOLD, AUCTION_REFUND, AUCTION_RELEASE
   amountIdr    Decimal  @map("amount_idr") @db.Decimal(15, 2) // Positive for credit, Negative for debit
   balanceAfter Decimal  @map("balance_after") @db.Decimal(15, 2)
   description  String   @db.VarChar(255)
@@ -79,6 +84,7 @@ model WalletTransaction {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([auctionId])
   @@map("wallet_transactions")
 }
 
@@ -95,6 +101,7 @@ model Product {
   imageUrls       String[]           @default([]) @map("image_urls")
   styleTags       String[]           @map("style_tags")
   isTimedDrop     Boolean            @default(false) @map("is_timed_drop")
+  isRare          Boolean            @default(false) @map("is_rare")
   dropTimeUtc     DateTime?          @map("drop_time_utc")
   latitude        Float?
   longitude       Float?
@@ -125,10 +132,16 @@ model Auction {
   status             String    @default("PENDING") @db.VarChar(20) // PENDING, SCHEDULED, ACTIVE, PENDING_PAYMENT, SETTLED, EXPIRED, CANCELLED
   currentBidIdr      Decimal?  @map("current_bid_idr") @db.Decimal(15, 2)
   currentBidderId    String?   @map("current_bidder_id") @db.Uuid
+  heldAmountIdr      Decimal   @default(0.00) @map("held_amount_idr") @db.Decimal(15, 2)
   winnerId           String?   @map("winner_id") @db.Uuid
   winningBidIdr      Decimal?  @map("winning_bid_idr") @db.Decimal(15, 2)
   paymentDeadlineUtc DateTime? @map("payment_deadline_utc")
+  paymentDefaultedAt DateTime? @map("payment_defaulted_at")
+  rejectionCode      String?   @map("rejection_code") @db.VarChar(30)
+  resubmitCount      Int       @default(0) @map("resubmit_count")
+  antiSnipingExtensions Int    @default(0) @map("anti_sniping_extensions")
   reviewNote         String?   @map("review_note") @db.VarChar(255)
+  sellerNote         String?   @map("seller_note") @db.VarChar(255)
   finalizedAt        DateTime? @map("finalized_at")
   createdAt          DateTime  @default(now()) @map("created_at")
 
@@ -136,9 +149,11 @@ model Auction {
   requestedBy User         @relation("AuctionRequester", fields: [requestedById], references: [id], onDelete: Cascade)
   winner      User?        @relation("AuctionWinner", fields: [winnerId], references: [id], onDelete: SetNull)
   bids        AuctionBid[]
+  order       Order?
 
   @@index([status, startsAtUtc])
   @@index([status, endsAtUtc])
+  @@index([status, paymentDeadlineUtc])
   @@map("auctions")
 }
 
@@ -163,6 +178,7 @@ model Order {
   productId         String       @map("product_id") @db.Uuid
   buyerId           String       @map("buyer_id") @db.Uuid
   sellerId          String       @map("seller_id") @db.Uuid
+  auctionId         String?      @unique @map("auction_id") @db.Uuid
   gameRewardId      String?      @map("game_reward_id") @db.Uuid
   shippingAddressId String?      @map("shipping_address_id") @db.Uuid
   amountIdr         Decimal      @map("amount_idr") @db.Decimal(15, 2)   // Original product price at checkout
@@ -186,6 +202,7 @@ model Order {
   product           Product      @relation(fields: [productId], references: [id])
   buyer             User         @relation("BuyerOrders", fields: [buyerId], references: [id])
   seller            User         @relation("SellerOrders", fields: [sellerId], references: [id])
+  auction           Auction?     @relation(fields: [auctionId], references: [id], onDelete: SetNull)
   gameReward        GameReward?  @relation(fields: [gameRewardId], references: [id])
   shippingAddress   UserAddress? @relation(fields: [shippingAddressId], references: [id])
   review            Review?

@@ -7,6 +7,7 @@ const { requireAuth } = require('../middlewares/auth.middleware');
 const { calculateBlockHash } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { upload } = require('../middlewares/upload.middleware');
+const { assertProductNotAuctionLocked } = require('../services/auction.service');
 
 const router = express.Router();
 
@@ -108,6 +109,8 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
       if (!product) {
         throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Barang tidak ditemukan.');
       }
+
+      await assertProductNotAuctionLocked(tx, productId);
 
       if (product.sellerId === req.user.id) {
         throw new ApiError(403, 'CANNOT_BUY_OWN_PRODUCT', 'Penjual dilarang membeli barang dagangannya sendiri.');
@@ -586,6 +589,14 @@ router.post('/bundle-checkout', requireAuth, async (req, res) => {
       const sellerUser = products[0].seller;
       if (sellerUser.isVacationMode) {
         throw new ApiError(400, 'SELLER_ON_VACATION', 'Penjual sedang dalam Mode Libur Toko dan tidak dapat menerima pesanan saat ini.');
+      }
+
+      for (const p of products) {
+        await assertProductNotAuctionLocked(
+          tx,
+          p.id,
+          `"${p.title}" sedang terikat sesi lelang dan tidak dapat dibeli lewat bundle.`
+        );
       }
 
       // Check all available

@@ -36,6 +36,7 @@ class CheckoutSheet extends StatefulWidget {
   final double? agreedPriceIdr;
   final String? offerId;
   final String? auctionId;
+  final double? heldAmountIdr;
 
   const CheckoutSheet({
     super.key,
@@ -43,6 +44,7 @@ class CheckoutSheet extends StatefulWidget {
     this.agreedPriceIdr,
     this.offerId,
     this.auctionId,
+    this.heldAmountIdr,
   });
 
   @override
@@ -290,10 +292,12 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     final double shippingCost = _selectedCourier.cost;
     final double netPaidIdr = effectivePrice - _discountIdr + shippingCost;
     final double currentBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
+    final double availableBalance =
+        currentBalance + (widget.heldAmountIdr ?? 0.0);
 
-    if (currentBalance < netPaidIdr) {
+    if (availableBalance < netPaidIdr) {
       setState(() {
-        _errorMessage = 'Saldo Hearts Pay tidak mencukupi (Kurang ${CurrencyConverter.format(netPaidIdr - currentBalance)}). Silakan top-up terlebih dahulu di tab Profil.';
+        _errorMessage = 'Saldo Hearts Pay tidak mencukupi (Kurang ${CurrencyConverter.format(netPaidIdr - availableBalance)}). Silakan top-up terlebih dahulu di tab Profil.';
       });
       return;
     }
@@ -344,7 +348,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       }
 
       // Refresh fresh balance in AuthProvider
-      await auth.initAuth();
+      await auth.refreshProfile();
 
       // Refresh catalog status
       await catalog.loadCatalog();
@@ -395,7 +399,9 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         : 0.0;
     final double shippingCost = _selectedCourier.cost;
     final double netPaidIdr = negotiatedPriceIdr - _discountIdr + shippingCost;
-    final double balance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
+    final double walletBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
+    final double heldAmount = widget.heldAmountIdr ?? 0.0;
+    final double balance = walletBalance + heldAmount;
 
     return Container(
       constraints: BoxConstraints(
@@ -814,12 +820,58 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                       ),
                     ],
                   ),
+                  if (heldAmount > 0) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Dana lelang ditahan:',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            CurrencyConverter.format(
+                              heldAmount,
+                              currency: currency,
+                              fxRates: fxRates,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
-                        child: Text('Saldo Hearts Pay Anda:', style: TextStyle(fontSize: 11, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Expanded(
+                        child: Text(
+                          heldAmount > 0
+                              ? 'Dana tersedia (saldo + hold):'
+                              : 'Saldo Hearts Pay Anda:',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Flexible(

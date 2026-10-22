@@ -77,6 +77,7 @@ class ApiConstants {
   static String auctionDetail(String id) => '/api/auctions/$id';
   static String auctionBids(String id) => '/api/auctions/$id/bids';
   static String auctionCheckout(String id) => '/api/auctions/$id/checkout';
+  static String auctionResubmit(String id) => '/api/auctions/$id/resubmit';
   static String auctionByProduct(String productId) => '/api/auctions/product/$productId';
   static const String adminStats = '/api/admin/stats';
   static const String adminAuctions = '/api/admin/auctions';

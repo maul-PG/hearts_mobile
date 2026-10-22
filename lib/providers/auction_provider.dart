@@ -49,10 +49,12 @@ class AuctionProvider with ChangeNotifier {
     }
   }
 
-  Future<void> loadAuctions() async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+  Future<void> loadAuctions({bool silent = false}) async {
+    if (!silent) {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+    }
 
     try {
       final results = await Future.wait([
@@ -75,7 +77,7 @@ class AuctionProvider with ChangeNotifier {
         if (productId != null) _auctionsByProduct[productId] = auction;
       }
     } catch (e) {
-      _errorMessage = e.toString();
+      if (!silent) _errorMessage = e.toString();
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -193,6 +195,22 @@ class AuctionProvider with ChangeNotifier {
       ApiConstants.auctions,
       body: {
         'productId': productId,
+        'proposedStartPrice': proposedStartPrice,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    ) as Map<String, dynamic>;
+    await loadMyAuctions();
+    return response;
+  }
+
+  Future<Map<String, dynamic>> resubmitAuction(
+    String auctionId, {
+    required double proposedStartPrice,
+    String? note,
+  }) async {
+    final response = await ApiService.post(
+      ApiConstants.auctionResubmit(auctionId),
+      body: {
         'proposedStartPrice': proposedStartPrice,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },

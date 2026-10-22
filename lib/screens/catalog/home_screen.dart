@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -39,6 +41,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
+  Timer? _dropPollTimer;
   bool _showScrollTop = false;
 
   @override
@@ -48,6 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChatProvider>().loadConversations();
       context.read<AuctionProvider>().loadAuctions();
+      _dropPollTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => context.read<AuctionProvider>().loadAuctions(silent: true),
+      );
     });
   }
 
@@ -71,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
+    _dropPollTimer?.cancel();
     super.dispose();
   }
 
@@ -597,6 +605,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 ? auctionProvider
                                                       .currentServerTimeUtc
                                                 : catalog.currentServerTimeUtc,
+                                            onCompleted: () =>
+                                                context
+                                                    .read<AuctionProvider>()
+                                                    .loadAuctions(silent: true),
                                             prefix: auctionActive
                                                 ? 'Sisa '
                                                 : (auctionScheduled

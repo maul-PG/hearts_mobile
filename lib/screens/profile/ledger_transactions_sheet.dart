@@ -74,8 +74,35 @@ class _LedgerTransactionsSheetState extends State<LedgerTransactionsSheet> {
                       : '';
 
                   Color typeColor = AppColors.statusSuccess;
-                  if (type == 'ESCROW_HOLD') typeColor = AppColors.statusWarning;
-                  if (type == 'ESCROW_REFUND') typeColor = Colors.blue.shade700;
+                  String typeLabel = type;
+                  switch (type) {
+                    case 'TOPUP':
+                      typeColor = AppColors.statusSuccess;
+                      typeLabel = 'TOP-UP';
+                    case 'WITHDRAW':
+                      typeColor = AppColors.secondary;
+                      typeLabel = 'TARIK';
+                    case 'ESCROW_HOLD':
+                      typeColor = AppColors.statusWarning;
+                      typeLabel = 'ESCROW';
+                    case 'ESCROW_REFUND':
+                      typeColor = Colors.blue.shade700;
+                      typeLabel = 'REFUND';
+                    case 'AUCTION_HOLD':
+                      typeColor = AppColors.tertiary;
+                      typeLabel = 'HOLD LELANG';
+                    case 'AUCTION_REFUND':
+                      typeColor = Colors.blue.shade600;
+                      typeLabel = 'REFUND LELANG';
+                    case 'AUCTION_RELEASE':
+                      typeColor = AppColors.statusSuccess;
+                      typeLabel = 'RELEASE HOLD';
+                    case 'COMMISSION':
+                      typeColor = AppColors.secondary;
+                      typeLabel = 'KOMISI';
+                    default:
+                      typeColor = AppColors.secondary;
+                  }
 
                   return Container(
                     padding: const EdgeInsets.all(12),
@@ -97,7 +124,7 @@ class _LedgerTransactionsSheetState extends State<LedgerTransactionsSheet> {
                                 borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
                               child: Text(
-                                type,
+                                typeLabel,
                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: typeColor),
                               ),
                             ),

@@ -1,11 +1,120 @@
 const prisma = require('../config/prisma');
 const { ApiError } = require('../utils/response.util');
 
-const PAYMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const configuredPaymentWindow = Number(process.env.AUCTION_PAYMENT_WINDOW_MS);
+const PAYMENT_WINDOW_MS =
+  Number.isFinite(configuredPaymentWindow) && configuredPaymentWindow > 0
+    ? configuredPaymentWindow
+    : 24 * 60 * 60 * 1000;
+const ANTI_SNIPING_WINDOW_MS = 2 * 60 * 1000;
+const ANTI_SNIPING_EXTENSION_MS = 2 * 60 * 1000;
+const MAX_AUCTION_RESUBMITS = 3;
+const BLOCKING_AUCTION_STATUSES = ['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'];
 
 function toNumberOrNull(value) {
   if (value === null || value === undefined) return null;
   return Number(value);
+}
+
+function auctionShortId(id) {
+  return String(id || '').slice(0, 8);
+}
+
+async function assertProductNotAuctionLocked(
+  db,
+  productId,
+  message = 'Produk ini sedang terikat sesi lelang dan tidak dapat dibeli atau ditawar lewat jalur biasa.'
+) {
+  const auction = await db.auction.findUnique({
+    where: { productId },
+    select: { status: true },
+  });
+
+  if (auction && BLOCKING_AUCTION_STATUSES.includes(auction.status)) {
+    throw new ApiError(409, 'AUCTION_LOCKED', message);
+  }
+}
+
+function canResubmitAuction(auction) {
+  if (!auction?.product) return false;
+  if (!auction.product.isRare || auction.product.status !== 'AVAILABLE') return false;
+  if ((auction.resubmitCount || 0) >= MAX_AUCTION_RESUBMITS) return false;
+  if (auction.status === 'EXPIRED') return true;
+  if (auction.status === 'CANCELLED') {
+    return auction.rejectionCode == null || auction.rejectionCode === 'PRICE_NOT_SUITABLE';
+  }
+  return false;
+}
+
+async function adjustWalletBalance(
+  tx,
+  { userId, delta, type, auctionId = null, orderId = null, description, insufficientMessage }
+) {
+  const user = await tx.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new ApiError(404, 'USER_NOT_FOUND', 'Akun pengguna tidak ditemukan.');
+  }
+
+  const amount = Number(delta);
+  if (!Number.isFinite(amount) || amount === 0) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Perubahan saldo tidak valid.');
+  }
+
+  const newBalance = Number(user.walletBalance) + amount;
+  if (newBalance < 0) {
+    throw new ApiError(
+      400,
+      'INSUFFICIENT_BALANCE',
+      insufficientMessage || 'Saldo Hearts Pay tidak mencukupi.'
+    );
+  }
+
+  await tx.user.update({
+    where: { id: userId },
+    data: { walletBalance: newBalance },
+  });
+
+  await tx.walletTransaction.create({
+    data: {
+      userId,
+      orderId,
+      auctionId,
+      type,
+      amountIdr: amount,
+      balanceAfter: newBalance,
+      description,
+    },
+  });
+
+  return newBalance;
+}
+
+async function debitAuctionHold(tx, { userId, amount, auctionId, description }) {
+  return adjustWalletBalance(tx, {
+    userId,
+    delta: -Math.abs(Number(amount)),
+    type: 'AUCTION_HOLD',
+    auctionId,
+    description,
+    insufficientMessage: 'Saldo Hearts Pay tidak mencukupi untuk menahan dana lelang ini.',
+  });
+}
+
+async function refundAuctionHold(
+  tx,
+  { userId, amount, auctionId, type = 'AUCTION_REFUND', description }
+) {
+  if (!userId || Number(amount) <= 0) return null;
+  const user = await tx.user.findUnique({ where: { id: userId } });
+  if (!user) return null;
+
+  return adjustWalletBalance(tx, {
+    userId,
+    delta: Math.abs(Number(amount)),
+    type,
+    auctionId,
+    description,
+  });
 }
 
 function effectiveStartingPrice(auction) {
@@ -45,6 +154,9 @@ function formatProduct(product) {
     imageUrl: product.imageUrl,
     imageUrls: product.imageUrls && product.imageUrls.length > 0 ? product.imageUrls : [product.imageUrl],
     styleTags: product.styleTags,
+    isTimedDrop: product.isTimedDrop,
+    isRare: product.isRare,
+    dropTimeUtc: product.dropTimeUtc,
     status: product.status,
     seller: product.seller || undefined,
   };
@@ -64,10 +176,19 @@ function formatAuction(auction, { bids, bidCount } = {}) {
     status: auction.status,
     currentBidIdr: toNumberOrNull(auction.currentBidIdr),
     currentBidderId: auction.currentBidderId,
+    heldAmountIdr: toNumberOrNull(auction.heldAmountIdr) ?? 0,
     winnerId: auction.winnerId,
     winningBidIdr: toNumberOrNull(auction.winningBidIdr),
     paymentDeadlineUtc: auction.paymentDeadlineUtc,
+    paymentDefaultedAt: auction.paymentDefaultedAt,
+    rejectionCode: auction.rejectionCode,
+    resubmitCount: auction.resubmitCount ?? 0,
+    maxResubmits: MAX_AUCTION_RESUBMITS,
+    canResubmit: canResubmitAuction(auction),
+    antiSnipingExtensions: auction.antiSnipingExtensions ?? 0,
     reviewNote: auction.reviewNote,
+    sellerNote: auction.sellerNote,
+    requestedBy: auction.requestedBy || undefined,
     finalizedAt: auction.finalizedAt,
     createdAt: auction.createdAt,
     effectiveStartingPrice: effectiveStartingPrice(auction),
@@ -95,7 +216,11 @@ async function finalizeAuction(tx, auction, now) {
   if (!topBid) {
     return tx.auction.update({
       where: { id: auction.id },
-      data: { status: 'EXPIRED', finalizedAt: now },
+      data: {
+        status: 'EXPIRED',
+        heldAmountIdr: 0,
+        finalizedAt: now,
+      },
     });
   }
 
@@ -111,10 +236,7 @@ async function finalizeAuction(tx, auction, now) {
 
   await tx.product.update({
     where: { id: auction.productId },
-    data: {
-      status: 'IN_ESCROW',
-      priceIdr: topBid.amountIdr,
-    },
+    data: { status: 'IN_ESCROW' },
   });
 
   return tx.auction.update({
@@ -126,6 +248,49 @@ async function finalizeAuction(tx, auction, now) {
       winnerId: topBid.bidderId,
       winningBidIdr: topBid.amountIdr,
       paymentDeadlineUtc: new Date(now.getTime() + PAYMENT_WINDOW_MS),
+      paymentDefaultedAt: null,
+      finalizedAt: now,
+    },
+  });
+}
+
+async function expirePendingPayment(tx, auction, now) {
+  const held = Number(auction.heldAmountIdr || 0);
+  const winnerId = auction.winnerId;
+  const shortId = auctionShortId(auction.id);
+
+  if (winnerId && held > 0) {
+    await refundAuctionHold(tx, {
+      userId: winnerId,
+      amount: held,
+      auctionId: auction.id,
+      description: `Pengembalian dana lelang #${shortId} karena melewati batas pembayaran.`,
+    });
+  }
+
+  if (winnerId) {
+    await tx.user.update({
+      where: { id: winnerId },
+      data: {
+        auctionDefaultCount: { increment: 1 },
+        isAuctionBlacklisted: true,
+        auctionBlacklistedAt: now,
+        auctionBlacklistReason: `Tidak menyelesaikan pembayaran lelang #${shortId} dalam 24 jam.`,
+      },
+    });
+  }
+
+  await tx.product.updateMany({
+    where: { id: auction.productId, status: 'IN_ESCROW' },
+    data: { status: 'AVAILABLE' },
+  });
+
+  return tx.auction.update({
+    where: { id: auction.id },
+    data: {
+      status: 'EXPIRED',
+      heldAmountIdr: 0,
+      paymentDefaultedAt: now,
       finalizedAt: now,
     },
   });
@@ -148,51 +313,64 @@ async function applyTimeState(tx, auction, now = new Date()) {
     });
   }
 
-  if (auction.status === 'PENDING_PAYMENT' && auction.paymentDeadlineUtc && now >= new Date(auction.paymentDeadlineUtc)) {
-    await tx.product.updateMany({
-      where: { id: auction.productId, status: 'IN_ESCROW' },
-      data: { status: 'AVAILABLE' },
-    });
-
-    return tx.auction.update({
-      where: { id: auction.id },
-      data: { status: 'EXPIRED', finalizedAt: now },
-    });
+  if (
+    auction.status === 'PENDING_PAYMENT' &&
+    auction.paymentDeadlineUtc &&
+    now >= new Date(auction.paymentDeadlineUtc)
+  ) {
+    return expirePendingPayment(tx, auction, now);
   }
 
   return auction;
 }
 
+let syncPromise = null;
+
 /**
  * Finalizes ended auctions and activates scheduled ones. Safe to call on every read.
+ * Single-flight so the scheduler and request handlers cannot race the same rows.
  */
 async function syncAuctionStates() {
-  const now = new Date();
+  if (syncPromise) return syncPromise;
 
-  await prisma.auction.updateMany({
-    where: {
-      status: 'SCHEDULED',
-      startsAtUtc: { lte: now },
-      endsAtUtc: { gt: now },
-    },
-    data: { status: 'ACTIVE' },
-  });
+  syncPromise = (async () => {
+    const now = new Date();
 
-  const due = await prisma.auction.findMany({
-    where: {
-      OR: [
-        { status: { in: ['SCHEDULED', 'ACTIVE'] }, endsAtUtc: { lte: now } },
-        { status: 'PENDING_PAYMENT', paymentDeadlineUtc: { lte: now } },
-      ],
-    },
-    select: { id: true },
-  });
-
-  for (const item of due) {
-    await prisma.$transaction(async (tx) => {
-      const locked = await lockAuction(tx, item.id);
-      await applyTimeState(tx, locked, now);
+    await prisma.auction.updateMany({
+      where: {
+        status: 'SCHEDULED',
+        startsAtUtc: { lte: now },
+        endsAtUtc: { gt: now },
+      },
+      data: { status: 'ACTIVE' },
     });
+
+    const due = await prisma.auction.findMany({
+      where: {
+        OR: [
+          { status: { in: ['SCHEDULED', 'ACTIVE'] }, endsAtUtc: { lte: now } },
+          { status: 'PENDING_PAYMENT', paymentDeadlineUtc: { lte: now } },
+        ],
+      },
+      select: { id: true },
+    });
+
+    for (const item of due) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          const locked = await lockAuction(tx, item.id);
+          await applyTimeState(tx, locked, now);
+        });
+      } catch (error) {
+        console.error(`syncAuctionStates failed for auction ${item.id}:`, error);
+      }
+    }
+  })();
+
+  try {
+    return await syncPromise;
+  } finally {
+    syncPromise = null;
   }
 }
 
@@ -214,6 +392,9 @@ async function getAuctionDetail(auctionId) {
             },
           },
         },
+      },
+      requestedBy: {
+        select: { id: true, username: true, fullName: true, avatarUrl: true },
       },
       bids: {
         orderBy: [{ amountIdr: 'desc' }, { createdAt: 'asc' }],
@@ -288,9 +469,49 @@ async function placeBid({ auctionId, bidderId, amountIdr }) {
       throw new ApiError(404, 'USER_NOT_FOUND', 'Akun penawar tidak ditemukan.');
     }
 
-    if (Number(bidder.walletBalance) < amount) {
-      throw new ApiError(400, 'INSUFFICIENT_BALANCE', 'Saldo Hearts Pay tidak mencukupi untuk nominal tawaran ini.');
+    if (bidder.isAuctionBlacklisted) {
+      const reason = bidder.auctionBlacklistReason
+        ? ` Alasan: ${bidder.auctionBlacklistReason}`
+        : '';
+      throw new ApiError(
+        403,
+        'AUCTION_BLACKLISTED',
+        `Akun Anda diblokir dari lelang.${reason}`
+      );
     }
+
+    const previousBidderId = auction.currentBidderId;
+    const previousHeld = Number(auction.heldAmountIdr || 0);
+    const sameBidder = previousBidderId === bidderId;
+    const requiredHold = sameBidder ? amount - previousHeld : amount;
+
+    if (requiredHold <= 0) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Nominal tawaran tidak menambah dana yang perlu ditahan.');
+    }
+
+    if (Number(bidder.walletBalance) < requiredHold) {
+      throw new ApiError(
+        400,
+        'INSUFFICIENT_BALANCE',
+        'Saldo Hearts Pay tidak mencukupi untuk menahan dana tawaran ini.'
+      );
+    }
+
+    if (previousBidderId && !sameBidder && previousHeld > 0) {
+      await refundAuctionHold(tx, {
+        userId: previousBidderId,
+        amount: previousHeld,
+        auctionId: auction.id,
+        description: `Pengembalian dana lelang #${auctionShortId(auction.id)} karena tersaingi.`,
+      });
+    }
+
+    const balanceAfterDebit = await debitAuctionHold(tx, {
+      userId: bidderId,
+      amount: requiredHold,
+      auctionId: auction.id,
+      description: `Penahanan dana tawaran lelang #${auctionShortId(auction.id)}.`,
+    });
 
     await tx.auctionBid.updateMany({
       where: { auctionId: auction.id, isWinning: true },
@@ -306,19 +527,34 @@ async function placeBid({ auctionId, bidderId, amountIdr }) {
       },
     });
 
+    let nextEndsAt = auction.endsAtUtc ? new Date(auction.endsAtUtc) : null;
+    let extended = false;
+    if (nextEndsAt && nextEndsAt.getTime() - now.getTime() <= ANTI_SNIPING_WINDOW_MS) {
+      nextEndsAt = new Date(now.getTime() + ANTI_SNIPING_EXTENSION_MS);
+      extended = true;
+    }
+
+    const updateData = {
+      currentBidIdr: amount,
+      currentBidderId: bidderId,
+      heldAmountIdr: amount,
+      status: 'ACTIVE',
+    };
+    if (nextEndsAt) updateData.endsAtUtc = nextEndsAt;
+    if (extended) updateData.antiSnipingExtensions = { increment: 1 };
+
     const updatedAuction = await tx.auction.update({
       where: { id: auction.id },
-      data: {
-        currentBidIdr: amount,
-        currentBidderId: bidderId,
-        status: 'ACTIVE',
-      },
+      data: updateData,
     });
 
     return {
       auction: formatAuction(updatedAuction),
       bid: formatBid(bid),
       minimumNextBid: minimumNextBid(updatedAuction),
+      walletBalance: balanceAfterDebit,
+      endsAtUtc: updatedAuction.endsAtUtc,
+      extended,
     };
   });
 }
@@ -362,28 +598,38 @@ async function checkoutAuction({ auctionId, buyerId, shippingAddressId, courierN
     const amountIdr = Number(auction.winningBidIdr);
     const shippingCost = Number(shippingCostIdr || 0);
     const netPaidIdr = amountIdr + shippingCost;
+    const heldAmount = Number(auction.heldAmountIdr || 0);
 
     const buyer = await tx.user.findUnique({ where: { id: buyerId } });
     if (!buyer) {
       throw new ApiError(404, 'USER_NOT_FOUND', 'Akun pembeli tidak ditemukan.');
     }
 
-    if (Number(buyer.walletBalance) < netPaidIdr) {
-      throw new ApiError(400, 'INSUFFICIENT_BALANCE', 'Saldo Hearts Pay tidak mencukupi untuk pembayaran lelang ini.');
+    if (buyer.isAuctionBlacklisted) {
+      const reason = buyer.auctionBlacklistReason
+        ? ` Alasan: ${buyer.auctionBlacklistReason}`
+        : '';
+      throw new ApiError(
+        403,
+        'AUCTION_BLACKLISTED',
+        `Akun Anda diblokir dari lelang sehingga tidak dapat menyelesaikan pembayaran ini.${reason}`
+      );
     }
 
-    const newBalance = Number(buyer.walletBalance) - netPaidIdr;
-
-    await tx.user.update({
-      where: { id: buyerId },
-      data: { walletBalance: newBalance },
-    });
+    if (Number(buyer.walletBalance) + heldAmount < netPaidIdr) {
+      throw new ApiError(
+        400,
+        'INSUFFICIENT_BALANCE',
+        'Saldo Hearts Pay tidak mencukupi untuk pembayaran lelang ini.'
+      );
+    }
 
     const order = await tx.order.create({
       data: {
         productId: product.id,
         buyerId,
         sellerId: product.sellerId,
+        auctionId: auction.id,
         shippingAddressId: shippingAddressId || null,
         courierName: courierName || 'Reguler Kurir',
         shippingCostIdr: shippingCost,
@@ -395,21 +641,38 @@ async function checkoutAuction({ auctionId, buyerId, shippingAddressId, courierN
       },
     });
 
-    const shippingLabel = shippingCost > 0 ? ` + Ongkir Rp${shippingCost.toLocaleString('id-ID')}` : ' (Gratis Ongkir)';
-    await tx.walletTransaction.create({
-      data: {
+    if (heldAmount > 0) {
+      await refundAuctionHold(tx, {
         userId: buyerId,
-        orderId: order.id,
-        type: 'ESCROW_HOLD',
-        amountIdr: -netPaidIdr,
-        balanceAfter: newBalance,
-        description: `Escrow hold pemenang lelang #${order.id.slice(0, 8)}${shippingLabel}`,
-      },
+        amount: heldAmount,
+        auctionId: auction.id,
+        type: 'AUCTION_RELEASE',
+        description: `Pelepasan dana hold lelang #${auctionShortId(auction.id)} sebelum pembayaran.`,
+      });
+    }
+
+    const shippingLabel =
+      shippingCost > 0
+        ? ` + Ongkir Rp${shippingCost.toLocaleString('id-ID')}`
+        : ' (Gratis Ongkir)';
+    const newBalance = await adjustWalletBalance(tx, {
+      userId: buyerId,
+      delta: -netPaidIdr,
+      type: 'ESCROW_HOLD',
+      auctionId: auction.id,
+      orderId: order.id,
+      description: `Escrow hold pemenang lelang #${order.id.slice(0, 8)}${shippingLabel}`,
+      insufficientMessage: 'Saldo Hearts Pay tidak mencukupi untuk pembayaran lelang ini.',
     });
 
     await tx.auction.update({
       where: { id: auction.id },
-      data: { status: 'SETTLED', finalizedAt: now },
+      data: {
+        status: 'SETTLED',
+        heldAmountIdr: 0,
+        paymentDefaultedAt: null,
+        finalizedAt: now,
+      },
     });
 
     return {
@@ -448,8 +711,19 @@ async function cancelAuction(auctionId) {
       throw new ApiError(404, 'AUCTION_NOT_FOUND', 'Sesi lelang tidak ditemukan.');
     }
 
-    if (['SETTLED', 'CANCELLED'].includes(auction.status)) {
+    if (!['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'].includes(auction.status)) {
       throw new ApiError(409, 'AUCTION_NOT_CANCELLABLE', 'Lelang ini tidak dapat dibatalkan.');
+    }
+
+    const held = Number(auction.heldAmountIdr || 0);
+    const holderId = auction.currentBidderId;
+    if (holderId && held > 0) {
+      await refundAuctionHold(tx, {
+        userId: holderId,
+        amount: held,
+        auctionId: auction.id,
+        description: `Pengembalian dana lelang #${auctionShortId(auction.id)} karena lelang dibatalkan.`,
+      });
     }
 
     await tx.product.updateMany({
@@ -459,19 +733,123 @@ async function cancelAuction(auctionId) {
 
     return tx.auction.update({
       where: { id: auction.id },
-      data: { status: 'CANCELLED', finalizedAt: new Date() },
+      data: {
+        status: 'CANCELLED',
+        heldAmountIdr: 0,
+        finalizedAt: new Date(),
+      },
     });
+  });
+}
+
+async function resubmitAuction({ auctionId, sellerId, proposedStartPrice, note }) {
+  const price = Number(proposedStartPrice);
+
+  return prisma.$transaction(async (tx) => {
+    const auction = await tx.auction.findUnique({
+      where: { id: auctionId },
+      include: { product: true },
+    });
+
+    if (!auction) {
+      throw new ApiError(404, 'AUCTION_NOT_FOUND', 'Sesi lelang tidak ditemukan.');
+    }
+
+    if (auction.requestedById !== sellerId) {
+      throw new ApiError(403, 'FORBIDDEN', 'Hanya penjual pengaju yang dapat mengajukan ulang lelang.');
+    }
+
+    if (!auction.product) {
+      throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Produk lelang tidak ditemukan.');
+    }
+
+    if (!auction.product.isRare) {
+      throw new ApiError(409, 'AUCTION_NOT_RARE', 'Produk ini belum dinilai rare oleh admin.');
+    }
+
+    if (auction.product.status !== 'AVAILABLE') {
+      throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Produk tidak tersedia untuk diajukan ulang.');
+    }
+
+    if ((auction.resubmitCount || 0) >= MAX_AUCTION_RESUBMITS) {
+      throw new ApiError(409, 'RESUBMIT_LIMIT_REACHED', 'Batas pengajuan ulang lelang sudah tercapai.');
+    }
+
+    const canResubmitStatus =
+      auction.status === 'EXPIRED' ||
+      (auction.status === 'CANCELLED' &&
+        (auction.rejectionCode == null || auction.rejectionCode === 'PRICE_NOT_SUITABLE'));
+    if (!canResubmitStatus) {
+      throw new ApiError(409, 'AUCTION_NOT_RESUBMITTABLE', 'Sesi lelang ini tidak dapat diajukan ulang.');
+    }
+
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Harga awal usulan harus lebih dari 0.');
+    }
+
+    await tx.auctionBid.deleteMany({ where: { auctionId: auction.id } });
+
+    const updated = await tx.auction.update({
+      where: { id: auction.id },
+      data: {
+        proposedStartPrice: price,
+        sellerNote: note ? String(note).trim() : null,
+        status: 'PENDING',
+        startingPriceIdr: null,
+        bidIncrementIdr: null,
+        startsAtUtc: null,
+        endsAtUtc: null,
+        currentBidIdr: null,
+        currentBidderId: null,
+        heldAmountIdr: 0,
+        winnerId: null,
+        winningBidIdr: null,
+        paymentDeadlineUtc: null,
+        paymentDefaultedAt: null,
+        rejectionCode: null,
+        reviewNote: null,
+        finalizedAt: null,
+        antiSnipingExtensions: 0,
+        resubmitCount: { increment: 1 },
+      },
+      include: {
+        product: {
+          include: {
+            seller: {
+              select: {
+                id: true,
+                username: true,
+                fullName: true,
+                avatarUrl: true,
+                isKycVerified: true,
+              },
+            },
+          },
+        },
+        requestedBy: {
+          select: { id: true, username: true, fullName: true, avatarUrl: true },
+        },
+        _count: { select: { bids: true } },
+      },
+    });
+
+    return formatAuction(updated);
   });
 }
 
 module.exports = {
   PAYMENT_WINDOW_MS,
+  ANTI_SNIPING_WINDOW_MS,
+  ANTI_SNIPING_EXTENSION_MS,
+  MAX_AUCTION_RESUBMITS,
   formatAuction,
   getAuctionDetail,
   placeBid,
   checkoutAuction,
   cancelAuction,
   forceCloseAuction,
+  resubmitAuction,
+  assertProductNotAuctionLocked,
   syncAuctionStates,
   effectiveStartingPrice,
   minimumNextBid,

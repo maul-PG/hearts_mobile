@@ -26,6 +26,30 @@ class AuthProvider with ChangeNotifier {
   double get sellerRating => (_currentUser?['sellerRating'] as num?)?.toDouble() ?? 5.0;
   int get totalReviews => (_currentUser?['totalReviews'] as num?)?.toInt() ?? 0;
   String? get bio => _currentUser?['bio'] as String?;
+  double get walletBalance =>
+      (_currentUser?['walletBalance'] as num?)?.toDouble() ?? 0;
+  bool get isAuctionBlacklisted =>
+      _currentUser?['isAuctionBlacklisted'] == true;
+  String? get auctionBlacklistReason =>
+      _currentUser?['auctionBlacklistReason'] as String?;
+  int get auctionDefaultCount =>
+      (_currentUser?['auctionDefaultCount'] as num?)?.toInt() ?? 0;
+
+  Future<void> refreshProfile({bool silent = true}) async {
+    if (!_isAuthenticated) return;
+
+    try {
+      final data = await ApiService.get(ApiConstants.usersMe) as Map<String, dynamic>?;
+      if (data == null) return;
+      _currentUser = data;
+      await HiveService.saveUserCache(data);
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) await logout();
+    } catch (_) {
+      if (!silent) notifyListeners();
+    }
+  }
 
   AuthProvider() {
     initAuth();

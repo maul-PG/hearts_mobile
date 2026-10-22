@@ -18,6 +18,7 @@ const pamRoutes = require('./routes/pam.routes');
 const chatRoutes = require('./routes/chat.routes');
 const auctionRoutes = require('./routes/auction.routes');
 const adminRoutes = require('./routes/admin.routes');
+const { startAuctionScheduler, stopAuctionScheduler } = require('./jobs/auctionScheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -88,9 +89,20 @@ app.use((err, req, res, next) => {
 
 // Only listen if not imported by test suite
 if (require.main === module) {
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[INFO] Hearts Collective API running on http://0.0.0.0:${PORT}`);
+    startAuctionScheduler();
   });
+
+  const shutdown = (signal) => {
+    console.log(`[INFO] Received ${signal}, shutting down.`);
+    stopAuctionScheduler();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 module.exports = app;

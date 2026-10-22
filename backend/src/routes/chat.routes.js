@@ -4,6 +4,7 @@ const prisma = require('../config/prisma');
 const { sendSuccess, sendError, ApiError } = require('../utils/response.util');
 const { requireAuth } = require('../middlewares/auth.middleware');
 const { validateBody } = require('../middlewares/validate.middleware');
+const { assertProductNotAuctionLocked } = require('../services/auction.service');
 
 const router = express.Router();
 
@@ -382,6 +383,12 @@ router.post('/conversations/:id/offer', requireAuth, validateBody(makeOfferSchem
       throw new ApiError(400, 'PRODUCT_NOT_AVAILABLE', 'Barang ini sudah tidak tersedia untuk ditawar.');
     }
 
+    await assertProductNotAuctionLocked(
+      prisma,
+      conversation.productId,
+      'Barang ini sedang terikat sesi lelang dan tidak dapat ditawar lewat chat.'
+    );
+
     if (userId === conversation.buyerId) {
       const seller = await prisma.user.findUnique({ where: { id: conversation.sellerId } });
       if (seller && seller.isVacationMode) {
@@ -479,6 +486,12 @@ router.patch('/messages/:messageId/offer-action', requireAuth, validateBody(offe
     if (conversation.buyerId !== userId && conversation.sellerId !== userId) {
       throw new ApiError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke tawaran ini.');
     }
+
+    await assertProductNotAuctionLocked(
+      prisma,
+      conversation.productId,
+      'Barang ini sedang terikat sesi lelang sehingga tawaran chat tidak dapat diproses.'
+    );
 
     let updatedOffer;
     let systemMessage = null;

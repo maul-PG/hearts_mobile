@@ -15,6 +15,7 @@ class CountdownText extends StatefulWidget {
     this.prefix = '',
     this.completedText = 'Berakhir',
     this.showHoursWhenZero = true,
+    this.onCompleted,
   });
 
   final DateTime targetUtc;
@@ -23,6 +24,7 @@ class CountdownText extends StatefulWidget {
   final String prefix;
   final String completedText;
   final bool showHoursWhenZero;
+  final VoidCallback? onCompleted;
 
   @override
   State<CountdownText> createState() => _CountdownTextState();
@@ -31,11 +33,18 @@ class CountdownText extends StatefulWidget {
 class _CountdownTextState extends State<CountdownText> {
   Timer? _timer;
   late String _label;
+  bool _completedFired = false;
 
   @override
   void initState() {
     super.initState();
     _label = _buildLabel();
+    _completedFired = _remainingSeconds() <= 0;
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = _buildLabel();
       if (next != _label && mounted) {
@@ -43,6 +52,10 @@ class _CountdownTextState extends State<CountdownText> {
       }
       if (_remainingSeconds() <= 0) {
         _timer?.cancel();
+        if (!_completedFired) {
+          _completedFired = true;
+          widget.onCompleted?.call();
+        }
       }
     });
   }
@@ -79,16 +92,8 @@ class _CountdownTextState extends State<CountdownText> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.targetUtc != widget.targetUtc) {
       _label = _buildLabel();
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final next = _buildLabel();
-        if (next != _label && mounted) {
-          setState(() => _label = next);
-        }
-        if (_remainingSeconds() <= 0) {
-          _timer?.cancel();
-        }
-      });
+      _completedFired = false;
+      _startTimer();
     }
   }
 

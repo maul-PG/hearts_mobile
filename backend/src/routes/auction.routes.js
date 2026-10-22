@@ -9,6 +9,7 @@ const {
   getAuctionDetail,
   placeBid,
   checkoutAuction,
+  resubmitAuction,
   syncAuctionStates,
 } = require('../services/auction.service');
 
@@ -16,6 +17,11 @@ const router = express.Router();
 
 const requestAuctionSchema = z.object({
   productId: z.string().uuid('Produk tidak valid'),
+  proposedStartPrice: z.number().positive('Harga awal usulan harus lebih dari 0'),
+  note: z.string().max(255, 'Catatan maksimal 255 karakter').optional(),
+});
+
+const resubmitAuctionSchema = z.object({
   proposedStartPrice: z.number().positive('Harga awal usulan harus lebih dari 0'),
   note: z.string().max(255, 'Catatan maksimal 255 karakter').optional(),
 });
@@ -31,14 +37,28 @@ const checkoutAuctionSchema = z.object({
   currencyUsed: z.string().max(10).optional(),
 });
 
+const publicHiddenFilter = {
+  NOT: {
+    OR: [
+      { status: 'PENDING' },
+      { status: 'CANCELLED', rejectionCode: { not: null } },
+    ],
+  },
+};
+
 function parseStatusFilter(status) {
   switch ((status || 'active').toLowerCase()) {
     case 'upcoming':
       return { status: 'SCHEDULED' };
     case 'ended':
-      return { status: { in: ['PENDING_PAYMENT', 'SETTLED', 'EXPIRED', 'CANCELLED'] } };
+      return {
+        AND: [
+          { status: { in: ['PENDING_PAYMENT', 'SETTLED', 'EXPIRED', 'CANCELLED'] } },
+          publicHiddenFilter,
+        ],
+      };
     case 'all':
-      return { status: { not: 'PENDING' } };
+      return publicHiddenFilter;
     case 'active':
     default:
       return { status: 'ACTIVE' };
@@ -58,6 +78,9 @@ const auctionInclude = {
         },
       },
     },
+  },
+  requestedBy: {
+    select: { id: true, username: true, fullName: true, avatarUrl: true },
   },
   _count: { select: { bids: true } },
 };
@@ -171,7 +194,7 @@ router.post('/', requireAuth, validateBody(requestAuctionSchema), async (req, re
         productId,
         requestedById: req.user.id,
         proposedStartPrice,
-        reviewNote: note || null,
+        sellerNote: note || null,
         status: 'PENDING',
       },
       include: auctionInclude,
@@ -181,6 +204,26 @@ router.post('/', requireAuth, validateBody(requestAuctionSchema), async (req, re
   } catch (error) {
     console.error('POST /auctions error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengajukan lelang.');
+  }
+});
+
+// POST /api/auctions/:id/resubmit
+router.post('/:id/resubmit', requireAuth, validateBody(resubmitAuctionSchema), async (req, res) => {
+  try {
+    const auction = await resubmitAuction({
+      auctionId: req.params.id,
+      sellerId: req.user.id,
+      proposedStartPrice: req.body.proposedStartPrice,
+      note: req.body.note,
+    });
+
+    return sendSuccess(res, { auction });
+  } catch (error) {
+    if (error.statusCode && error.code) {
+      return sendError(res, error.statusCode, error.code, error.message);
+    }
+    console.error('POST /auctions/:id/resubmit error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengajukan ulang lelang.');
   }
 });
 

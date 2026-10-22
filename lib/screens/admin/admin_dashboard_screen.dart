@@ -98,6 +98,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               _statCard('Pengajuan Pending', stats['pendingAuctions'] ?? 0),
               _statCard('Lelang Aktif', stats['activeAuctions'] ?? 0),
               _statCard('Terjadwal', stats['scheduledAuctions'] ?? 0),
+              _statCard(
+                'Menunggu Bayar',
+                stats['pendingPaymentAuctions'] ?? 0,
+              ),
+              _statCard(
+                'Blacklist Lelang',
+                stats['blacklistedUsers'] ?? 0,
+              ),
               _statCard('Total Bid', stats['totalBids'] ?? 0),
               _statCard('GMV Lelang', CurrencyConverter.format(
                 (stats['gmvIdr'] as num?)?.toDouble() ?? 0,
@@ -167,7 +175,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   Widget _buildAuctionTab() {
     final admin = context.watch<AdminProvider>();
-    const filters = ['ALL', 'PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT', 'SETTLED', 'CANCELLED'];
+    const filters = [
+      'ALL',
+      'PENDING',
+      'SCHEDULED',
+      'ACTIVE',
+      'PENDING_PAYMENT',
+      'SETTLED',
+      'EXPIRED',
+      'REJECTED',
+      'CANCELLED',
+    ];
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -224,7 +242,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   Widget _auctionTile(Map<String, dynamic> auction, {bool allowReview = false}) {
     final product = auction['product'] as Map<String, dynamic>?;
     final seller = product?['seller'] as Map<String, dynamic>?;
-    final status = auction['status']?.toString() ?? '-';
+    final rawStatus = auction['status']?.toString() ?? '-';
+    final rejectionCode = auction['rejectionCode']?.toString();
+    final status = rawStatus == 'CANCELLED' && rejectionCode != null
+        ? 'REJECTED'
+        : rawStatus;
     final startingPrice = (auction['startingPriceIdr'] as num?)?.toDouble() ??
         (auction['proposedStartPrice'] as num?)?.toDouble() ??
         0;
@@ -259,6 +281,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             'Penjual: ${seller?['username'] ?? '-'} · ${CurrencyConverter.format(startingPrice)}',
             style: const TextStyle(fontSize: 11, color: AppColors.secondary),
           ),
+          if (rejectionCode != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                'Ditolak: ${_rejectionLabel(rejectionCode)}'
+                '${auction['reviewNote'] != null ? ' · ${auction['reviewNote']}' : ''}',
+                style: const TextStyle(fontSize: 10, color: AppColors.error),
+              ),
+            ),
           if (auction['startsAtUtc'] != null && auction['endsAtUtc'] != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -324,11 +355,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     return TimeConverter.formatIn4Timezones(utc)['WIB'] ?? '-';
   }
 
+  String _rejectionLabel(String code) {
+    return switch (code) {
+      'PRICE_NOT_SUITABLE' => 'harga belum sesuai',
+      'NOT_RARE' => 'produk bukan rare',
+      _ => 'alasan lain',
+    };
+  }
+
   Widget _statusChip(String status) {
     final color = switch (status) {
       'ACTIVE' => AppColors.tertiary,
       'PENDING' => AppColors.statusWarning,
+      'PENDING_PAYMENT' => AppColors.statusWarning,
       'SETTLED' => AppColors.statusSuccess,
+      'REJECTED' => AppColors.error,
+      'EXPIRED' => AppColors.secondary,
       'CANCELLED' => AppColors.secondary,
       _ => AppColors.primary,
     };
@@ -457,6 +499,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   Widget _userTile(Map<String, dynamic> user) {
     final role = user['role']?.toString() ?? 'USER';
     final isKyc = user['isKycVerified'] == true;
+    final isBlacklisted = user['isAuctionBlacklisted'] == true;
+    final defaultCount = (user['auctionDefaultCount'] as num?)?.toInt() ?? 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -464,7 +508,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       decoration: BoxDecoration(
         color: AppColors.neutral,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: isBlacklisted
+              ? AppColors.error.withValues(alpha: 0.5)
+              : AppColors.border,
+        ),
       ),
       child: Row(
         children: [
@@ -472,14 +520,59 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  user['username']?.toString() ?? '-',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        user['username']?.toString() ?? '-',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (isBlacklisted) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: const Text(
+                          'BLACKLIST',
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 Text(
-                  '${user['email'] ?? '-'} · $role',
-                  style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                  '${user['email'] ?? '-'} · $role · default $defaultCount',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.secondary,
+                  ),
                 ),
+                if (isBlacklisted && user['auctionBlacklistReason'] != null)
+                  Text(
+                    user['auctionBlacklistReason'].toString(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.error,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
@@ -487,29 +580,116 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             TextButton(
               onPressed: () async {
                 await context.read<AdminProvider>().updateUser(
-                      user['id'].toString(),
-                      isKycVerified: true,
-                    );
+                  user['id'].toString(),
+                  isKycVerified: true,
+                );
               },
-              child: const Text('Verifikasi KYC', style: TextStyle(fontSize: 10)),
+              child: const Text(
+                'Verifikasi KYC',
+                style: TextStyle(fontSize: 10),
+              ),
             ),
           PopupMenuButton<String>(
             onSelected: (value) async {
+              if (value == 'TOGGLE_BLACKLIST') {
+                await _toggleBlacklist(user, isBlacklisted);
+                return;
+              }
               await context.read<AdminProvider>().updateUser(
-                    user['id'].toString(),
-                    role: value,
-                  );
+                user['id'].toString(),
+                role: value,
+              );
             },
             itemBuilder: (_) => [
               if (role != 'ADMIN')
-                const PopupMenuItem(value: 'ADMIN', child: Text('Jadikan Admin')),
+                const PopupMenuItem(
+                  value: 'ADMIN',
+                  child: Text('Jadikan Admin'),
+                ),
               if (role != 'USER')
-                const PopupMenuItem(value: 'USER', child: Text('Jadikan User')),
+                const PopupMenuItem(
+                  value: 'USER',
+                  child: Text('Jadikan User'),
+                ),
+              PopupMenuItem(
+                value: 'TOGGLE_BLACKLIST',
+                child: Text(
+                  isBlacklisted
+                      ? 'Hapus Blacklist Lelang'
+                      : 'Blacklist dari Lelang',
+                  style: TextStyle(
+                    color: isBlacklisted ? AppColors.primary : AppColors.error,
+                  ),
+                ),
+              ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _toggleBlacklist(
+    Map<String, dynamic> user,
+    bool isBlacklisted,
+  ) async {
+    String? reason;
+    if (!isBlacklisted) {
+      final controller = TextEditingController();
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.neutral,
+          title: const Text(
+            'Blacklist dari Lelang',
+            style: TextStyle(fontSize: 16),
+          ),
+          content: TextField(
+            controller: controller,
+            maxLength: 255,
+            decoration: const InputDecoration(
+              labelText: 'Alasan blacklist',
+              hintText: 'Contoh: gagal bayar lelang berulang',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Blacklist'),
+            ),
+          ],
+        ),
+      );
+      if (result != true || !mounted) return;
+      reason = controller.text.trim();
+    }
+
+    try {
+      await context.read<AdminProvider>().setAuctionBlacklist(
+        user['id'].toString(),
+        blacklisted: !isBlacklisted,
+        reason: reason,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isBlacklisted
+                ? 'Blacklist lelang pengguna dihapus.'
+                : 'Pengguna diblacklist dari lelang.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
   }
 
   Widget _buildDisputeTab() {
