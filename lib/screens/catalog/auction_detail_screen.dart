@@ -40,7 +40,10 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     super.initState();
     _auction = widget.initialAuction;
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _load(silent: true));
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _load(silent: true),
+    );
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -96,14 +99,15 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     }
   }
 
-  DateTime _serverNow() =>
-      context.read<AuctionProvider>().currentServerTimeUtc;
+  DateTime _serverNow() => context.read<AuctionProvider>().currentServerTimeUtc;
 
   Future<void> _openBidSheet(Map<String, dynamic> auction) async {
     final auth = context.read<AuthProvider>();
     if (auth.currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masuk terlebih dahulu untuk ikut lelang.')),
+        const SnackBar(
+          content: Text('Masuk terlebih dahulu untuk ikut lelang.'),
+        ),
       );
       return;
     }
@@ -123,7 +127,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     final sellerId = product?['sellerId'];
     if (sellerId != null && sellerId == auth.currentUser?['id']) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Anda tidak dapat menawar barang milik sendiri.')),
+        const SnackBar(
+          content: Text('Anda tidak dapat menawar barang milik sendiri.'),
+        ),
       );
       return;
     }
@@ -170,12 +176,13 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     final fxRates = catalog.fxRates;
 
     final isSeller =
-        product?['sellerId'] != null && product!['sellerId'] == auth.currentUser?['id'];
+        product?['sellerId'] != null &&
+        product!['sellerId'] == auth.currentUser?['id'];
     final isWinner =
-        auction?['winnerId'] != null && auction!['winnerId'] == auth.currentUser?['id'];
+        auction?['winnerId'] != null &&
+        auction!['winnerId'] == auth.currentUser?['id'];
     final isBlacklisted = auth.isAuctionBlacklisted;
-    final canBid =
-        status == 'ACTIVE' && !isSeller && !isBlacklisted;
+    final canBid = status == 'ACTIVE' && !isSeller && !isBlacklisted;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -221,20 +228,18 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     );
   }
 
-  Widget _buildProductCard(Map<String, dynamic> product, Map<String, dynamic> auction) {
+  Widget _buildProductCard(
+    Map<String, dynamic> product,
+    Map<String, dynamic> auction,
+  ) {
     final seller = product['seller'] as Map<String, dynamic>?;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 4 / 3,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: AspectRatio(
+            aspectRatio: 1.15,
             child: CachedNetworkImage(
               imageUrl: ApiConstants.resolveImageUrl(product['imageUrl']),
               fit: BoxFit.cover,
@@ -244,25 +249,32 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product['title']?.toString() ?? '',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                product['title']?.toString() ?? '',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${seller?['username'] ?? 'Penjual'} · ${product['size'] ?? '-'} · ${product['conditionRating'] ?? '-'}/10',
-                  style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${seller?['username'] ?? 'Penjual'} · ${product['size'] ?? '-'} · ${product['conditionRating'] ?? '-'}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.secondary,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -282,8 +294,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              auth.auctionBlacklistReason ??
-                  'Akun Anda diblacklist dari lelang karena gagal menyelesaikan pembayaran.',
+              auth.auctionBlacklistReason ?? 'Akun Anda diblacklist dari lelang karena gagal menyelesaikan pembayaran.',
               style: const TextStyle(
                 fontSize: 11,
                 height: 1.4,
@@ -308,17 +319,17 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
         0;
     final minimumNext = (auction['minimumNextBid'] as num?)?.toDouble() ?? 0;
     final heldAmount = (auction['heldAmountIdr'] as num?)?.toDouble() ?? 0;
-    final extensions =
-        (auction['antiSnipingExtensions'] as num?)?.toInt() ?? 0;
+    final extensions = (auction['antiSnipingExtensions'] as num?)?.toInt() ?? 0;
     final endsAt = _parseUtc(auction['endsAtUtc']);
     final paymentDeadline = _parseUtc(auction['paymentDeadlineUtc']);
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: AppColors.border),
+          bottom: BorderSide(color: AppColors.border),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +339,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: status == 'ACTIVE' ? AppColors.tertiary : AppColors.primary,
+                  color: status == 'ACTIVE'
+                      ? AppColors.tertiary
+                      : AppColors.primary,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
@@ -423,7 +436,10 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 '${auction['bidCount']} penawaran',
-                style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.secondary,
+                ),
               ),
             ),
         ],
@@ -438,16 +454,13 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
 
     String formatUtc(DateTime? value) {
       if (value == null) return '-';
-      final wib = TimeConverter.formatIn4Timezones(value)['WIB'] ?? '-';
-      return '$wib WIB';
+      return TimeConverter.formatIn4Timezones(value)['WIB'] ?? '-';
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,9 +502,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
             style: const TextStyle(fontSize: 11, color: AppColors.secondary),
           ),
         ),
-        Expanded(
-          child: Text(value, style: const TextStyle(fontSize: 12)),
-        ),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12))),
       ],
     );
   }
@@ -501,11 +512,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     final list = bids is List ? bids : const [];
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.neutral,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,9 +632,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
             ? () => _openCheckout(auction)
             : () => _openBidSheet(auction),
         child: Text(
-          showPay
-              ? 'Bayar Sekarang via Hearts Pay'
-              : 'Pasang Penawaran',
+          showPay ? 'Bayar Sekarang via Hearts Pay' : 'Pasang Penawaran',
         ),
       ),
     );

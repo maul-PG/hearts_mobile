@@ -8,8 +8,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/auction_provider.dart';
 import '../../providers/catalog_provider.dart';
+import '../catalog/product_detail_screen.dart';
+import 'auction_request_sheet.dart';
 import 'my_auctions_screen.dart';
-import 'my_listings_screen.dart';
 
 class SellerDashboardScreen extends StatefulWidget {
   const SellerDashboardScreen({super.key});
@@ -79,71 +80,16 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
   }
 
   Future<void> _requestAuction(Map<String, dynamic> product) async {
-    final priceController = TextEditingController(
-      text: ((product['priceIdr'] as num?)?.toDouble() ?? 0).round().toString(),
-    );
-    final noteController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.neutral,
-        title: const Text('Jadikan Lelang', style: TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Usulan harga awal (IDR)',
-                prefixText: 'Rp ',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: noteController,
-              maxLength: 255,
-              decoration: const InputDecoration(labelText: 'Catatan opsional'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ajukan'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      priceController.dispose();
-      noteController.dispose();
-      return;
-    }
-    final price = double.tryParse(
-      priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-    );
-    final note = noteController.text.trim();
-    priceController.dispose();
-    noteController.dispose();
-    if (price == null || price <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga awal lelang tidak valid.')),
-      );
-      return;
-    }
+    final request = await AuctionRequestSheet.show(context, product);
+    if (request == null || !mounted) return;
+    final auctionProvider = context.read<AuctionProvider>();
+    final catalogProvider = context.read<CatalogProvider>();
 
     try {
-      final auctionProvider = context.read<AuctionProvider>();
-      final catalogProvider = context.read<CatalogProvider>();
       await auctionProvider.requestAuctionForProduct(
         productId: product['id'].toString(),
-        proposedStartPrice: price,
-        note: note.isEmpty ? null : note,
+        proposedStartPrice: request['proposedStartPrice'] as double,
+        note: request['note'] as String?,
       );
       await _loadProducts();
       if (!mounted) return;
@@ -168,19 +114,6 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
           'DASHBOARD PENJUAL',
           style: TextStyle(fontSize: 13, letterSpacing: 1.5),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Kelola barang jualan',
-            icon: const Icon(Icons.inventory_2_outlined),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MyListingsScreen()),
-              );
-              if (mounted) await _loadProducts();
-            },
-          ),
-        ],
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
@@ -225,63 +158,128 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
     final catalog = context.watch<CatalogProvider>();
     final status = product['status']?.toString() ?? '-';
     final price = (product['priceIdr'] as num?)?.toDouble() ?? 0;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.neutral,
+    final statusColor = switch (status) {
+      'AVAILABLE' => AppColors.statusSuccess,
+      'IN_ESCROW' => AppColors.statusWarning,
+      _ => AppColors.secondary,
+    };
+    return Material(
+      color: AppColors.neutral,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.border),
+        side: const BorderSide(color: AppColors.border),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 68,
-            height: 68,
-            child: CachedNetworkImage(
-              imageUrl: ApiConstants.resolveImageUrl(product['imageUrl']),
-              fit: BoxFit.cover,
-              errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product['title']?.toString() ?? '-',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(
+                width: 88,
+                height: 104,
+                child: CachedNetworkImage(
+                  imageUrl: ApiConstants.resolveImageUrl(product['imageUrl']),
+                  fit: BoxFit.cover,
+                  errorWidget: (_, _, _) =>
+                      const Icon(Icons.broken_image_outlined),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  '$status · ${CurrencyConverter.format(price, currency: catalog.selectedCurrency, fxRates: catalog.fxRates)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.secondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ProductDetailScreen(product: product),
                   ),
                 ),
-                if (status == 'AVAILABLE')
-                  TextButton.icon(
-                    onPressed: () => _requestAuction(product),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size.zero,
-                    ),
-                    icon: const Icon(Icons.gavel_outlined, size: 14),
-                    label: const Text(
-                      'Jadikan Lelang',
-                      style: TextStyle(fontSize: 11),
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Text(
+                          _statusLabel(status),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        product['title']?.toString() ?? '-',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${product['category'] ?? '-'} · ${product['size'] ?? '-'}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        CurrencyConverter.format(
+                          price,
+                          currency: catalog.selectedCurrency,
+                          fxRates: catalog.fxRates,
+                        ),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
+                        'Lihat detail',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
-        ],
+            if (status == 'AVAILABLE')
+              IconButton(
+                tooltip: 'Jadikan lelang',
+                onPressed: () => _requestAuction(product),
+                icon: const Icon(Icons.gavel_rounded, color: AppColors.primary),
+              ),
+          ],
+        ),
       ),
     );
   }
+
+  String _statusLabel(String status) => switch (status) {
+    'AVAILABLE' => 'TERSEDIA',
+    'IN_ESCROW' => 'DALAM TRANSAKSI',
+    'SOLD' => 'TERJUAL',
+    _ => status,
+  };
 
   Widget _buildAuctionTab() {
     return const MyAuctionsScreen(embedded: true);

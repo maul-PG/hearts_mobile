@@ -250,8 +250,9 @@ class AuctionProvider with ChangeNotifier {
     String? note,
   }) async {
     final response = await ApiService.post(
-      ApiConstants.productRequestAuction(productId),
+      ApiConstants.auctions,
       body: {
+        'productId': productId,
         'proposedStartPrice': proposedStartPrice,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },

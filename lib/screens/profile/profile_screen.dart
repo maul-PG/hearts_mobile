@@ -653,13 +653,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        subtitle: const Text(
-                          'Pantau penjualan langsung dan lelang',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.secondary,
-                          ),
-                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () {
                           Navigator.push(

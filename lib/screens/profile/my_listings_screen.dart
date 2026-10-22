@@ -9,6 +9,8 @@ import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/auction_provider.dart';
 import '../sell/sell_product_screen.dart';
+import '../catalog/product_detail_screen.dart';
+import 'auction_request_sheet.dart';
 import 'edit_listing_dialog.dart';
 
 class MyListingsScreen extends StatefulWidget {
@@ -174,72 +176,14 @@ class _MyListingsScreenState extends State<MyListingsScreen>
   }
 
   Future<void> _requestAuction(Map<String, dynamic> product) async {
-    final controller = TextEditingController(
-      text: ((product['priceIdr'] as num?)?.toDouble() ?? 0).round().toString(),
-    );
-    final noteController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.neutral,
-        title: const Text('Ajukan ke Lelang', style: TextStyle(fontSize: 16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Usulan Harga Awal (IDR)',
-                prefixText: 'Rp ',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: noteController,
-              maxLength: 255,
-              decoration: const InputDecoration(
-                labelText: 'Catatan untuk admin (opsional)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ajukan'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      controller.dispose();
-      noteController.dispose();
-      return;
-    }
-
-    final price = double.tryParse(
-      controller.text.replaceAll(RegExp(r'[^0-9]'), ''),
-    );
-    final note = noteController.text.trim();
-    controller.dispose();
-    noteController.dispose();
-    if (price == null || price <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga awal lelang tidak valid.')),
-      );
-      return;
-    }
+    final request = await AuctionRequestSheet.show(context, product);
+    if (request == null || !mounted) return;
 
     try {
       await context.read<AuctionProvider>().requestAuctionForProduct(
         productId: product['id'].toString(),
-        proposedStartPrice: price,
-        note: note.isEmpty ? null : note,
+        proposedStartPrice: request['proposedStartPrice'] as double,
+        note: request['note'] as String?,
       );
       if (!mounted) return;
       await context.read<CatalogProvider>().loadCatalog();
@@ -449,196 +393,214 @@ class _MyListingsScreenState extends State<MyListingsScreen>
             statusText = 'TERJUAL';
           }
 
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.neutral,
+          return Material(
+            color: AppColors.neutral,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.border),
+              side: const BorderSide(color: AppColors.border),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Product Image
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Container(
-                    width: 76,
-                    height: 76,
-                    color: AppColors.surface,
-                    child: imageUrl.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: ApiConstants.resolveImageUrl(imageUrl),
-                            fit: BoxFit.cover,
-                            placeholder: (_, _) => const Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+            child: InkWell(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProductDetailScreen(product: p),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Product Image
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        color: AppColors.surface,
+                        child: imageUrl.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: ApiConstants.resolveImageUrl(
+                                  imageUrl,
+                                ),
+                                fit: BoxFit.cover,
+                                placeholder: (_, _) => const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                ),
+                                errorWidget: (_, _, _) => const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: AppColors.secondary,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.checkroom_outlined,
+                                color: AppColors.secondary,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+
+                    // Details & Actions
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                ),
+                                child: Text(
+                                  statusText,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusColor,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
-                            ),
-                            errorWidget: (_, _, _) => const Icon(
-                              Icons.broken_image_outlined,
-                              color: AppColors.secondary,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.checkroom_outlined,
-                            color: AppColors.secondary,
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-
-                // Details & Actions
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                            ),
-                            child: Text(
-                              statusText,
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                color: statusColor,
-                                letterSpacing: 0.5,
+                              Text(
+                                '$category • $size',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.secondary,
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Text(
-                            '$category • $size',
+                            condition,
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppColors.secondary,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        condition,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        CurrencyConverter.format(
-                          priceIdr,
-                          currency: currency,
-                          fxRates: fxRates,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Action Buttons
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 6,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                side: const BorderSide(color: AppColors.border),
-                              ),
-                              onPressed: () => _openEditModal(p),
-                              icon: const Icon(
-                                Icons.edit_outlined,
-                                size: 14,
-                                color: AppColors.primary,
-                              ),
-                              label: const Text(
-                                'Edit',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                          const SizedBox(height: 4),
+                          Text(
+                            CurrencyConverter.format(
+                              priceIdr,
+                              currency: currency,
+                              fxRates: fxRates,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
                             ),
                           ),
-                          if (pStatus == 'AVAILABLE') ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
+                          const SizedBox(height: 8),
+
+                          // Action Buttons
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    side: const BorderSide(
+                                      color: AppColors.border,
+                                    ),
                                   ),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  side: const BorderSide(
-                                    color: AppColors.border,
-                                  ),
-                                ),
-                                onPressed: () => _requestAuction(p),
-                                icon: const Icon(
-                                  Icons.gavel_outlined,
-                                  size: 14,
-                                  color: AppColors.primary,
-                                ),
-                                label: const Text(
-                                  'Jadikan Lelang',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                                  onPressed: () => _openEditModal(p),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 14,
                                     color: AppColors.primary,
                                   ),
+                                  label: const Text(
+                                    'Edit',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Hapus barang',
-                              onPressed: () => _deleteListing(p),
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                color: AppColors.tertiary,
-                                size: 18,
-                              ),
-                            ),
-                          ],
+                              if (pStatus == 'AVAILABLE') ...[
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 6,
+                                      ),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      side: const BorderSide(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    onPressed: () => _requestAuction(p),
+                                    icon: const Icon(
+                                      Icons.gavel_outlined,
+                                      size: 14,
+                                      color: AppColors.primary,
+                                    ),
+                                    label: const Text(
+                                      'Jadikan Lelang',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Hapus barang',
+                                  onPressed: () => _deleteListing(p),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: AppColors.tertiary,
+                                    size: 18,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           );
         },
