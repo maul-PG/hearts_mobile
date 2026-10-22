@@ -298,7 +298,7 @@ router.post('/kyc/verify', requireAuth, uploadKyc.single('document'), async (req
     const uploadedDocument = await uploadBuffer(req.file.buffer, {
       folder: `${CLOUDINARY_FOLDER}/kyc`,
       type: 'private',
-      transformation: 'w_1600,c_limit,q_auto',
+      transformation: { width: 1600, crop: 'limit', quality: 'auto' },
     });
 
     const updatedUser = await prisma.user.update({

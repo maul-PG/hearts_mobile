@@ -13,7 +13,7 @@ const SOURCE_DIR = path.join(__dirname, '..', 'uploads', 'vestiaire');
 const MAP_PATH = path.join(__dirname, '..', 'prisma', 'data', 'seedImageMap.json');
 const EXTRA_FILES = ['black-wool-woolrich-coat-72628941-1_2.jpg'];
 const UPLOAD_FOLDER = `${CLOUDINARY_FOLDER}/vestiaire`;
-const TRANSFORMATION = 'w_1200,c_limit,q_auto';
+const TRANSFORMATION = { width: 1200, crop: 'limit', quality: 'auto' };
 
 function loadExistingMap() {
   if (!fs.existsSync(MAP_PATH)) {

@@ -10,29 +10,29 @@ const {
 const FIELD_SETTINGS = {
   avatar: {
     folder: 'avatars',
-    transformation: 'w_400,h_400,c_fill,g_face,q_auto',
+    transformation: { width: 400, height: 400, crop: 'fill', gravity: 'face', quality: 'auto' },
   },
   images: {
     folder: 'products',
-    transformation: 'w_1200,c_limit,q_auto',
+    transformation: { width: 1200, crop: 'limit', quality: 'auto' },
   },
   image: {
     folder: 'products',
-    transformation: 'w_1200,c_limit,q_auto',
+    transformation: { width: 1200, crop: 'limit', quality: 'auto' },
   },
   packingProof: {
     folder: 'orders/packing-proofs',
-    transformation: 'w_1600,c_limit,q_auto',
+    transformation: { width: 1600, crop: 'limit', quality: 'auto' },
   },
   photo: {
     folder: 'reviews',
-    transformation: 'w_1600,c_limit,q_auto',
+    transformation: { width: 1600, crop: 'limit', quality: 'auto' },
   },
 };
 
 const DEFAULT_SETTINGS = {
   folder: 'uploads',
-  transformation: 'w_1600,c_limit,q_auto',
+  transformation: { width: 1600, crop: 'limit', quality: 'auto' },
 };
 
 function buildFolder(fieldname) {
