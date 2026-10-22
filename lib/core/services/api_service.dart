@@ -27,7 +27,7 @@ class ApiService {
   );
 
   static const String _tokenKey = 'jwt_token';
-  static const Duration _timeoutDuration = Duration(seconds: 10);
+  static const Duration _timeoutDuration = Duration(seconds: 15);
 
   static Future<String?> getToken() async {
     return await _storage.read(key: _tokenKey);
@@ -100,13 +100,13 @@ class ApiService {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -127,13 +127,13 @@ class ApiService {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -154,13 +154,13 @@ class ApiService {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -181,13 +181,13 @@ class ApiService {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -294,13 +294,13 @@ class ApiService {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke backend timeout (10s). Pastikan server backend sedang aktif (npm run dev).',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Pastikan backend aktif: ${e.message}',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }

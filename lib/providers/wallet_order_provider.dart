@@ -182,6 +182,43 @@ class WalletOrderProvider with ChangeNotifier {
     }
   }
 
+  /// Pay a won auction through Hearts Pay escrow.
+  Future<Map<String, dynamic>> checkoutAuction({
+    required String auctionId,
+    String? currencyUsed,
+    String? shippingAddressId,
+    String? courierName,
+    double shippingCostIdr = 0.0,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final body = <String, dynamic>{
+        'currencyUsed': currencyUsed ?? 'IDR',
+        'shippingCostIdr': shippingCostIdr,
+      };
+      if (shippingAddressId != null) body['shippingAddressId'] = shippingAddressId;
+      if (courierName != null) body['courierName'] = courierName;
+
+      final response = await ApiService.post(
+        ApiConstants.auctionCheckout(auctionId),
+        body: body,
+      ) as Map<String, dynamic>;
+
+      await loadOrders();
+      await loadWalletTransactions();
+      return response;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// Seller Ships Order with Tracking Number & Packing Proof Safeguard (FR-50 & FR-59)
   Future<Map<String, dynamic>> shipOrder(
     String orderId,

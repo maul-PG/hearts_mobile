@@ -12,12 +12,14 @@ import '../../core/utils/image_compress_util.dart';
 import '../../widgets/app_ui.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
+import '../admin/admin_dashboard_screen.dart';
 import 'ledger_transactions_sheet.dart';
 import 'my_orders_sheet.dart';
 import 'topup_sheet.dart';
 import 'withdraw_sheet.dart';
 import 'kyc_sheet.dart';
 import 'edit_profile_dialog.dart';
+import 'my_auctions_screen.dart';
 import 'my_listings_screen.dart';
 import 'address_management_screen.dart';
 import 'change_password_sheet.dart';
@@ -446,6 +448,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Column(
                   children: [
+                    if (auth.isAdmin) ...[
+                      ListTile(
+                        leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.tertiary),
+                        title: const Text('Admin Panel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        subtitle: const Text(
+                          'Review lelang, kelola pengguna & sengketa',
+                          style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const AdminDashboardScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, color: AppColors.border),
+                    ],
                     ListTile(
                       leading: const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
                       title: const Text('Pesanan & Escrow', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
@@ -469,6 +491,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => const MyListingsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    ListTile(
+                      leading: const Icon(Icons.gavel_rounded, color: AppColors.primary),
+                      title: const Text('Lelang Saya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MyAuctionsScreen(),
                           ),
                         );
                       },

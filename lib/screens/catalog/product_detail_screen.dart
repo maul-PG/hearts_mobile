@@ -14,7 +14,9 @@ import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
+import '../../widgets/countdown_text.dart';
 import '../chat/chat_screen.dart';
+import 'auction_detail_screen.dart';
 import 'checkout_sheet.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -255,6 +257,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final DateTime? dropTimeUtc = prod['dropTimeUtc'] != null
         ? DateTime.parse(prod['dropTimeUtc'].toString())
         : null;
+    final auction = asStringMapOrNull(prod['auction']);
+    final String? auctionStatus = auction?['status']?.toString();
+    final bool hasAuction = auction != null &&
+        auctionStatus != 'CANCELLED' &&
+        auctionStatus != 'EXPIRED';
 
     final List<dynamic>? rawImageUrls = prod['imageUrls'];
     List<String> imageUrls = [];
@@ -612,6 +619,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 20),
+                  ],
+
+                  // 3b. Auction panel for biddable Timed Drops
+                  if (hasAuction) ...[
+                    _buildAuctionPanel(auction, auctionStatus, currency, fxRates),
                     const SizedBox(height: 20),
                   ],
 
@@ -1204,6 +1217,33 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                       ),
                     )
+                  : hasAuction
+                  ? ElevatedButton.icon(
+                      key: const Key('btn_open_auction'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                        backgroundColor: AppColors.tertiary,
+                        foregroundColor: AppColors.neutral,
+                      ),
+                      icon: const Icon(Icons.gavel_rounded, size: 18),
+                      label: Text(
+                        auctionStatus == 'ACTIVE'
+                            ? 'Ikut Lelang Sekarang'
+                            : 'Lihat Detail Lelang',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AuctionDetailScreen(
+                              auctionId: auction['id'].toString(),
+                              initialAuction: auction,
+                            ),
+                          ),
+                        );
+                      },
+                    )
                   : Row(
                       children: [
                         OutlinedButton.icon(
@@ -1306,6 +1346,121 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ],
                     ),
         ),
+      ),
+    );
+  }
+
+  DateTime? _parseUtc(dynamic value) {
+    if (value == null) return null;
+    return DateTime.tryParse(value.toString())?.toUtc();
+  }
+
+  Widget _buildAuctionPanel(
+    Map<String, dynamic> auction,
+    String? status,
+    String currency,
+    Map<String, dynamic> fxRates,
+  ) {
+    final currentBid =
+        (auction['currentBidIdr'] as num?)?.toDouble() ??
+        (auction['startingPriceIdr'] as num?)?.toDouble() ??
+        0;
+    final bool isActive = status == 'ACTIVE';
+    final DateTime? target = _parseUtc(
+      isActive ? auction['endsAtUtc'] : auction['startsAtUtc'],
+    );
+
+    final String statusLabel = switch (status) {
+      'ACTIVE' => 'Lelang sedang berlangsung',
+      'SCHEDULED' => 'Lelang dijadwalkan',
+      'PENDING' => 'Menunggu persetujuan admin',
+      'PENDING_PAYMENT' => 'Menunggu pembayaran pemenang',
+      'SETTLED' => 'Lelang selesai',
+      _ => 'Informasi lelang',
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.tertiary.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.gavel_rounded, size: 16, color: AppColors.tertiary),
+              const SizedBox(width: 6),
+              const Text(
+                'LELANG',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                statusLabel,
+                style: const TextStyle(fontSize: 10, color: AppColors.secondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isActive ? 'Bid tertinggi' : 'Harga awal',
+            style: const TextStyle(fontSize: 10, color: AppColors.secondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            CurrencyConverter.format(currentBid, currency: currency, fxRates: fxRates),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              fontFamily: 'monospace',
+            ),
+          ),
+          if (target != null) ...[
+            const SizedBox(height: 4),
+            CountdownText(
+              targetUtc: target,
+              nowProvider: () => DateTime.now().toUtc(),
+              prefix: isActive ? 'Sisa ' : 'Mulai dalam ',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.tertiary,
+                fontFamily: 'monospace',
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 40),
+              side: const BorderSide(color: AppColors.primary),
+              foregroundColor: AppColors.primary,
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AuctionDetailScreen(
+                    auctionId: auction['id'].toString(),
+                    initialAuction: auction,
+                  ),
+                ),
+              );
+            },
+            child: const Text(
+              'Lihat Detail Lelang',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }

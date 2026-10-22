@@ -19,11 +19,37 @@ class AuthProvider with ChangeNotifier {
   bool get isAuthenticated => _isAuthenticated;
   bool get isBiometricLocked => _isBiometricLocked;
   bool get biometricEnabled => _biometricEnabled;
+  bool get isAdmin => _currentUser?['role'] == 'ADMIN';
+  String get role => _currentUser?['role']?.toString() ?? 'USER';
   bool get isVacationMode => _currentUser?['isVacationMode'] == true;
   String? get vacationMessage => _currentUser?['vacationMessage'] as String?;
   double get sellerRating => (_currentUser?['sellerRating'] as num?)?.toDouble() ?? 5.0;
   int get totalReviews => (_currentUser?['totalReviews'] as num?)?.toInt() ?? 0;
   String? get bio => _currentUser?['bio'] as String?;
+  double get walletBalance =>
+      (_currentUser?['walletBalance'] as num?)?.toDouble() ?? 0;
+  bool get isAuctionBlacklisted =>
+      _currentUser?['isAuctionBlacklisted'] == true;
+  String? get auctionBlacklistReason =>
+      _currentUser?['auctionBlacklistReason'] as String?;
+  int get auctionDefaultCount =>
+      (_currentUser?['auctionDefaultCount'] as num?)?.toInt() ?? 0;
+
+  Future<void> refreshProfile({bool silent = true}) async {
+    if (!_isAuthenticated) return;
+
+    try {
+      final data = await ApiService.get(ApiConstants.usersMe) as Map<String, dynamic>?;
+      if (data == null) return;
+      _currentUser = data;
+      await HiveService.saveUserCache(data);
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) await logout();
+    } catch (_) {
+      if (!silent) notifyListeners();
+    }
+  }
 
   AuthProvider() {
     initAuth();

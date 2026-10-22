@@ -56,6 +56,19 @@ async function requireAuth(req, res, next) {
   }
 }
 
+function requireAdmin(req, res, next) {
+  if (!req.user) {
+    return sendError(res, 401, 'UNAUTHORIZED', 'Autentikasi diperlukan.');
+  }
+
+  if (req.user.role !== 'ADMIN') {
+    return sendError(res, 403, 'FORBIDDEN_ADMIN', 'Akses ditolak. Endpoint ini khusus administrator.');
+  }
+
+  next();
+}
+
 module.exports = {
   requireAuth,
+  requireAdmin,
 };
