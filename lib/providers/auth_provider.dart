@@ -19,6 +19,8 @@ class AuthProvider with ChangeNotifier {
   bool get isAuthenticated => _isAuthenticated;
   bool get isBiometricLocked => _isBiometricLocked;
   bool get biometricEnabled => _biometricEnabled;
+  bool get isAdmin => _currentUser?['role'] == 'ADMIN';
+  String get role => _currentUser?['role']?.toString() ?? 'USER';
   bool get isVacationMode => _currentUser?['isVacationMode'] == true;
   String? get vacationMessage => _currentUser?['vacationMessage'] as String?;
   double get sellerRating => (_currentUser?['sellerRating'] as num?)?.toDouble() ?? 5.0;

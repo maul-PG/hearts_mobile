@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,16 +8,19 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
+import '../../providers/auction_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/countdown_text.dart';
 import '../../widgets/hub_category_chips.dart';
 import '../../widgets/hub_feature_row.dart';
 import '../../widgets/hub_icons.dart';
 import '../../widgets/preloved_product_grid.dart';
 import '../chat/conversation_list_screen.dart';
 import '../chat/messages_orders_screen.dart';
+import 'auction_detail_screen.dart';
 import 'cross_border_sheet.dart';
 import 'product_detail_screen.dart';
 import 'search_screen.dart';
@@ -37,8 +38,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Timer? _countdownTicker;
-
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTop = false;
 
@@ -48,10 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _scrollController.addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChatProvider>().loadConversations();
-    });
-    // 1-second countdown ticker for Timed Drops
-    _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      context.read<AuctionProvider>().loadAuctions();
     });
   }
 
@@ -73,18 +69,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _countdownTicker?.cancel();
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
-  /// Format hitung mundur drop menjadi HH:MM:SS.
-  String _formatCountdown(Duration diff) {
-    final hours = diff.inHours.toString().padLeft(2, '0');
-    final minutes = (diff.inMinutes % 60).toString().padLeft(2, '0');
-    final seconds = (diff.inSeconds % 60).toString().padLeft(2, '0');
-    return '$hours:$minutes:$seconds';
+  DateTime? _parseUtc(dynamic value) {
+    if (value == null) return null;
+    return DateTime.tryParse(value.toString())?.toUtc();
   }
 
   @override
@@ -93,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final cartWishlist = context.watch<CartWishlistProvider>();
     final products = catalog.products;
     final timedDrops = catalog.timedDropProducts;
+    final auctionProvider = context.watch<AuctionProvider>();
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
@@ -227,7 +220,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => catalog.loadCatalog(),
+        onRefresh: () async {
+          await Future.wait([
+            catalog.loadCatalog(),
+            auctionProvider.loadAuctions(),
+          ]);
+        },
         child: CustomScrollView(
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -342,26 +340,56 @@ class _HomeScreenState extends State<HomeScreen> {
                         separatorBuilder: (_, _) => const SizedBox(width: 12),
                         itemBuilder: (context, index) {
                           final item = timedDrops[index];
+                          final auction = auctionProvider.auctionForProduct(
+                            item['id']?.toString() ?? '',
+                          );
+                          final String? auctionStatus = auction?['status']
+                              ?.toString();
+                          final bool hasAuction = auction != null;
+                          final bool auctionActive = auctionStatus == 'ACTIVE';
+                          final bool auctionScheduled =
+                              auctionStatus == 'SCHEDULED' ||
+                              auctionStatus == 'PENDING';
+                          final bool auctionEnded =
+                              hasAuction && !auctionActive && !auctionScheduled;
+
                           final DateTime? dropTime = item['dropTimeUtc'] != null
                               ? DateTime.parse(item['dropTimeUtc'].toString())
                               : null;
-
-                          final bool isLocked =
-                              dropTime != null &&
-                              catalog.currentServerTimeUtc.isBefore(dropTime);
-
-                          final timeDiff = dropTime != null
-                              ? dropTime.difference(
-                                  catalog.currentServerTimeUtc,
+                          final DateTime? auctionTarget = hasAuction
+                              ? _parseUtc(
+                                  auctionActive
+                                      ? auction['endsAtUtc']
+                                      : auction['startsAtUtc'],
                                 )
-                              : Duration.zero;
+                              : null;
+
+                          final bool isLocked = auctionScheduled
+                              ? true
+                              : (!hasAuction &&
+                                    dropTime != null &&
+                                    catalog.currentServerTimeUtc.isBefore(
+                                      dropTime,
+                                    ));
+
+                          final DateTime? targetTime =
+                              auctionTarget ?? dropTime;
+
 
                           final String itemStatus =
                               (item['status'] ?? 'AVAILABLE')
                                   .toString()
                                   .toUpperCase();
                           final bool itemIsSold =
-                              itemStatus == 'SOLD' || itemStatus == 'IN_ESCROW';
+                              auctionEnded ||
+                              itemStatus == 'SOLD' ||
+                              itemStatus == 'IN_ESCROW';
+
+                          final num displayPrice =
+                              (auction?['currentBidIdr'] ??
+                                  auction?['startingPriceIdr'] ??
+                                  item['priceIdr'] ??
+                                  0) as num;
 
                           final String wibTime = dropTime != null
                               ? (TimeConverter.formatIn4Timezones(
@@ -370,16 +398,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '')
                               : '';
 
-                          // Barang lelang: LIVE saat drop sudah dibuka, SEGERA saat
-                          // masih terkunci, dan TERJUAL saat sudah habis.
-                          final String dropBadge = isLocked
-                              ? 'SEGERA'
-                              : (itemIsSold ? 'TERJUAL' : 'LIVE');
-                          final Color dropBadgeColor = isLocked
+                          // Barang lelang: LELANG saat bidding terbuka, SEGERA saat
+                          // jadwal belum mulai, dan SELESAI saat sudah ditutup.
+                          final String dropBadge = auctionActive
+                              ? 'LELANG'
+                              : auctionEnded
+                              ? 'SELESAI'
+                              : (isLocked ? 'SEGERA' : (itemIsSold ? 'TERJUAL' : 'LIVE'));
+                          final Color dropBadgeColor = auctionActive
                               ? AppColors.tertiary
-                              : (itemIsSold
-                                    ? AppColors.secondary
-                                    : AppColors.primary);
+                              : (isLocked
+                                    ? AppColors.tertiary
+                                    : (itemIsSold
+                                          ? AppColors.secondary
+                                          : AppColors.primary));
 
                           return GestureDetector(
                             key: Key('timed_drop_card_$index'),
@@ -387,8 +419,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) =>
-                                      ProductDetailScreen(product: item),
+                                  builder: (_) => hasAuction
+                                      ? AuctionDetailScreen(
+                                          auctionId: auction['id'].toString(),
+                                          initialAuction: auction,
+                                        )
+                                      : ProductDetailScreen(product: item),
                                 ),
                               );
                             },
@@ -488,7 +524,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             onTap: () async {
                                               await NotificationService.scheduleDropNotification(
                                                 productTitle: item['title'],
-                                                dropTimeUtc: dropTime,
+                                                dropTimeUtc: dropTime!,
                                               );
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
@@ -543,8 +579,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         const SizedBox(height: 4),
                                         Text(
                                           CurrencyConverter.format(
-                                            (item['priceIdr'] as num)
-                                                .toDouble(),
+                                            displayPrice.toDouble(),
                                             currency: currency,
                                             fxRates: fxRates,
                                           ),
@@ -555,23 +590,39 @@ class _HomeScreenState extends State<HomeScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 4),
-                                        Text(
-                                          isLocked
-                                              ? _formatCountdown(timeDiff)
-                                              : wibTime,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: isLocked
-                                                ? FontWeight.w700
-                                                : FontWeight.w400,
-                                            fontFamily: 'monospace',
-                                            color: isLocked
-                                                ? AppColors.tertiary
-                                                : AppColors.secondary,
+                                        if (targetTime != null && !auctionEnded)
+                                          CountdownText(
+                                            targetUtc: targetTime,
+                                            nowProvider: () => hasAuction
+                                                ? auctionProvider
+                                                      .currentServerTimeUtc
+                                                : catalog.currentServerTimeUtc,
+                                            prefix: auctionActive
+                                                ? 'Sisa '
+                                                : (auctionScheduled
+                                                      ? 'Mulai '
+                                                      : ''),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: isLocked || auctionActive
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w400,
+                                              fontFamily: 'monospace',
+                                              color: isLocked || auctionActive
+                                                  ? AppColors.tertiary
+                                                  : AppColors.secondary,
+                                            ),
+                                          )
+                                        else
+                                          Text(
+                                            hasAuction ? 'Lelang selesai' : wibTime,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.secondary,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
                                       ],
                                     ),
                                   ),

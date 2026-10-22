@@ -4,7 +4,7 @@ const { z } = require('zod');
 const prisma = require('../config/prisma');
 const { sendSuccess, sendError } = require('../utils/response.util');
 const { requireAuth } = require('../middlewares/auth.middleware');
-const upload = require('../middlewares/upload.middleware');
+const { upload } = require('../middlewares/upload.middleware');
 const { calculateDistanceKm } = require('../utils/haversine.util');
 const { createGenesisBlockData } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
@@ -95,6 +95,20 @@ router.get('/', async (req, res) => {
             vacationMessage: true,
           },
         },
+        auction: {
+          select: {
+            id: true,
+            status: true,
+            startingPriceIdr: true,
+            bidIncrementIdr: true,
+            startsAtUtc: true,
+            endsAtUtc: true,
+            currentBidIdr: true,
+            winningBidIdr: true,
+            paymentDeadlineUtc: true,
+            _count: { select: { bids: true } },
+          },
+        },
       },
     });
 
@@ -122,6 +136,22 @@ router.get('/', async (req, res) => {
         status: p.status,
         distanceKm,
         seller: p.seller,
+        auction: p.auction
+          ? {
+              ...p.auction,
+              startingPriceIdr: p.auction.startingPriceIdr ? Number(p.auction.startingPriceIdr) : null,
+              bidIncrementIdr: p.auction.bidIncrementIdr ? Number(p.auction.bidIncrementIdr) : null,
+              currentBidIdr: p.auction.currentBidIdr ? Number(p.auction.currentBidIdr) : null,
+              winningBidIdr: p.auction.winningBidIdr ? Number(p.auction.winningBidIdr) : null,
+              bidCount: p.auction._count?.bids ?? 0,
+              minimumNextBid:
+                p.auction.currentBidIdr && p.auction.bidIncrementIdr
+                  ? Number(p.auction.currentBidIdr) + Number(p.auction.bidIncrementIdr)
+                  : p.auction.startingPriceIdr
+                    ? Number(p.auction.startingPriceIdr)
+                    : null,
+            }
+          : null,
         createdAt: p.createdAt,
       };
     });
@@ -291,6 +321,11 @@ router.get('/:id', async (req, res) => {
         blockchain: {
           orderBy: { blockIndex: 'asc' },
         },
+        auction: {
+          include: {
+            _count: { select: { bids: true } },
+          },
+        },
       },
     });
 
@@ -314,6 +349,26 @@ router.get('/:id', async (req, res) => {
       product: {
         ...product,
         priceIdr: Number(product.priceIdr),
+        auction: product.auction
+          ? {
+              id: product.auction.id,
+              status: product.auction.status,
+              startingPriceIdr: product.auction.startingPriceIdr ? Number(product.auction.startingPriceIdr) : null,
+              bidIncrementIdr: product.auction.bidIncrementIdr ? Number(product.auction.bidIncrementIdr) : null,
+              startsAtUtc: product.auction.startsAtUtc,
+              endsAtUtc: product.auction.endsAtUtc,
+              currentBidIdr: product.auction.currentBidIdr ? Number(product.auction.currentBidIdr) : null,
+              winningBidIdr: product.auction.winningBidIdr ? Number(product.auction.winningBidIdr) : null,
+              paymentDeadlineUtc: product.auction.paymentDeadlineUtc,
+              bidCount: product.auction._count?.bids ?? 0,
+              minimumNextBid:
+                product.auction.currentBidIdr && product.auction.bidIncrementIdr
+                  ? Number(product.auction.currentBidIdr) + Number(product.auction.bidIncrementIdr)
+                  : product.auction.startingPriceIdr
+                    ? Number(product.auction.startingPriceIdr)
+                    : null,
+            }
+          : null,
         imageUrls: (product.imageUrls && product.imageUrls.length > 0) ? product.imageUrls : [product.imageUrl],
         seller: {
           ...product.seller,
@@ -391,7 +446,7 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
 
     let imageUrls = [];
     if (uploadedFiles.length > 0) {
-      imageUrls = uploadedFiles.map((f) => `/uploads/${f.filename}`);
+      imageUrls = uploadedFiles.map((f) => f.secure_url || f.path);
     } else if (req.body.imageUrls) {
       try {
         imageUrls = typeof req.body.imageUrls === 'string'

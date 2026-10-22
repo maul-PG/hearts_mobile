@@ -6,7 +6,7 @@ const { sendSuccess, sendError, ApiError } = require('../utils/response.util');
 const { requireAuth } = require('../middlewares/auth.middleware');
 const { calculateBlockHash } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
-const upload = require('../middlewares/upload.middleware');
+const { upload } = require('../middlewares/upload.middleware');
 
 const router = express.Router();
 
@@ -268,7 +268,7 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
     const { id } = req.params;
     const trackingNumber = (req.body.trackingNumber || '').trim();
     const packingProofUrl = req.file
-      ? `/uploads/${req.file.filename}`
+      ? (req.file.secure_url || req.file.path)
       : (req.body.packingProofUrl || '').trim();
 
     if (!trackingNumber || trackingNumber.length < 3) {
@@ -806,8 +806,8 @@ router.post('/:id/resolve-dispute', requireAuth, async (req, res) => {
         throw new ApiError(409, 'NOT_IN_DISPUTE', 'Hanya pesanan berstatus DISPUTED yang dapat diselesaikan sengketanya.');
       }
 
-      if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) {
-        throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak terkait yang berhak menyelesaikan sengketa.');
+      if (order.buyerId !== req.user.id && order.sellerId !== req.user.id && req.user.role !== 'ADMIN') {
+        throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak terkait atau admin yang berhak menyelesaikan sengketa.');
       }
 
       if (resolution === 'REFUND_BUYER') {
@@ -932,7 +932,9 @@ router.post('/:id/review', requireAuth, upload.single('photo'), async (req, res)
     const { id } = req.params;
     const rating = parseInt(req.body.rating, 10);
     const comment = (req.body.comment || '').trim();
-    const photoUrl = req.file ? `/uploads/${req.file.filename}` : req.body.photoUrl || null;
+    const photoUrl = req.file
+      ? (req.file.secure_url || req.file.path)
+      : req.body.photoUrl || null;
 
     if (isNaN(rating) || rating < 1 || rating > 5) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Rating ulasan harus berupa angka antara 1 dan 5 bintang.');

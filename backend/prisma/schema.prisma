@@ -19,12 +19,14 @@ model User {
   phone              String?             @unique @db.VarChar(30)
   isKycVerified      Boolean             @default(false) @map("is_kyc_verified")
   kycDocumentUrl     String?             @map("kyc_document_url")
+  kycDocumentPublicId String?            @map("kyc_document_public_id")
   kycVerifiedAt      DateTime?           @map("kyc_verified_at")
   latitude           Float?
   longitude          Float?
   bio                String?             @db.VarChar(255)
   isVacationMode     Boolean             @default(false) @map("is_vacation_mode")
   vacationMessage    String?             @map("vacation_message")
+  role               String              @default("USER") @db.VarChar(10) // USER | ADMIN
   createdAt          DateTime            @default(now()) @map("created_at")
 
   sessions           UserSession[]
@@ -41,6 +43,9 @@ model User {
   buyerConversations ChatConversation[]  @relation("BuyerConversations")
   sellerConversations ChatConversation[] @relation("SellerConversations")
   chatMessages       ChatMessage[]
+  auctionRequests    Auction[]           @relation("AuctionRequester")
+  auctionsWon        Auction[]           @relation("AuctionWinner")
+  auctionBids        AuctionBid[]
 
   @@map("users")
 }
@@ -101,10 +106,56 @@ model Product {
   reviews         Review[]
   blockchain      BlockchainLedger[]
   conversations   ChatConversation[]
+  auction         Auction?
 
   @@index([status, category])
   @@index([sellerId])
   @@map("products")
+}
+
+model Auction {
+  id                 String    @id @default(uuid()) @db.Uuid
+  productId          String    @unique @map("product_id") @db.Uuid
+  requestedById      String    @map("requested_by_id") @db.Uuid
+  proposedStartPrice Decimal   @map("proposed_start_price") @db.Decimal(15, 2)
+  startingPriceIdr   Decimal?  @map("starting_price_idr") @db.Decimal(15, 2)
+  bidIncrementIdr    Decimal?  @map("bid_increment_idr") @db.Decimal(15, 2)
+  startsAtUtc        DateTime? @map("starts_at_utc")
+  endsAtUtc          DateTime? @map("ends_at_utc")
+  status             String    @default("PENDING") @db.VarChar(20) // PENDING, SCHEDULED, ACTIVE, PENDING_PAYMENT, SETTLED, EXPIRED, CANCELLED
+  currentBidIdr      Decimal?  @map("current_bid_idr") @db.Decimal(15, 2)
+  currentBidderId    String?   @map("current_bidder_id") @db.Uuid
+  winnerId           String?   @map("winner_id") @db.Uuid
+  winningBidIdr      Decimal?  @map("winning_bid_idr") @db.Decimal(15, 2)
+  paymentDeadlineUtc DateTime? @map("payment_deadline_utc")
+  reviewNote         String?   @map("review_note") @db.VarChar(255)
+  finalizedAt        DateTime? @map("finalized_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  requestedBy User         @relation("AuctionRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  winner      User?        @relation("AuctionWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  bids        AuctionBid[]
+
+  @@index([status, startsAtUtc])
+  @@index([status, endsAtUtc])
+  @@map("auctions")
+}
+
+model AuctionBid {
+  id        String   @id @default(uuid()) @db.Uuid
+  auctionId String   @map("auction_id") @db.Uuid
+  bidderId  String   @map("bidder_id") @db.Uuid
+  amountIdr Decimal  @map("amount_idr") @db.Decimal(15, 2)
+  isWinning Boolean  @default(false) @map("is_winning")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  auction Auction @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  bidder  User    @relation(fields: [bidderId], references: [id], onDelete: Cascade)
+
+  @@index([auctionId, amountIdr])
+  @@index([bidderId, createdAt])
+  @@map("auction_bids")
 }
 
 model Order {

@@ -16,6 +16,8 @@ const gameRoutes = require('./routes/game.routes');
 const utilRoutes = require('./routes/util.routes');
 const pamRoutes = require('./routes/pam.routes');
 const chatRoutes = require('./routes/chat.routes');
+const auctionRoutes = require('./routes/auction.routes');
+const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -58,6 +60,8 @@ app.use('/api/game', gameRoutes);
 app.use('/api/utils', utilRoutes);
 app.use('/api/pam-feedback', pamRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/auctions', auctionRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 Route Handler
 app.use((req, res) => {

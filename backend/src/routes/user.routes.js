@@ -1,12 +1,12 @@
 const express = require('express');
-const fs = require('fs');
 const { z } = require('zod');
 const prisma = require('../config/prisma');
 const { sendSuccess, sendError, ApiError } = require('../utils/response.util');
 const { requireAuth } = require('../middlewares/auth.middleware');
-const upload = require('../middlewares/upload.middleware');
+const { upload, uploadKyc } = require('../middlewares/upload.middleware');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { verifyKycAi } = require('../config/gemini');
+const { CLOUDINARY_FOLDER, uploadBuffer } = require('../config/cloudinary');
 
 const router = express.Router();
 
@@ -57,6 +57,7 @@ router.get('/me', requireAuth, async (req, res) => {
       longitude: user.longitude,
       isVacationMode: user.isVacationMode,
       vacationMessage: user.vacationMessage,
+      role: user.role,
       sellerRating: reviewAgg._avg.rating ? Number(reviewAgg._avg.rating.toFixed(1)) : 5.0,
       totalReviews: reviewAgg._count.rating || 0,
       bio: user.bio || '',
@@ -108,7 +109,7 @@ router.put('/profile', requireAuth, upload.single('avatar'), async (req, res) =>
     }
 
     if (req.file) {
-      updateData.avatarUrl = `/uploads/${req.file.filename}`;
+      updateData.avatarUrl = req.file.secure_url || req.file.path;
     }
 
     const updatedUser = await prisma.user.update({
@@ -278,13 +279,13 @@ router.get('/wallet/transactions', requireAuth, async (req, res) => {
 });
 
 // 8. POST /api/users/kyc/verify (FR-43: AI OCR KTP Document Verification)
-router.post('/kyc/verify', requireAuth, upload.single('document'), async (req, res) => {
+router.post('/kyc/verify', requireAuth, uploadKyc.single('document'), async (req, res) => {
   try {
     if (!req.file) {
       return sendError(res, 400, 'FILE_REQUIRED', 'Foto kartu identitas (KTP/ID Card) wajib diunggah.');
     }
 
-    const imageBuffer = fs.readFileSync(req.file.path);
+    const imageBuffer = req.file.buffer;
     const mimeType = req.file.mimetype || 'image/jpeg';
     const originalname = req.file.originalname;
 
@@ -294,20 +295,25 @@ router.post('/kyc/verify', requireAuth, upload.single('document'), async (req, r
       originalname,
     });
 
-    const documentUrl = `/uploads/${req.file.filename}`;
+    const uploadedDocument = await uploadBuffer(req.file.buffer, {
+      folder: `${CLOUDINARY_FOLDER}/kyc`,
+      type: 'private',
+      transformation: 'w_1600,c_limit,q_auto',
+    });
 
     const updatedUser = await prisma.user.update({
       where: { id: req.user.id },
       data: {
         isKycVerified: true,
-        kycDocumentUrl: documentUrl,
+        kycDocumentPublicId: uploadedDocument.public_id,
+        kycDocumentUrl: null,
         kycVerifiedAt: new Date(),
       },
     });
 
     return sendSuccess(res, {
       isKycVerified: true,
-      kycDocumentUrl: documentUrl,
+      kycDocumentUrl: updatedUser.kycDocumentUrl,
       verificationDetails: kycResult,
       user: {
         id: updatedUser.id,
@@ -324,6 +330,9 @@ router.post('/kyc/verify', requireAuth, upload.single('document'), async (req, r
       message: 'Verifikasi KYC KTP berhasil! Centang Biru Penjual Terverifikasi aktif.',
     });
   } catch (error) {
+    if (error instanceof ApiError) {
+      return sendError(res, error.statusCode, error.code, error.message);
+    }
     console.error('POST /users/kyc/verify error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memproses verifikasi KYC dokumen identitas.');
   }

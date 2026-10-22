@@ -11,6 +11,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_compress_util.dart';
 import '../../core/utils/time_converter.dart';
+import '../../providers/auction_provider.dart';
 import '../../providers/catalog_provider.dart';
 
 class SellProductScreen extends StatefulWidget {
@@ -39,6 +40,8 @@ class _SellProductScreenState extends State<SellProductScreen> {
 
   bool _isTimedDrop = false;
   DateTime? _dropTimeUtc;
+  bool _requestAuction = false;
+  final _proposedStartPriceController = TextEditingController();
 
   final List<String> _categories = kCatalogCategories
       .where((category) => category.value != 'All')
@@ -60,6 +63,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
     _brandController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
+    _proposedStartPriceController.dispose();
     super.dispose();
   }
 
@@ -261,6 +265,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
   }
 
   Future<void> _submitListing() async {
+    final auctionProvider = context.read<AuctionProvider>();
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
     final priceStr = _priceController.text.trim();
@@ -312,7 +317,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
           'dropTimeUtc': _dropTimeUtc!.toIso8601String(),
       };
 
-      await ApiService.postMultipart(
+      final createResponse = await ApiService.postMultipart(
         ApiConstants.products,
         fields: fields,
         fileFieldName: 'image',
@@ -320,6 +325,21 @@ class _SellProductScreenState extends State<SellProductScreen> {
         filesFieldName: 'images',
         files: _selectedImages,
       );
+
+      if (_requestAuction) {
+        final productData = createResponse is Map ? createResponse['product'] : null;
+        final productId = productData is Map ? productData['id']?.toString() : null;
+        final proposed = double.tryParse(
+          _proposedStartPriceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        );
+        if (productId != null) {
+          await auctionProvider.requestAuction(
+            productId: productId,
+            proposedStartPrice: proposed != null && proposed > 0 ? proposed : price,
+            note: 'Pengajuan lelang dari penjual.',
+          );
+        }
+      }
 
       // Instant notification on Genesis Block creation (FR-29, FR-36)
       await NotificationService.showInstantNotification(
@@ -341,6 +361,8 @@ class _SellProductScreenState extends State<SellProductScreen> {
         _priceController.clear();
         _isTimedDrop = false;
         _dropTimeUtc = null;
+        _requestAuction = false;
+        _proposedStartPriceController.clear();
       });
 
       if (mounted) {
@@ -730,6 +752,53 @@ class _SellProductScreenState extends State<SellProductScreen> {
                       '${tzPreview['WIB'] ?? ''} • ${tzPreview['WITA'] ?? ''} • ${tzPreview['WIT'] ?? ''} • ${tzPreview['London'] ?? ''}',
                       style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w600),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: AppColors.neutral,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text(
+                        'Ajukan sebagai Lelang',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Admin menentukan harga awal final, kelipatan bid, dan jadwal buka-tutup lelang.',
+                        style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                      ),
+                      value: _requestAuction,
+                      activeThumbColor: AppColors.primary,
+                      onChanged: (val) {
+                        setState(() {
+                          _requestAuction = val;
+                          if (val && _proposedStartPriceController.text.isEmpty) {
+                            _proposedStartPriceController.text =
+                                _priceController.text.trim();
+                          }
+                        });
+                      },
+                    ),
+                    if (_requestAuction)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: TextField(
+                          controller: _proposedStartPriceController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Usulan Harga Awal Lelang (IDR)',
+                            prefixText: 'Rp ',
+                            helperText: 'Harga final tetap ditetapkan admin saat approval.',
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

@@ -11,6 +11,10 @@ class ApiConstants {
   static const String _emulatorUrl = 'http://10.0.2.2:3000';
   static const String lanWifiUrl = 'http://192.168.1.6:3000';
 
+  /// Override at build time:
+  /// `flutter build apk --dart-define=API_BASE_URL=https://hearts-api.onrender.com`
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   /// Toggle this boolean:
   /// - `true`: Uses ADB reverse (`127.0.0.1:3000`) for Physical USB phone, Desktop, Web.
   /// - `false`: Uses Android Emulator alias (`10.0.2.2:3000`).
@@ -18,6 +22,12 @@ class ApiConstants {
 
   // Base server URL based on platform & environment
   static String get baseUrl {
+    final envBaseUrl = _envBaseUrl.trim();
+    if (envBaseUrl.isNotEmpty) {
+      return envBaseUrl.endsWith('/')
+          ? envBaseUrl.substring(0, envBaseUrl.length - 1)
+          : envBaseUrl;
+    }
     if (kIsWeb) {
       return _adbReverseOrLocalhost;
     }
@@ -62,6 +72,17 @@ class ApiConstants {
   static const String pamFeedback = '/api/pam-feedback';
   static const String pamFeedbackSync = '/api/pam-feedback/sync';
   static const String chatConversations = '/api/chat/conversations';
+  static const String auctions = '/api/auctions';
+  static const String myAuctions = '/api/auctions/my-auctions';
+  static String auctionDetail(String id) => '/api/auctions/$id';
+  static String auctionBids(String id) => '/api/auctions/$id/bids';
+  static String auctionCheckout(String id) => '/api/auctions/$id/checkout';
+  static String auctionByProduct(String productId) => '/api/auctions/product/$productId';
+  static const String adminStats = '/api/admin/stats';
+  static const String adminAuctions = '/api/admin/auctions';
+  static const String adminUsers = '/api/admin/users';
+  static const String adminDisputes = '/api/admin/orders/disputes';
+  static String adminAuctionAction(String id) => '/api/admin/auctions/$id';
 
   // Indonesian Region API (Emsifa Public Open API)
   static const String emsifaProvinces = 'https://emsifa.github.io/api-wilayah-indonesia/api/provinces.json';

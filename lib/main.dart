@@ -5,6 +5,8 @@ import 'core/services/notification_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/time_converter.dart';
+import 'providers/admin_provider.dart';
+import 'providers/auction_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_wishlist_provider.dart';
 import 'providers/catalog_provider.dart';
@@ -33,6 +35,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => WalletOrderProvider()),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => AuctionProvider()),
+        ChangeNotifierProvider(create: (_) => AdminProvider()),
       ],
       child: const HeartsCollectiveApp(),
     ),

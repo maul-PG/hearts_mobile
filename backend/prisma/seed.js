@@ -5,10 +5,23 @@ const { calculateBlockHash, createGenesisBlockData } = require('../src/utils/blo
 const { normalizeSizeForCategory } = require('../src/constants/productSizes');
 const { vestiaireCatalog } = require('./data/vestiaireCatalog');
 
+let seedImageMap = {};
+try {
+  seedImageMap = require('./data/seedImageMap.json');
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') {
+    throw error;
+  }
+}
+
 const prisma = new PrismaClient();
 
 const USD_TO_IDR = 15625;
 const VESTIAIRE_CONDITIONS = ['Mint 99%', 'Used - Very Good', 'Used - Good', 'Like New'];
+
+function resolveSeedImage(file) {
+  return seedImageMap[file] || `/uploads/vestiaire/${file}`;
+}
 
 function toTitleCase(value) {
   return value
@@ -35,7 +48,7 @@ function buildVestiaireProducts(sellers) {
     const conditionRating = VESTIAIRE_CONDITIONS[index % VESTIAIRE_CONDITIONS.length];
     const isJakartaSeller = index % 2 === 0;
     const size = normalizeSizeForCategory(item.size, category);
-    const imagePath = `/uploads/vestiaire/${item.file}`;
+    const imagePath = resolveSeedImage(item.file);
 
     return {
       title: `${item.color} ${brand} ${item.name}`,
@@ -66,6 +79,8 @@ async function main() {
   await prisma.blockchainLedger.deleteMany();
   await prisma.walletTransaction.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.auctionBid.deleteMany();
+  await prisma.auction.deleteMany();
   await prisma.product.deleteMany();
   await prisma.gameReward.deleteMany();
   await prisma.gameSession.deleteMany();
@@ -150,7 +165,24 @@ async function main() {
     },
   });
 
-  console.log(`✅ Created users: ${seller1.username}, ${buyer1.username}, ${curatorLondon.username}`);
+  const adminUser = await prisma.user.create({
+    data: {
+      fullName: 'Hearts Collective Admin',
+      username: 'hearts_admin',
+      email: 'admin@hearts.id',
+      phone: '+6281100000000',
+      isKycVerified: true,
+      passwordHash,
+      avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
+      walletBalance: 0.00,
+      biometricEnabled: false,
+      role: 'ADMIN',
+      latitude: -6.2088,
+      longitude: 106.8456,
+    },
+  });
+
+  console.log(`✅ Created users: ${seller1.username}, ${buyer1.username}, ${curatorLondon.username}, ${adminUser.username}`);
 
   // 4. Seed Regular Products (AVAILABLE) with Genesis Block #0
   const vestiaireProductsData = buildVestiaireProducts({ seller1, curatorLondon });
@@ -238,8 +270,8 @@ async function main() {
       size: 'M',
       conditionRating: 'Used - Very Good',
       priceIdr: 1850000.00,
-      imageUrl: '/uploads/vestiaire/black-wool-woolrich-coat-72628941-1_2.jpg',
-      imageUrls: ['/uploads/vestiaire/black-wool-woolrich-coat-72628941-1_2.jpg'],
+      imageUrl: resolveSeedImage('black-wool-woolrich-coat-72628941-1_2.jpg'),
+      imageUrls: [resolveSeedImage('black-wool-woolrich-coat-72628941-1_2.jpg')],
       styleTags: ['Wool', 'Overcoat', 'Minimalist', 'Winter'],
       isTimedDrop: false,
       dropTimeUtc: null,
@@ -332,6 +364,46 @@ async function main() {
       priceIdr: drop2.priceIdr,
       conditionSnapshot: drop2.conditionRating,
     }),
+  });
+
+  // 5b. Seed 2 Auctions (1 live with a bid, 1 scheduled for later)
+  console.log('Seeding 2 auction sessions...');
+
+  const activeAuction = await prisma.auction.create({
+    data: {
+      productId: drop2.id,
+      requestedById: drop2.sellerId,
+      proposedStartPrice: 900000.00,
+      startingPriceIdr: 900000.00,
+      bidIncrementIdr: 50000.00,
+      startsAtUtc: new Date(Date.now() - 10 * 60 * 1000),
+      endsAtUtc: new Date(Date.now() + 30 * 60 * 1000),
+      status: 'ACTIVE',
+      currentBidIdr: 1050000.00,
+      currentBidderId: buyer1.id,
+    },
+  });
+
+  await prisma.auctionBid.create({
+    data: {
+      auctionId: activeAuction.id,
+      bidderId: buyer1.id,
+      amountIdr: 1050000.00,
+      isWinning: true,
+    },
+  });
+
+  await prisma.auction.create({
+    data: {
+      productId: drop1.id,
+      requestedById: drop1.sellerId,
+      proposedStartPrice: 5200000.00,
+      startingPriceIdr: 5500000.00,
+      bidIncrementIdr: 100000.00,
+      startsAtUtc: new Date(Date.now() + 15 * 60 * 1000),
+      endsAtUtc: new Date(Date.now() + 45 * 60 * 1000),
+      status: 'SCHEDULED',
+    },
   });
 
   // 6. Seed 1 Multi-Block / Relisted Product (Block #0 -> Block #1 -> One-Click Relist by buyer1)

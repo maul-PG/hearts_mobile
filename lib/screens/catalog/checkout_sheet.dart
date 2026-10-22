@@ -35,12 +35,14 @@ class CheckoutSheet extends StatefulWidget {
   final Map<String, dynamic> product;
   final double? agreedPriceIdr;
   final String? offerId;
+  final String? auctionId;
 
   const CheckoutSheet({
     super.key,
     required this.product,
     this.agreedPriceIdr,
     this.offerId,
+    this.auctionId,
   });
 
   @override
@@ -318,18 +320,28 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       final productId = widget.product['id'] as String;
       final voucherCode = _voucherController.text.trim();
 
-      await walletOrder.checkoutOrder(
-        productId: productId,
-        voucherCode: voucherCode.isNotEmpty ? voucherCode : null,
-        currencyUsed: catalog.selectedCurrency,
-        shippingAddressId: _selectedAddress!['id'] as String?,
-        courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
-        shippingCostIdr: shippingCost,
-        offerId: widget.offerId,
-      );
+      if (widget.auctionId != null) {
+        await walletOrder.checkoutAuction(
+          auctionId: widget.auctionId!,
+          currencyUsed: catalog.selectedCurrency,
+          shippingAddressId: _selectedAddress!['id'] as String?,
+          courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
+          shippingCostIdr: shippingCost,
+        );
+      } else {
+        await walletOrder.checkoutOrder(
+          productId: productId,
+          voucherCode: voucherCode.isNotEmpty ? voucherCode : null,
+          currencyUsed: catalog.selectedCurrency,
+          shippingAddressId: _selectedAddress!['id'] as String?,
+          courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
+          shippingCostIdr: shippingCost,
+          offerId: widget.offerId,
+        );
 
-      // Remove from offline cart if present
-      await cartProvider.removeFromCart(productId);
+        // Remove from offline cart if present
+        await cartProvider.removeFromCart(productId);
+      }
 
       // Refresh fresh balance in AuthProvider
       await auth.initAuth();
