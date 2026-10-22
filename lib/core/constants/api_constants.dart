@@ -1,18 +1,15 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 class ApiConstants {
   /// Option A (Default): ADB Reverse via USB / Desktop / iOS
   /// When USB cable is connected and `adb reverse tcp:3000 tcp:3000` is run,
   /// the phone accesses the laptop directly via http://127.0.0.1:3000.
   ///
   /// Option B: Wi-Fi LAN IP (e.g., 'http://192.168.1.6:3000') if wireless.
-  static const String _adbReverseOrLocalhost = 'http://127.0.0.1:3000';
-  static const String _emulatorUrl = 'http://10.0.2.2:3000';
+  /// Dev only — override via dart-define: --dart-define=API_BASE_URL=http://127.0.0.1:3000
   static const String lanWifiUrl = 'http://192.168.1.6:3000';
+  static const String _renderUrl = 'https://hearts-api.onrender.com';
 
   /// Override at build time:
-  /// `flutter build apk --dart-define=API_BASE_URL=https://hearts-api.onrender.com`
+  /// `flutter build apk --dart-define=API_BASE_URL=http://127.0.0.1:3000`
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   /// Toggle this boolean:
@@ -28,16 +25,7 @@ class ApiConstants {
           ? envBaseUrl.substring(0, envBaseUrl.length - 1)
           : envBaseUrl;
     }
-    if (kIsWeb) {
-      return _adbReverseOrLocalhost;
-    }
-    if (Platform.isAndroid) {
-      if (isUsingPhysicalPhoneUsb) {
-        return _adbReverseOrLocalhost; // Works with: adb reverse tcp:3000 tcp:3000
-      }
-      return _emulatorUrl;
-    }
-    return _adbReverseOrLocalhost;
+    return _renderUrl;
   }
 
   // Endpoints

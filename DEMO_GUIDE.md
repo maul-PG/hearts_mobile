@@ -1,31 +1,39 @@
 # Panduan Skenario Demo Presentasi Dosen — Hearts Collective
 > **Aplikasi:** Hearts Collective (C2C Preloved Fashion Marketplace with Digital Garment Passport)  
-> **Platform:** Flutter (Android & iOS) + Node.js (Express & Prisma) + PostgreSQL  
+> **Platform:** Flutter (Android & iOS) + Node.js (Express & Prisma) + PostgreSQL (Neon) + Cloudinary  
+> **Backend Production:** `https://hearts-api.onrender.com`  
 > **Kredensial Demo:** Semua password adalah `password123`  
 > - `buyer1@hearts.id` (`username: santosa_thrift`) — Akun Pembeli Utama (Saldo Rp2.500.000)
 > - `seller1@hearts.id` (`username: archie_vintage`) — Akun Penjual Lokal Jakarta (Saldo Rp2.500.000)
 > - `curator.london@hearts.id` (`username: camden_archive`) — Kurator Internasional London (Saldo Rp2.500.000)
+> - `admin@hearts.id` (`username: hearts_admin`) — Admin Dashboard Lelang
 
 ---
 
-## Persiapan Sebelum Demo (Hanya 1 Menit)
-1. **Pastikan Backend Menyala di Laptop:**
-   ```powershell
-   cd backend
-   npm run dev
-   ```
-2. **Jika Menggunakan HP Fisik Android (USB):**
-   ```powershell
-   & "C:\Users\Sean\AppData\Local\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
-   ```
-3. **Jalankan Aplikasi Flutter:**
-   ```powershell
-   flutter run
-   ```
+## Persiapan Sebelum Demo
+
+### Opsi A — Production (Render + Neon, tanpa jalankan backend lokal)
+```powershell
+flutter run
+```
+Aplikasi langsung terhubung ke `https://hearts-api.onrender.com`. Tidak perlu langkah lain.
+
+> Render Starter bisa cold-start ~15 detik pada request pertama. Lakukan satu login terlebih dahulu sebelum demo dimulai.
+
+### Opsi B — Development Lokal (USB Physical Device)
+```powershell
+# Terminal 1: jalankan backend
+cd backend
+npm run dev
+
+# Terminal 2: ADB reverse + flutter run
+adb reverse tcp:3000 tcp:3000
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000
+```
 
 ---
 
-## 12 Langkah Skenario Presentasi di Depan Dosen
+## 13 Langkah Skenario Presentasi di Depan Dosen
 
 ### Langkah 1: Autentikasi Cepat & Demo Quick Fill
 - Buka aplikasi, tunjukkan halaman Login dengan desain editorial *Vestiaire Collective*.
@@ -92,7 +100,34 @@
 ### Langkah 12: Tab 4 & Tab 5 — Evaluasi PAM, One-Click Relist, & Logout
 - Buka **Tab 4 (Saran PAM)**: Tunjukkan identitas kelompok dan coba isi kesan/saran dengan rating 5 bintang $\rightarrow$ data tersimpan instan di Hive dan tersinkron ke PostgreSQL.
 - Buka **Tab 5 (Profil)**:
-  1. Tunjukkan kartu saldo Hearts Pay dan buka **"Mutasi Ledger"** (tunjukkan riwayat `ESCROW_HOLD`).
+  1. Tunjukkan kartu saldo Hearts Pay dan buka **"Mutasi Ledger"** (tunjukkan riwayat `ESCROW_HOLD`, `AUCTION_HOLD`, `AUCTION_REFUND`).
   2. Buka **"Pesanan & Escrow Saya"** $\rightarrow$ tekan **"Pesanan Diterima"** $\rightarrow$ dana cair ke penjual dan sistem mencetak **Block #n baru di Blockchain**!
   3. Pada pesanan yang telah selesai (`COMPLETED`), tekan **"One-Click Relist"** $\rightarrow$ masukkan harga baru $\rightarrow$ barang langsung tayang kembali di katalog dengan rantai blockchain yang sama.
   4. Tekan **"LOGOUT DARI AKUN"** $\rightarrow$ sesi JWT dicabut dari server dan aplikasi kembali ke layar Login.
+
+### Langkah 13: Timed Drop Lelang — Siklus Penuh (FR-16 Extended)
+
+#### A. Penjual mengajukan lelang (login sebagai `seller1@hearts.id`)
+1. Tab 5 Profil → **"Lelang Saya"** — tunjukkan daftar pengajuan.
+2. Tab 3 Jual → aktifkan toggle **"Timed Drop"** → aktifkan **"Ajukan sebagai Lelang"**.
+3. Isi **Harga Awal Usulan** (mis. Rp500.000) → tekan **"TAYANGKAN"**.
+4. Kembali ke "Lelang Saya" → status baru muncul **"Menunggu review admin"**.
+
+#### B. Admin menyetujui lelang (login sebagai `admin@hearts.id`)
+1. Tab 5 Profil → **"Admin Dashboard"** → tab **"Lelang"** → filter **PENDING**.
+2. Tekan tile lelang → sheet review terbuka.
+3. Aktifkan toggle **"Tandai produk sebagai Rare"** (wajib).
+4. Isi kelipatan bid dan jadwal buka/tutup → tekan **"Setujui & Jadwalkan"**.
+
+#### C. Pembeli bid (login sebagai `buyer1@hearts.id`)
+1. Tab 1 Home → carousel Timed Drops → produk bertanda **"LELANG AKTIF"**.
+2. Tunjukkan countdown timer yang menggunakan waktu server (tersinkron).
+3. Buka detail lelang → tekan **"Pasang Penawaran"**.
+4. Bid dalam 2 menit terakhir → tunjukkan **anti-sniping**: waktu diperpanjang otomatis.
+5. Menangkan lelang → status berubah **"MENUNGGU PEMBAYARAN"**.
+6. Tekan **"Bayar Sekarang via Hearts Pay"** → tunjukkan `heldAmountIdr` yang diperhitungkan ke saldo tersedia → konfirmasi checkout.
+
+#### D. Skenario Blacklist (opsional untuk demo advanced)
+- Batalkan pembayaran melebihi 24 jam (atau panggil admin: Dashboard → Users → toggle Blacklist pada akun buyer).
+- Login kembali sebagai buyer → coba buka lelang aktif → banner **"Akun diblacklist dari lelang"** muncul, tombol bid nonaktif.
+- Admin cabut blacklist → buyer bisa bid kembali.
