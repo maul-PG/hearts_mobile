@@ -53,9 +53,21 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<AuctionProvider>().loadAuctions();
       _dropPollTimer = Timer.periodic(
         const Duration(seconds: 30),
-        (_) => context.read<AuctionProvider>().loadAuctions(silent: true),
+        (_) => _refreshTimedDrops(),
       );
     });
+  }
+
+  Future<void> _refreshTimedDrops() async {
+    final auctions = context.read<AuctionProvider>();
+    final catalog = context.read<CatalogProvider>();
+    final before = auctions.publicTimedDrops.map((item) => item['id']).toSet();
+    await auctions.loadAuctions(silent: true);
+    if (!mounted) return;
+    final after = auctions.publicTimedDrops.map((item) => item['id']).toSet();
+    if (before.length != after.length || !before.containsAll(after)) {
+      await catalog.loadCatalog();
+    }
   }
 
   void _handleScroll() {
@@ -92,8 +104,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final catalog = context.watch<CatalogProvider>();
     final cartWishlist = context.watch<CartWishlistProvider>();
     final products = catalog.products;
-    final timedDrops = catalog.timedDropProducts;
     final auctionProvider = context.watch<AuctionProvider>();
+    final publicAuctionsByProduct = {
+      for (final auction in auctionProvider.publicTimedDrops)
+        if (auction['productId'] != null)
+          auction['productId'].toString(): auction,
+    };
+    final auctionProducts = <String, Map<String, dynamic>>{
+      for (final auction in auctionProvider.publicTimedDrops)
+        if (auction['product'] is Map)
+          auction['product']['id'].toString(): Map<String, dynamic>.from(
+            auction['product'] as Map,
+          ),
+    };
+    final timedDrops = [
+      ...auctionProducts.values,
+      ...catalog.timedDropProducts.where(
+        (product) => !auctionProducts.containsKey(product['id']?.toString()),
+      ),
+    ];
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
@@ -348,9 +377,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         separatorBuilder: (_, _) => const SizedBox(width: 12),
                         itemBuilder: (context, index) {
                           final item = timedDrops[index];
-                          final auction = auctionProvider.auctionForProduct(
-                            item['id']?.toString() ?? '',
-                          );
+                          final auction =
+                              publicAuctionsByProduct[item['id']?.toString() ??
+                                  ''];
                           final String? auctionStatus = auction?['status']
                               ?.toString();
                           final bool hasAuction = auction != null;
@@ -383,7 +412,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           final DateTime? targetTime =
                               auctionTarget ?? dropTime;
 
-
                           final String itemStatus =
                               (item['status'] ?? 'AVAILABLE')
                                   .toString()
@@ -395,9 +423,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                           final num displayPrice =
                               (auction?['currentBidIdr'] ??
-                                  auction?['startingPriceIdr'] ??
-                                  item['priceIdr'] ??
-                                  0) as num;
+                                      auction?['startingPriceIdr'] ??
+                                      item['priceIdr'] ??
+                                      0)
+                                  as num;
 
                           final String wibTime = dropTime != null
                               ? (TimeConverter.formatIn4Timezones(
@@ -412,7 +441,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? 'LELANG'
                               : auctionEnded
                               ? 'SELESAI'
-                              : (isLocked ? 'SEGERA' : (itemIsSold ? 'TERJUAL' : 'LIVE'));
+                              : (isLocked
+                                    ? 'SEGERA'
+                                    : (itemIsSold ? 'TERJUAL' : 'LIVE'));
                           final Color dropBadgeColor = auctionActive
                               ? AppColors.tertiary
                               : (isLocked
@@ -524,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                         ),
                                       ),
-                                      if (isLocked)
+                                      if (isLocked && targetTime != null)
                                         Positioned(
                                           top: -5,
                                           right: -5,
@@ -532,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             onTap: () async {
                                               await NotificationService.scheduleDropNotification(
                                                 productTitle: item['title'],
-                                                dropTimeUtc: dropTime!,
+                                                dropTimeUtc: targetTime,
                                               );
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
@@ -605,10 +636,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 ? auctionProvider
                                                       .currentServerTimeUtc
                                                 : catalog.currentServerTimeUtc,
-                                            onCompleted: () =>
-                                                context
-                                                    .read<AuctionProvider>()
-                                                    .loadAuctions(silent: true),
+                                            onCompleted: _refreshTimedDrops,
                                             prefix: auctionActive
                                                 ? 'Sisa '
                                                 : (auctionScheduled
@@ -616,7 +644,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       : ''),
                                             style: TextStyle(
                                               fontSize: 11,
-                                              fontWeight: isLocked || auctionActive
+                                              fontWeight:
+                                                  isLocked || auctionActive
                                                   ? FontWeight.w700
                                                   : FontWeight.w400,
                                               fontFamily: 'monospace',
@@ -627,7 +656,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                           )
                                         else
                                           Text(
-                                            hasAuction ? 'Lelang selesai' : wibTime,
+                                            hasAuction
+                                                ? 'Lelang selesai'
+                                                : wibTime,
                                             style: const TextStyle(
                                               fontSize: 11,
                                               color: AppColors.secondary,

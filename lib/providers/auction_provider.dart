@@ -38,9 +38,16 @@ class AuctionProvider with ChangeNotifier {
   bool get isBidding => _isBidding;
   String? get errorMessage => _errorMessage;
 
-  DateTime get currentServerTimeUtc => DateTime.now().toUtc().add(_serverTimeDiff);
+  DateTime get currentServerTimeUtc =>
+      DateTime.now().toUtc().add(_serverTimeDiff);
 
-  Map<String, dynamic>? auctionForProduct(String productId) => _auctionsByProduct[productId];
+  Map<String, dynamic>? auctionForProduct(String productId) =>
+      _auctionsByProduct[productId];
+
+  List<Map<String, dynamic>> get publicTimedDrops => [
+    ..._activeAuctions,
+    ..._upcomingAuctions,
+  ];
 
   void _syncServerTime(dynamic payload) {
     if (payload is Map && payload['serverTimeUtc'] != null) {
@@ -58,9 +65,18 @@ class AuctionProvider with ChangeNotifier {
 
     try {
       final results = await Future.wait([
-        ApiService.get(ApiConstants.auctions, queryParams: {'status': 'active'}),
-        ApiService.get(ApiConstants.auctions, queryParams: {'status': 'upcoming'}),
-        ApiService.get(ApiConstants.auctions, queryParams: {'status': 'ended', 'limit': '20'}),
+        ApiService.get(
+          ApiConstants.auctions,
+          queryParams: {'status': 'active'},
+        ),
+        ApiService.get(
+          ApiConstants.auctions,
+          queryParams: {'status': 'upcoming'},
+        ),
+        ApiService.get(
+          ApiConstants.auctions,
+          queryParams: {'status': 'ended', 'limit': '20'},
+        ),
       ]);
 
       final active = results[0] as Map<String, dynamic>?;
@@ -72,7 +88,11 @@ class AuctionProvider with ChangeNotifier {
       _upcomingAuctions = _extractAuctions(upcoming);
       _endedAuctions = _extractAuctions(ended);
 
-      for (final auction in [..._activeAuctions, ..._upcomingAuctions, ..._endedAuctions]) {
+      for (final auction in [
+        ..._activeAuctions,
+        ..._upcomingAuctions,
+        ..._endedAuctions,
+      ]) {
         final productId = auction['productId']?.toString();
         if (productId != null) _auctionsByProduct[productId] = auction;
       }
@@ -92,7 +112,9 @@ class AuctionProvider with ChangeNotifier {
 
   Future<void> loadMyAuctions() async {
     try {
-      final payload = await ApiService.get(ApiConstants.myAuctions) as Map<String, dynamic>?;
+      final payload = await ApiService.get(
+        ApiConstants.myAuctions,
+      ) as Map<String, dynamic>?;
       _myAuctions = _extractAuctions(payload);
       notifyListeners();
     } catch (e) {
@@ -102,9 +124,13 @@ class AuctionProvider with ChangeNotifier {
 
   Future<Map<String, dynamic>?> loadProductAuction(String productId) async {
     try {
-      final payload = await ApiService.get(ApiConstants.auctionByProduct(productId)) as Map<String, dynamic>?;
+      final payload = await ApiService.get(
+        ApiConstants.auctionByProduct(productId),
+      ) as Map<String, dynamic>?;
       _syncServerTime(payload);
-      final auction = payload?['auction'] != null ? asStringMap(payload!['auction']) : null;
+      final auction = payload?['auction'] != null
+          ? asStringMap(payload!['auction'])
+          : null;
       if (auction != null) {
         _auctionsByProduct[productId] = auction;
       } else {
@@ -117,7 +143,10 @@ class AuctionProvider with ChangeNotifier {
     }
   }
 
-  Future<Map<String, dynamic>?> loadDetail(String auctionId, {bool silent = false}) async {
+  Future<Map<String, dynamic>?> loadDetail(
+    String auctionId, {
+    bool silent = false,
+  }) async {
     if (!silent) {
       _isLoading = true;
       _errorMessage = null;
@@ -125,14 +154,20 @@ class AuctionProvider with ChangeNotifier {
     }
 
     try {
-      final payload = await ApiService.get(ApiConstants.auctionDetail(auctionId)) as Map<String, dynamic>?;
+      final payload = await ApiService.get(
+        ApiConstants.auctionDetail(auctionId),
+      ) as Map<String, dynamic>?;
       _syncServerTime(payload);
-      final auction = payload?['auction'] != null ? asStringMap(payload!['auction']) : null;
+      final auction = payload?['auction'] != null
+          ? asStringMap(payload!['auction'])
+          : null;
       if (auction == null) return null;
 
       _selectedAuction = auction;
       final rawBids = auction['bids'];
-      _selectedBids = rawBids is List ? rawBids.map((e) => asStringMap(e)).toList() : [];
+      _selectedBids = rawBids is List
+          ? rawBids.map((e) => asStringMap(e)).toList()
+          : [];
 
       final productId = auction['productId']?.toString();
       if (productId != null) _auctionsByProduct[productId] = auction;
@@ -150,7 +185,10 @@ class AuctionProvider with ChangeNotifier {
     }
   }
 
-  void startPolling(String auctionId, {Duration interval = const Duration(seconds: 4)}) {
+  void startPolling(
+    String auctionId, {
+    Duration interval = const Duration(seconds: 4),
+  }) {
     if (_pollingAuctionId == auctionId && _pollTimer != null) return;
     stopPolling();
     _pollingAuctionId = auctionId;
@@ -165,7 +203,10 @@ class AuctionProvider with ChangeNotifier {
     _pollingAuctionId = null;
   }
 
-  Future<Map<String, dynamic>> placeBid(String auctionId, double amountIdr) async {
+  Future<Map<String, dynamic>> placeBid(
+    String auctionId,
+    double amountIdr,
+  ) async {
     _isBidding = true;
     _errorMessage = null;
     notifyListeners();
@@ -195,6 +236,22 @@ class AuctionProvider with ChangeNotifier {
       ApiConstants.auctions,
       body: {
         'productId': productId,
+        'proposedStartPrice': proposedStartPrice,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    ) as Map<String, dynamic>;
+    await loadMyAuctions();
+    return response;
+  }
+
+  Future<Map<String, dynamic>> requestAuctionForProduct({
+    required String productId,
+    required double proposedStartPrice,
+    String? note,
+  }) async {
+    final response = await ApiService.post(
+      ApiConstants.productRequestAuction(productId),
+      body: {
         'proposedStartPrice': proposedStartPrice,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },

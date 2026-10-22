@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/admin_provider.dart';
+import '../../providers/auth_provider.dart';
 import 'admin_auction_form_sheet.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -57,9 +58,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           'ADMIN PANEL',
           style: TextStyle(fontSize: 13, letterSpacing: 2),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Logout admin',
+            onPressed: () => context.read<AuthProvider>().logout(),
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          labelStyle: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           tabs: const [
@@ -98,18 +109,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               _statCard('Pengajuan Pending', stats['pendingAuctions'] ?? 0),
               _statCard('Lelang Aktif', stats['activeAuctions'] ?? 0),
               _statCard('Terjadwal', stats['scheduledAuctions'] ?? 0),
-              _statCard(
-                'Menunggu Bayar',
-                stats['pendingPaymentAuctions'] ?? 0,
-              ),
-              _statCard(
-                'Blacklist Lelang',
-                stats['blacklistedUsers'] ?? 0,
-              ),
+              _statCard('Menunggu Bayar', stats['pendingPaymentAuctions'] ?? 0),
+              _statCard('Blacklist Lelang', stats['blacklistedUsers'] ?? 0),
               _statCard('Total Bid', stats['totalBids'] ?? 0),
-              _statCard('GMV Lelang', CurrencyConverter.format(
-                (stats['gmvIdr'] as num?)?.toDouble() ?? 0,
-              )),
+              _statCard(
+                'GMV Lelang',
+                CurrencyConverter.format(
+                  (stats['gmvIdr'] as num?)?.toDouble() ?? 0,
+                ),
+              ),
               _statCard('Total Pengguna', stats['totalUsers'] ?? 0),
             ],
           ),
@@ -123,7 +131,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               ),
               TextButton(
                 onPressed: () => _tabController.animateTo(1),
-                child: const Text('Lihat semua', style: TextStyle(fontSize: 11)),
+                child: const Text(
+                  'Lihat semua',
+                  style: TextStyle(fontSize: 11),
+                ),
               ),
             ],
           ),
@@ -233,13 +244,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             )
           else
             for (final auction in admin.auctions)
-              _auctionTile(auction, allowReview: auction['status'] == 'PENDING'),
+              _auctionTile(
+                auction,
+                allowReview: auction['status'] == 'PENDING',
+              ),
         ],
       ),
     );
   }
 
-  Widget _auctionTile(Map<String, dynamic> auction, {bool allowReview = false}) {
+  Widget _auctionTile(
+    Map<String, dynamic> auction, {
+    bool allowReview = false,
+  }) {
     final product = auction['product'] as Map<String, dynamic>?;
     final seller = product?['seller'] as Map<String, dynamic>?;
     final rawStatus = auction['status']?.toString() ?? '-';
@@ -247,7 +264,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final status = rawStatus == 'CANCELLED' && rejectionCode != null
         ? 'REJECTED'
         : rawStatus;
-    final startingPrice = (auction['startingPriceIdr'] as num?)?.toDouble() ??
+    final startingPrice =
+        (auction['startingPriceIdr'] as num?)?.toDouble() ??
         (auction['proposedStartPrice'] as num?)?.toDouble() ??
         0;
 
@@ -267,7 +285,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               Expanded(
                 child: Text(
                   product?['title']?.toString() ?? '-',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -295,7 +316,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 '${_formatWindow(auction['startsAtUtc'])} → ${_formatWindow(auction['endsAtUtc'])}',
-                style: const TextStyle(fontSize: 10, color: AppColors.secondary),
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: AppColors.secondary,
+                ),
               ),
             ),
           if (allowReview) ...[
@@ -327,7 +351,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       foregroundColor: AppColors.primary,
                     ),
                     onPressed: () => _confirmClose(auction),
-                    child: const Text('Tutup Sekarang', style: TextStyle(fontSize: 11)),
+                    child: const Text(
+                      'Tutup Sekarang',
+                      style: TextStyle(fontSize: 11),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -338,7 +365,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       foregroundColor: AppColors.error,
                     ),
                     onPressed: () => _confirmCancel(auction),
-                    child: const Text('Batalkan', style: TextStyle(fontSize: 11)),
+                    child: const Text(
+                      'Batalkan',
+                      style: TextStyle(fontSize: 11),
+                    ),
                   ),
                 ),
               ],
@@ -382,7 +412,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       ),
       child: Text(
         status,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
       ),
     );
   }
@@ -404,14 +438,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
     if (!confirmed || !mounted) return;
     try {
-      await context.read<AdminProvider>().closeAuction(auction['id'].toString());
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lelang ditutup.')),
+      await context.read<AdminProvider>().closeAuction(
+        auction['id'].toString(),
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Lelang ditutup.')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -422,14 +458,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
     if (!confirmed || !mounted) return;
     try {
-      await context.read<AdminProvider>().cancelAuction(auction['id'].toString());
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lelang dibatalkan.')),
+      await context.read<AdminProvider>().cancelAuction(
+        auction['id'].toString(),
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Lelang dibatalkan.')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -607,10 +645,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   child: Text('Jadikan Admin'),
                 ),
               if (role != 'USER')
-                const PopupMenuItem(
-                  value: 'USER',
-                  child: Text('Jadikan User'),
-                ),
+                const PopupMenuItem(value: 'USER', child: Text('Jadikan User')),
               PopupMenuItem(
                 value: 'TOGGLE_BLACKLIST',
                 child: Text(
@@ -686,9 +721,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -725,12 +759,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   children: [
                     Text(
                       'Order ${dispute['id'].toString().substring(0, 8)}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       dispute['disputeReason']?.toString() ?? 'Tanpa alasan',
-                      style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondary,
+                      ),
                     ),
                   ],
                 ),

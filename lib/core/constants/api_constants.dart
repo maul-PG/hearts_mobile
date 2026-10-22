@@ -66,7 +66,10 @@ class ApiConstants {
   static String auctionBids(String id) => '/api/auctions/$id/bids';
   static String auctionCheckout(String id) => '/api/auctions/$id/checkout';
   static String auctionResubmit(String id) => '/api/auctions/$id/resubmit';
-  static String auctionByProduct(String productId) => '/api/auctions/product/$productId';
+  static String auctionByProduct(String productId) =>
+      '/api/auctions/product/$productId';
+  static String productRequestAuction(String productId) =>
+      '/api/products/$productId/request-auction';
   static const String adminStats = '/api/admin/stats';
   static const String adminAuctions = '/api/admin/auctions';
   static const String adminUsers = '/api/admin/users';
@@ -74,17 +77,22 @@ class ApiConstants {
   static String adminAuctionAction(String id) => '/api/admin/auctions/$id';
 
   // Indonesian Region API (Emsifa Public Open API)
-  static const String emsifaProvinces = 'https://emsifa.github.io/api-wilayah-indonesia/api/provinces.json';
-  static String emsifaRegencies(String provinceId) => 'https://emsifa.github.io/api-wilayah-indonesia/api/regencies/$provinceId.json';
-  static String emsifaDistricts(String regencyId) => 'https://emsifa.github.io/api-wilayah-indonesia/api/districts/$regencyId.json';
+  static const String emsifaProvinces =
+      'https://emsifa.github.io/api-wilayah-indonesia/api/provinces.json';
+  static String emsifaRegencies(String provinceId) =>
+      'https://emsifa.github.io/api-wilayah-indonesia/api/regencies/$provinceId.json';
+  static String emsifaDistricts(String regencyId) =>
+      'https://emsifa.github.io/api-wilayah-indonesia/api/districts/$regencyId.json';
 
   // QR Code Generator API
   static String qrCodeUrl(String payload, {int size = 250}) =>
       'https://api.qrserver.com/v1/create-qr-code/?size=${size}x$size&data=${Uri.encodeComponent(payload)}';
 
   // GitHub Public-APIs: Live Exchange Rate API (Open Access)
-  static const String publicExchangeRateApi = 'https://open.er-api.com/v6/latest/IDR';
-  static const String publicExchangeRateApiFallback = 'https://api.exchangerate-api.com/v4/latest/IDR';
+  static const String publicExchangeRateApi =
+      'https://open.er-api.com/v6/latest/IDR';
+  static const String publicExchangeRateApiFallback =
+      'https://api.exchangerate-api.com/v4/latest/IDR';
 
   // Fallback Foreign Exchange rates (1 IDR = X foreign currency)
   static const Map<String, double> defaultFxRates = {

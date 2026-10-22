@@ -114,6 +114,33 @@ async function run() {
     return productId;
   }
 
+  async function createAuctionProduct(sellerToken, label, priceIdr = 500000) {
+    const res = await request('/api/products', {
+      method: 'POST',
+      headers: auth(sellerToken),
+      body: {
+        title: `Auction Upload ${label} ${Date.now()}`,
+        description: 'Product created directly for auction review.',
+        category: 'Tops',
+        size: 'M',
+        conditionRating: 'Used - Very Good',
+        priceIdr,
+        styleTags: ['Verification', 'Auction'],
+        imageUrl: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800',
+        saleMode: 'AUCTION',
+        proposedStartPrice: 150000,
+        sellerNote: 'Auction-only upload test',
+      },
+    });
+    assert.strictEqual(res.status, 201, `Auction product creation failed: ${JSON.stringify(res.data)}`);
+    const productId = res.data.data.product.id;
+    const auctionId = res.data.data.auction?.id;
+    assert(auctionId, 'Auction-mode product creation did not create auction atomically');
+    createdProductIds.push(productId);
+    createdAuctionIds.push(auctionId);
+    return { productId, auctionId };
+  }
+
   async function requestAuction(sellerToken, productId, proposedStartPrice) {
     const res = await request('/api/auctions', {
       method: 'POST',
@@ -171,8 +198,71 @@ async function run() {
     const buyer3Token = await login(buyer3.email);
     pass('Seller, admin, and temporary buyers are authenticated');
 
+    const auctionUpload = await createAuctionProduct(sellerToken, 'Atomic');
+    const catalogBeforeApproval = await request('/api/products');
+    assert.strictEqual(catalogBeforeApproval.status, 200);
+    assert(
+      !catalogBeforeApproval.data.data.products.some((product) => product.id === auctionUpload.productId),
+      'Pending auction product appeared in the public catalog'
+    );
+    pass('Auction product creation is atomic and pending product stays out of catalog');
+
+    const noBidProductId = await createProduct(sellerToken, 'NoBid');
+    const existingRequest = await request(`/api/products/${noBidProductId}/request-auction`, {
+      method: 'POST',
+      headers: auth(sellerToken),
+      body: { proposedStartPrice: 80000, note: 'Barang katalog yang diajukan ke lelang.' },
+    });
+    assert.strictEqual(existingRequest.status, 201, JSON.stringify(existingRequest.data));
+    const noBidAuction = existingRequest.data.data.auction;
+    createdAuctionIds.push(noBidAuction.id);
+    const sellerListingsDuringAuction = await request('/api/products/my-listings?status=AVAILABLE', {
+      headers: auth(sellerToken),
+    });
+    assert.strictEqual(sellerListingsDuringAuction.status, 200);
+    assert(!sellerListingsDuringAuction.data.data.products.some((product) => product.id === noBidProductId));
+    const catalogDuringAuction = await request('/api/products');
+    assert(!catalogDuringAuction.data.data.products.some((product) => product.id === noBidProductId));
+    pass('Existing catalog product can be submitted for auction and leaves direct sales');
+
+    await approveAuction(adminToken, noBidAuction.id, {
+      startsAtUtc: new Date(Date.now() - 120000).toISOString(),
+      endsAtUtc: new Date(Date.now() + 60000).toISOString(),
+    });
+    await prisma.auction.update({
+      where: { id: noBidAuction.id },
+      data: { endsAtUtc: new Date(Date.now() - 1000) },
+    });
+    const noBidSync = await request('/api/auctions?status=all');
+    assert.strictEqual(noBidSync.status, 200);
+    const noBidExpired = await prisma.auction.findUnique({ where: { id: noBidAuction.id } });
+    const noBidProduct = await prisma.product.findUnique({ where: { id: noBidProductId } });
+    assert.strictEqual(noBidExpired.status, 'EXPIRED');
+    assert.strictEqual(noBidProduct.status, 'AVAILABLE');
+    const catalogAfterExpiry = await request('/api/products');
+    assert(catalogAfterExpiry.data.data.products.some((product) => product.id === noBidProductId));
+    pass('Auction expiring without bids returns product to the public catalog');
+
+    const existingResubmit = await request(`/api/products/${noBidProductId}/request-auction`, {
+      method: 'POST',
+      headers: auth(sellerToken),
+      body: { proposedStartPrice: 90000 },
+    });
+    assert.strictEqual(existingResubmit.status, 201, JSON.stringify(existingResubmit.data));
+    assert.strictEqual(existingResubmit.data.data.auction.id, noBidAuction.id);
+    assert.strictEqual(existingResubmit.data.data.auction.resubmitCount, 1);
+    pass('Re-requesting an expired auction reuses its session and counts as resubmit');
+
     const productId = await createProduct(sellerToken, 'Main', 500000);
     const bundleProductId = await createProduct(sellerToken, 'Bundle', 300000);
+    const selfCheckout = await request('/api/orders/checkout', {
+      method: 'POST',
+      headers: auth(sellerToken),
+      body: { productId, courierName: 'Reguler Kurir', shippingCostIdr: 0, currencyUsed: 'IDR' },
+    });
+    assert.strictEqual(selfCheckout.status, 403);
+    assert.strictEqual(selfCheckout.data.error.code, 'CANNOT_BUY_OWN_PRODUCT');
+    pass('C2C seller cannot buy own direct listing');
     const auction = await requestAuction(sellerToken, productId, 100000);
     const auctionId = auction.id;
 

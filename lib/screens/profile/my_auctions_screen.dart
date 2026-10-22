@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/auction_provider.dart';
+import '../../providers/catalog_provider.dart';
 import '../catalog/auction_detail_screen.dart';
 
 class MyAuctionsScreen extends StatefulWidget {
-  const MyAuctionsScreen({super.key});
+  const MyAuctionsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<MyAuctionsScreen> createState() => _MyAuctionsScreenState();
@@ -158,14 +161,15 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
         note: note.isEmpty ? null : note,
       );
       if (!mounted) return;
+      await context.read<CatalogProvider>().loadCatalog();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lelang berhasil diajukan ulang.')),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -173,6 +177,166 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
   Widget build(BuildContext context) {
     final auctions = context.watch<AuctionProvider>();
 
+    final body = RefreshIndicator(
+      onRefresh: auctions.loadMyAuctions,
+      child: auctions.myAuctions.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.all(24),
+              children: const [
+                SizedBox(height: 80),
+                Center(
+                  child: Text(
+                    'Belum ada pengajuan lelang.\nAjukan barang dari Dashboard Penjual.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: AppColors.secondary),
+                  ),
+                ),
+              ],
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: auctions.myAuctions.length,
+              itemBuilder: (context, index) {
+                final auction = auctions.myAuctions[index];
+                final product = auction['product'] as Map<String, dynamic>?;
+                final startingPrice =
+                    (auction['startingPriceIdr'] as num?)?.toDouble() ??
+                    (auction['proposedStartPrice'] as num?)?.toDouble() ??
+                    0;
+                final rawStatus = auction['status']?.toString() ?? '';
+                final rejectionCode = auction['rejectionCode']?.toString();
+                final resubmitCount =
+                    (auction['resubmitCount'] as num?)?.toInt() ?? 0;
+                final canResubmit = _canResubmit(auction);
+
+                final statusColor = switch (rawStatus) {
+                  'ACTIVE' => AppColors.tertiary,
+                  'PENDING' => AppColors.statusWarning,
+                  'SETTLED' => AppColors.statusSuccess,
+                  'CANCELLED' || 'EXPIRED' => AppColors.error,
+                  _ => AppColors.secondary,
+                };
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: canResubmit
+                          ? AppColors.error.withValues(alpha: 0.4)
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product?['title']?.toString() ?? '-',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _statusLabel(rawStatus, rejectionCode),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: statusColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (rejectionCode != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Alasan: ${_rejectionLabel(rejectionCode)}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        'Harga awal: ${CurrencyConverter.format(startingPrice)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (auction['reviewNote'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Catatan admin: ${auction['reviewNote']}',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ),
+                      if (resubmitCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Sudah diajukan ulang $resubmitCount/3 kali.',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 36),
+                              ),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AuctionDetailScreen(
+                                      auctionId: auction['id'].toString(),
+                                      initialAuction: auction,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                'Lihat Lelang',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ),
+                          if (canResubmit) ...[
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  minimumSize: const Size(double.infinity, 36),
+                                ),
+                                onPressed: () => _openResubmitDialog(auction),
+                                child: const Text(
+                                  'Ajukan Ulang',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+    if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
@@ -181,169 +345,7 @@ class _MyAuctionsScreenState extends State<MyAuctionsScreen> {
           style: TextStyle(fontSize: 13, letterSpacing: 2),
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: auctions.loadMyAuctions,
-        child: auctions.myAuctions.isEmpty
-            ? ListView(
-                padding: const EdgeInsets.all(24),
-                children: const [
-                  SizedBox(height: 80),
-                  Center(
-                    child: Text(
-                      'Belum ada pengajuan lelang.\nAktifkan opsi lelang saat menjual Timed Drop.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: AppColors.secondary),
-                    ),
-                  ),
-                ],
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: auctions.myAuctions.length,
-                itemBuilder: (context, index) {
-                  final auction = auctions.myAuctions[index];
-                  final product =
-                      auction['product'] as Map<String, dynamic>?;
-                  final startingPrice =
-                      (auction['startingPriceIdr'] as num?)?.toDouble() ??
-                      (auction['proposedStartPrice'] as num?)?.toDouble() ??
-                      0;
-                  final rawStatus = auction['status']?.toString() ?? '';
-                  final rejectionCode =
-                      auction['rejectionCode']?.toString();
-                  final resubmitCount =
-                      (auction['resubmitCount'] as num?)?.toInt() ?? 0;
-                  final canResubmit = _canResubmit(auction);
-
-                  final statusColor = switch (rawStatus) {
-                    'ACTIVE' => AppColors.tertiary,
-                    'PENDING' => AppColors.statusWarning,
-                    'SETTLED' => AppColors.statusSuccess,
-                    'CANCELLED' || 'EXPIRED' => AppColors.error,
-                    _ => AppColors.secondary,
-                  };
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.neutral,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: canResubmit
-                            ? AppColors.error.withValues(alpha: 0.4)
-                            : AppColors.border,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          product?['title']?.toString() ?? '-',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _statusLabel(rawStatus, rejectionCode),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: statusColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (rejectionCode != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Alasan: ${_rejectionLabel(rejectionCode)}',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: AppColors.secondary,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 4),
-                        Text(
-                          'Harga awal: ${CurrencyConverter.format(startingPrice)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (auction['reviewNote'] != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              'Catatan admin: ${auction['reviewNote']}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: AppColors.secondary,
-                              ),
-                            ),
-                          ),
-                        if (resubmitCount > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              'Sudah diajukan ulang $resubmitCount/3 kali.',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: AppColors.secondary,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(double.infinity, 36),
-                                ),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => AuctionDetailScreen(
-                                        auctionId: auction['id'].toString(),
-                                        initialAuction: auction,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: const Text(
-                                  'Lihat Lelang',
-                                  style: TextStyle(fontSize: 11),
-                                ),
-                              ),
-                            ),
-                            if (canResubmit) ...[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    minimumSize:
-                                        const Size(double.infinity, 36),
-                                  ),
-                                  onPressed: () =>
-                                      _openResubmitDialog(auction),
-                                  child: const Text(
-                                    'Ajukan Ulang',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-      ),
+      body: body,
     );
   }
 }

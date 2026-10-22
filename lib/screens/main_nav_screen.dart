@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme/app_theme.dart';
 import '../providers/notification_provider.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/hub_icons.dart';
 import '../widgets/offline_banner.dart';
 import 'catalog/home_screen.dart';
@@ -9,6 +11,7 @@ import 'catalog/wishlist_tab.dart';
 import 'feedback/pam_feedback_tab.dart';
 import 'profile/profile_screen.dart';
 import 'sell/sell_product_screen.dart';
+import 'admin/admin_dashboard_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -30,7 +33,23 @@ class _MainNavScreenState extends State<MainNavScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final notif = context.watch<NotificationProvider>();
+
+    if (auth.isAdmin) {
+      return const Scaffold(
+        body: SafeArea(
+          top: true,
+          bottom: false,
+          child: Column(
+            children: [
+              OfflineBanner(),
+              Expanded(child: AdminDashboardScreen()),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
@@ -40,19 +59,14 @@ class _MainNavScreenState extends State<MainNavScreen> {
           children: [
             const OfflineBanner(),
             Expanded(
-              child: IndexedStack(
-                index: _currentIndex,
-                children: _tabs,
-              ),
+              child: IndexedStack(index: _currentIndex, children: _tabs),
             ),
           ],
         ),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.border, width: 1),
-          ),
+          border: Border(top: BorderSide(color: AppColors.border, width: 1)),
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
@@ -114,7 +128,9 @@ class _NavAddButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? AppColors.primary : AppColors.neutral,
         shape: BoxShape.circle,
-        border: Border.all(color: active ? AppColors.primary : AppColors.border),
+        border: Border.all(
+          color: active ? AppColors.primary : AppColors.border,
+        ),
       ),
       child: Icon(
         Icons.add_rounded,

@@ -9,10 +9,15 @@ const { calculateDistanceKm } = require('../utils/haversine.util');
 const { createGenesisBlockData } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { isValidSizeForCategory } = require('../constants/productSizes');
+const { resubmitAuction } = require('../services/auction.service');
 
 const router = express.Router();
 
 const BLOCKING_AUCTION_STATUSES = ['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'];
+const requestAuctionSchema = z.object({
+  proposedStartPrice: z.number().positive(),
+  note: z.string().max(255).optional(),
+});
 
 async function findBlockingAuction(productId) {
   const auction = await prisma.auction.findUnique({
@@ -125,6 +130,10 @@ router.get('/', async (req, res) => {
           select: {
             id: true,
             status: true,
+            proposedStartPrice: true,
+            rejectionCode: true,
+            reviewNote: true,
+            resubmitCount: true,
             startingPriceIdr: true,
             bidIncrementIdr: true,
             startsAtUtc: true,
@@ -276,10 +285,37 @@ router.get('/my-listings', requireAuth, async (req, res) => {
       where.status = status.toUpperCase();
     }
 
+    where.AND = [
+      {
+        OR: [
+          { auction: { is: null } },
+          {
+            auction: {
+              is: {
+                status: { notIn: BLOCKING_AUCTION_STATUSES },
+              },
+            },
+          },
+        ],
+      },
+    ];
+
     const products = await prisma.product.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
+        auction: {
+          select: {
+            id: true,
+            status: true,
+            proposedStartPrice: true,
+            rejectionCode: true,
+            reviewNote: true,
+            resubmitCount: true,
+            startsAtUtc: true,
+            endsAtUtc: true,
+          },
+        },
         seller: {
           select: {
             id: true,
@@ -308,6 +344,18 @@ router.get('/my-listings', requireAuth, async (req, res) => {
       status: p.status,
       createdAt: p.createdAt,
       seller: p.seller,
+      auction: p.auction
+        ? {
+            id: p.auction.id,
+            status: p.auction.status,
+            proposedStartPrice: Number(p.auction.proposedStartPrice),
+            rejectionCode: p.auction.rejectionCode,
+            reviewNote: p.auction.reviewNote,
+            resubmitCount: p.auction.resubmitCount,
+            startsAtUtc: p.auction.startsAtUtc,
+            endsAtUtc: p.auction.endsAtUtc,
+          }
+        : null,
     }));
 
     return sendSuccess(res, {
@@ -438,6 +486,9 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
       styleTags,
       isTimedDrop,
       dropTimeUtc,
+      saleMode,
+      proposedStartPrice,
+      sellerNote,
       latitude,
       longitude,
     } = req.body;
@@ -502,8 +553,20 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Harga produk tidak valid.');
     }
 
+    if (saleMode != null && !['DIRECT', 'AUCTION'].includes(saleMode)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Metode penjualan tidak valid.');
+    }
+    if (sellerNote != null && (typeof sellerNote !== 'string' || sellerNote.length > 255)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Catatan lelang maksimal 255 karakter.');
+    }
+
     const isDrop = isTimedDrop === 'true' || isTimedDrop === true;
     const dropTime = isDrop && dropTimeUtc ? new Date(dropTimeUtc) : null;
+    const isAuctionRequest = saleMode === 'AUCTION';
+    const proposedAuctionPrice = Number(proposedStartPrice);
+    if (isAuctionRequest && (!Number.isFinite(proposedAuctionPrice) || proposedAuctionPrice <= 0)) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Harga awal usulan lelang harus lebih dari 0.');
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const createdProduct = await tx.product.create({
@@ -518,8 +581,8 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
           imageUrl,
           imageUrls,
           styleTags: parsedTags,
-          isTimedDrop: isDrop,
-          dropTimeUtc: dropTime,
+          isTimedDrop: !isAuctionRequest && isDrop,
+          dropTimeUtc: isAuctionRequest ? null : dropTime,
           latitude: latitude ? parseFloat(latitude) : req.user.latitude,
           longitude: longitude ? parseFloat(longitude) : req.user.longitude,
           status: 'AVAILABLE',
@@ -537,6 +600,18 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
         data: genesisBlockData,
       });
 
+      const auction = isAuctionRequest
+        ? await tx.auction.create({
+            data: {
+              productId: createdProduct.id,
+              requestedById: req.user.id,
+              proposedStartPrice: proposedAuctionPrice,
+              sellerNote: sellerNote?.trim() || null,
+              status: 'PENDING',
+            },
+          })
+        : null;
+
       return {
         product: {
           ...createdProduct,
@@ -547,6 +622,7 @@ router.post('/', requireAuth, uploadListingImages, async (req, res) => {
           currentHash: genesisBlock.currentHash,
           timestamp: genesisBlock.timestamp,
         },
+        auction,
       };
     });
 
@@ -737,7 +813,61 @@ router.delete('/:id', requireAuth, async (req, res) => {
   }
 });
 
-// 13. POST /api/products/sync-cart
+// 13. POST /api/products/:id/request-auction — ajukan barang existing ke lelang
+router.post('/:id/request-auction', requireAuth, validateBody(requestAuctionSchema), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { proposedStartPrice, note } = req.body;
+
+    const product = await prisma.product.findUnique({
+      where: { id },
+      include: { auction: { select: { id: true, status: true } } },
+    });
+
+    if (!product) {
+      return sendError(res, 404, 'PRODUCT_NOT_FOUND', 'Produk tidak ditemukan.');
+    }
+    if (product.sellerId !== req.user.id) {
+      return sendError(res, 403, 'FORBIDDEN', 'Hanya pemilik produk yang bisa mengajukan lelang.');
+    }
+    if (product.status !== 'AVAILABLE') {
+      return sendError(res, 409, 'PRODUCT_UNAVAILABLE', 'Produk harus berstatus AVAILABLE untuk diajukan ke lelang.');
+    }
+    if (product.auction) {
+      const blockingStatuses = ['PENDING', 'SCHEDULED', 'ACTIVE', 'PENDING_PAYMENT'];
+      if (blockingStatuses.includes(product.auction.status)) {
+        return sendError(res, 409, 'AUCTION_EXISTS', 'Produk ini sudah memiliki lelang aktif.');
+      }
+    }
+
+    const auction = product.auction
+      ? await resubmitAuction({
+          auctionId: product.auction.id,
+          sellerId: req.user.id,
+          proposedStartPrice,
+          note,
+        })
+      : await prisma.auction.create({
+          data: {
+            productId: id,
+            requestedById: req.user.id,
+            proposedStartPrice,
+            sellerNote: note?.trim() || null,
+            status: 'PENDING',
+          },
+        });
+
+    return sendSuccess(res, { auction }, 201);
+  } catch (error) {
+    if (error.statusCode && error.code) {
+      return sendError(res, error.statusCode, error.code, error.message);
+    }
+    console.error('POST /products/:id/request-auction error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengajukan lelang.');
+  }
+});
+
+// 14. POST /api/products/sync-cart
 router.post('/sync-cart', requireAuth, validateBody(syncCartSchema), async (req, res) => {
   try {
     const { productIds } = req.body;

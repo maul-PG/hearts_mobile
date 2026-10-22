@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
+import '../../providers/auction_provider.dart';
 import '../sell/sell_product_screen.dart';
 import 'edit_listing_dialog.dart';
 
@@ -16,7 +18,8 @@ class MyListingsScreen extends StatefulWidget {
   State<MyListingsScreen> createState() => _MyListingsScreenState();
 }
 
-class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerProviderStateMixin {
+class _MyListingsScreenState extends State<MyListingsScreen>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
   final List<String> _statuses = ['AVAILABLE', 'IN_ESCROW', 'SOLD'];
@@ -68,7 +71,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
         '${ApiConstants.myListings}?status=$status',
       ) as Map<String, dynamic>?;
 
-      final products = (res?['products'] as List?)
+      final products =
+          (res?['products'] as List?)
               ?.map((e) => Map<String, dynamic>.from(e as Map))
               .toList() ??
           [];
@@ -111,13 +115,26 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.neutral,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        title: const Text('Hapus Listing Barang', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay')),
-        content: Text('Apakah Anda yakin ingin menghapus "$title" dari etalase barang jualan Anda? Tindakan ini tidak dapat dibatalkan.'),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        title: const Text(
+          'Hapus Listing Barang',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontFamily: 'PlayfairDisplay',
+          ),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus "$title" dari etalase barang jualan Anda? Tindakan ini tidak dapat dibatalkan.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: AppColors.secondary)),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: AppColors.secondary),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -156,6 +173,88 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
     }
   }
 
+  Future<void> _requestAuction(Map<String, dynamic> product) async {
+    final controller = TextEditingController(
+      text: ((product['priceIdr'] as num?)?.toDouble() ?? 0).round().toString(),
+    );
+    final noteController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.neutral,
+        title: const Text('Ajukan ke Lelang', style: TextStyle(fontSize: 16)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Usulan Harga Awal (IDR)',
+                prefixText: 'Rp ',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: noteController,
+              maxLength: 255,
+              decoration: const InputDecoration(
+                labelText: 'Catatan untuk admin (opsional)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ajukan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      controller.dispose();
+      noteController.dispose();
+      return;
+    }
+
+    final price = double.tryParse(
+      controller.text.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    final note = noteController.text.trim();
+    controller.dispose();
+    noteController.dispose();
+    if (price == null || price <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Harga awal lelang tidak valid.')),
+      );
+      return;
+    }
+
+    try {
+      await context.read<AuctionProvider>().requestAuctionForProduct(
+        productId: product['id'].toString(),
+        proposedStartPrice: price,
+        note: note.isEmpty ? null : note,
+      );
+      if (!mounted) return;
+      await context.read<CatalogProvider>().loadCatalog();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Produk masuk antrean review admin.')),
+      );
+      _loadAllTabs();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -168,8 +267,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
           unselectedLabelColor: AppColors.secondary,
           indicatorColor: AppColors.primary,
           indicatorWeight: 2,
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          labelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: const [
             Tab(text: 'Aktif / Tersedia'),
             Tab(text: 'Dalam Transaksi'),
@@ -193,7 +299,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.neutral,
               minimumSize: const Size(double.infinity, 46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
             ),
             onPressed: () async {
               await Navigator.push(
@@ -229,12 +337,19 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.tertiary),
+              const Icon(
+                Icons.error_outline_rounded,
+                size: 48,
+                color: AppColors.tertiary,
+              ),
               const SizedBox(height: 12),
               Text(
                 errorMessage,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.secondary),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.secondary,
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton(
@@ -264,8 +379,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                   status == 'AVAILABLE'
                       ? Icons.checkroom_outlined
                       : status == 'IN_ESCROW'
-                          ? Icons.hourglass_top_rounded
-                          : Icons.inventory_2_outlined,
+                      ? Icons.hourglass_top_rounded
+                      : Icons.inventory_2_outlined,
                   size: 44,
                   color: AppColors.secondary,
                 ),
@@ -275,19 +390,27 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                 status == 'AVAILABLE'
                     ? 'Belum Ada Barang Dagangan Aktif'
                     : status == 'IN_ESCROW'
-                        ? 'Tidak Ada Transaksi Escrow Berjalan'
-                        : 'Belum Ada Barang yang Terjual',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
+                    ? 'Tidak Ada Transaksi Escrow Berjalan'
+                    : 'Belum Ada Barang yang Terjual',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'PlayfairDisplay',
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 status == 'AVAILABLE'
                     ? 'Mulai unggah pakaian kurasi dari lemari Anda ke etalase Hearts Collective.'
                     : status == 'IN_ESCROW'
-                        ? 'Pesanan yang sedang dibayar atau dalam proses pengiriman kurir akan muncul di sini.'
-                        : 'Koleksi pakaian yang telah lunas dan terbit blockchain passport tersimpan di sini.',
+                    ? 'Pesanan yang sedang dibayar atau dalam proses pengiriman kurir akan muncul di sini.'
+                    : 'Koleksi pakaian yang telah lunas dan terbit blockchain passport tersimpan di sini.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondary,
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -351,7 +474,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
                             errorWidget: (_, _, _) => const Icon(
@@ -359,7 +484,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                               color: AppColors.secondary,
                             ),
                           )
-                        : const Icon(Icons.checkroom_outlined, color: AppColors.secondary),
+                        : const Icon(
+                            Icons.checkroom_outlined,
+                            color: AppColors.secondary,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -373,7 +501,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: statusColor.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -390,7 +521,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                           ),
                           Text(
                             '$category • $size',
-                            style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondary,
+                            ),
                           ),
                         ],
                       ),
@@ -399,16 +533,26 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         condition,
-                        style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.secondary,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        CurrencyConverter.format(priceIdr, currency: currency, fxRates: fxRates),
+                        CurrencyConverter.format(
+                          priceIdr,
+                          currency: currency,
+                          fxRates: fxRates,
+                        ),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -423,16 +567,27 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                           Expanded(
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 side: const BorderSide(color: AppColors.border),
                               ),
                               onPressed: () => _openEditModal(p),
-                              icon: const Icon(Icons.edit_outlined, size: 14, color: AppColors.primary),
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
                               label: const Text(
                                 'Edit',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
@@ -441,17 +596,40 @@ class _MyListingsScreenState extends State<MyListingsScreen> with SingleTickerPr
                             Expanded(
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 6,
+                                  ),
                                   minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  side: const BorderSide(color: AppColors.border),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
                                 ),
-                                onPressed: () => _deleteListing(p),
-                                icon: const Icon(Icons.delete_outline_rounded, size: 14, color: AppColors.tertiary),
+                                onPressed: () => _requestAuction(p),
+                                icon: const Icon(
+                                  Icons.gavel_outlined,
+                                  size: 14,
+                                  color: AppColors.primary,
+                                ),
                                 label: const Text(
-                                  'Hapus',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.tertiary),
+                                  'Jadikan Lelang',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Hapus barang',
+                              onPressed: () => _deleteListing(p),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: AppColors.tertiary,
+                                size: 18,
                               ),
                             ),
                           ],

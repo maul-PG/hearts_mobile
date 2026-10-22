@@ -214,6 +214,10 @@ async function finalizeAuction(tx, auction, now) {
   });
 
   if (!topBid) {
+    await tx.product.update({
+      where: { id: auction.productId },
+      data: { status: 'AVAILABLE' },
+    });
     return tx.auction.update({
       where: { id: auction.id },
       data: {

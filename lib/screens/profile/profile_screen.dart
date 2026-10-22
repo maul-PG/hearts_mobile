@@ -1,8 +1,10 @@
 import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/hive_service.dart';
@@ -19,8 +21,7 @@ import 'topup_sheet.dart';
 import 'withdraw_sheet.dart';
 import 'kyc_sheet.dart';
 import 'edit_profile_dialog.dart';
-import 'my_auctions_screen.dart';
-import 'my_listings_screen.dart';
+import 'seller_dashboard_screen.dart';
 import 'address_management_screen.dart';
 import 'change_password_sheet.dart';
 
@@ -41,7 +42,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (picked != null) {
         setState(() => _isUploadingAvatar = true);
 
-        final compressed = await ImageCompressUtil.compressImage(File(picked.path));
+        final compressed = await ImageCompressUtil.compressImage(
+          File(picked.path),
+        );
 
         await ApiService.putMultipart(
           ApiConstants.usersProfile,
@@ -62,9 +65,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memperbarui avatar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal memperbarui avatar: $e')));
       }
     } finally {
       if (mounted) {
@@ -117,15 +120,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final phone = user?['phone'] as String?;
     final bool isKycVerified = user?['isKycVerified'] == true;
     final avatarUrl = user?['avatarUrl'] as String?;
-    final double walletBalance = (user?['walletBalance'] as num?)?.toDouble() ?? 0.0;
+    final double walletBalance =
+        (user?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const AppBarTitle('Profil'),
-      ),
+      appBar: AppBar(title: const AppBarTitle('Profil')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -148,19 +150,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         CircleAvatar(
                           radius: 34,
                           backgroundColor: AppColors.surface,
-                          backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(ApiConstants.resolveImageUrl(avatarUrl))
+                          backgroundImage:
+                              avatarUrl != null && avatarUrl.isNotEmpty
+                              ? CachedNetworkImageProvider(
+                                  ApiConstants.resolveImageUrl(avatarUrl),
+                                )
                               : null,
                           child: avatarUrl == null || avatarUrl.isEmpty
                               ? Text(
-                                  fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
-                                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
+                                  fullName.isNotEmpty
+                                      ? fullName[0].toUpperCase()
+                                      : 'U',
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: 'PlayfairDisplay',
+                                    color: AppColors.primary,
+                                  ),
                                 )
                               : null,
                         ),
                         if (_isUploadingAvatar)
                           const Positioned.fill(
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
                           ),
                         Positioned(
                           bottom: 0,
@@ -173,7 +188,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 color: AppColors.primary,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.camera_alt, size: 12, color: AppColors.neutral),
+                              child: const Icon(
+                                Icons.camera_alt,
+                                size: 12,
+                                color: AppColors.neutral,
+                              ),
                             ),
                           ),
                         ),
@@ -189,42 +208,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Flexible(
                                 child: Text(
                                   fullName,
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (isKycVerified) ...[
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF1D9BF0)),
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: Color(0xFF1D9BF0),
+                                ),
                               ],
                             ],
                           ),
                           const SizedBox(height: 2),
                           Row(
                             children: [
-                              Text('@$username', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.secondary)),
+                              Text(
+                                '@$username',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.secondary,
+                                ),
+                              ),
                               const SizedBox(width: 8),
-                              const Icon(Icons.star_rounded, size: 13, color: Colors.amber),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 13,
+                                color: Colors.amber,
+                              ),
                               const SizedBox(width: 2),
                               Text(
                                 '${auth.sellerRating.toStringAsFixed(1)} (${auth.totalReviews})',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
                               ),
                               if (auth.isVacationMode) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.statusWarning.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1.5,
                                   ),
-                                  child: const Text('LIBUR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.statusWarning)),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.statusWarning.withValues(
+                                      alpha: 0.2,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.sm,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'LIBUR',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.statusWarning,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ],
                           ),
                           const SizedBox(height: 2),
-                          Text('$email${phone != null && phone.isNotEmpty ? ' • $phone' : ''}', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+                          Text(
+                            '$email${phone != null && phone.isNotEmpty ? ' • $phone' : ''}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondary,
+                            ),
+                          ),
                           if (auth.bio != null && auth.bio!.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(
@@ -241,28 +302,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 6),
                           InkWell(
                             onTap: () async {
-                              final updated = await EditProfileDialog.show(context);
+                              final updated = await EditProfileDialog.show(
+                                context,
+                              );
                               if (updated == true && context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     backgroundColor: AppColors.statusSuccess,
-                                    content: Text('Profil berhasil diperbarui!'),
+                                    content: Text(
+                                      'Profil berhasil diperbarui!',
+                                    ),
                                   ),
                                 );
                               }
                             },
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3.5,
+                              ),
                               decoration: BoxDecoration(
                                 border: Border.all(color: AppColors.border),
-                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
                                 color: AppColors.surface,
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.edit_outlined, size: 12, color: AppColors.primary),
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 12,
+                                    color: AppColors.primary,
+                                  ),
                                   SizedBox(width: 4),
                                   Text(
                                     'Ubah Profil',
@@ -279,15 +353,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           if (HiveService.hasGrailHunterBadge()) ...[
                             const SizedBox(height: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Color(0xFFD4AF37), Color(0xFFFFE082), Color(0xFFAA771C)],
+                                  colors: [
+                                    Color(0xFFD4AF37),
+                                    Color(0xFFFFE082),
+                                    Color(0xFFAA771C),
+                                  ],
                                 ),
-                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFFD4AF37).withValues(alpha: 0.3),
+                                    color: const Color(0xFFD4AF37)
+                                        .withValues(alpha: 0.3),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
                                   ),
@@ -296,7 +380,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.military_tech_rounded, size: 13, color: Colors.black87),
+                                  Icon(
+                                    Icons.military_tech_rounded,
+                                    size: 13,
+                                    color: Colors.black87,
+                                  ),
                                   SizedBox(width: 4),
                                   Text(
                                     'GRAIL HUNTER',
@@ -335,21 +423,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         const Text(
                           'Hearts Pay',
-                          style: TextStyle(fontSize: 12, letterSpacing: 0.4, fontWeight: FontWeight.w600, color: AppColors.muted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            letterSpacing: 0.4,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.muted,
+                          ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
-                          child: const Text('In-App Escrow', style: TextStyle(fontSize: 10, color: AppColors.neutral)),
+                          child: const Text(
+                            'In-App Escrow',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.neutral,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      CurrencyConverter.format(walletBalance, currency: currency, fxRates: fxRates),
+                      CurrencyConverter.format(
+                        walletBalance,
+                        currency: currency,
+                        fxRates: fxRates,
+                      ),
                       style: const TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
@@ -367,7 +473,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               backgroundColor: AppColors.neutral,
                               foregroundColor: AppColors.primary,
                               minimumSize: const Size(double.infinity, 38),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                             ),
                             onPressed: () {
                               showModalBottomSheet(
@@ -378,7 +486,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               );
                             },
                             icon: const Icon(Icons.add_card_rounded, size: 15),
-                            label: const Text('+ Top-Up', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            label: const Text(
+                              '+ Top-Up',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -388,7 +502,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               backgroundColor: AppColors.neutral,
                               foregroundColor: AppColors.primary,
                               minimumSize: const Size(double.infinity, 38),
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                             ),
                             onPressed: () {
                               showModalBottomSheet(
@@ -399,7 +515,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               );
                             },
                             icon: const Icon(Icons.outbox_rounded, size: 15),
-                            label: const Text('Tarik Dana', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            label: const Text(
+                              'Tarik Dana',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -423,8 +545,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             builder: (_) => const LedgerTransactionsSheet(),
                           );
                         },
-                        icon: const Icon(Icons.history_rounded, size: 16, color: AppColors.neutral),
-                        label: const Text('Lihat Riwayat Mutasi Ledger', style: TextStyle(fontSize: 11, color: AppColors.neutral)),
+                        icon: const Icon(
+                          Icons.history_rounded,
+                          size: 16,
+                          color: AppColors.neutral,
+                        ),
+                        label: const Text(
+                          'Lihat Riwayat Mutasi Ledger',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.neutral,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -435,7 +567,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Activity & Offline Storage Shortcuts
               const Text(
                 'Aktivitas',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w400,
+                  fontFamily: 'PlayfairDisplay',
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(height: 8),
 
@@ -450,11 +587,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     if (auth.isAdmin) ...[
                       ListTile(
-                        leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.tertiary),
-                        title: const Text('Admin Panel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        leading: const Icon(
+                          Icons.admin_panel_settings_outlined,
+                          color: AppColors.tertiary,
+                        ),
+                        title: const Text(
+                          'Admin Panel',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         subtitle: const Text(
                           'Review lelang, kelola pengguna & sengketa',
-                          style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondary,
+                          ),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () {
@@ -468,51 +617,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const Divider(height: 1, color: AppColors.border),
                     ],
-                    ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
-                      title: const Text('Pesanan & Escrow', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => const MyOrdersSheet(),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.storefront_outlined, color: AppColors.primary),
-                      title: const Text('Barang Jualan Saya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const MyListingsScreen(),
+                    if (!auth.isAdmin) ...[
+                      ListTile(
+                        leading: const Icon(
+                          Icons.receipt_long_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text(
+                          'Pesanan & Escrow',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
                           ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(Icons.gavel_rounded, color: AppColors.primary),
-                      title: const Text('Lelang Saya', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const MyAuctionsScreen(),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => const MyOrdersSheet(),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, color: AppColors.border),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.storefront_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text(
+                          'Dashboard Penjual',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
                           ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
+                        ),
+                        subtitle: const Text(
+                          'Pantau penjualan langsung dan lelang',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SellerDashboardScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, color: AppColors.border),
+                    ],
                     ListTile(
-                      leading: const Icon(Icons.location_on_outlined, color: AppColors.primary),
-                      title: const Text('Alamat Pengiriman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      leading: const Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text(
+                        'Alamat Pengiriman',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         Navigator.push(
@@ -531,7 +702,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Seller KYC Verification Section
               const Text(
                 'VERIFIKASI IDENTITAS PENJUAL (AI KYC)',
-                style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w600, color: AppColors.secondary),
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.secondary,
+                ),
               ),
               const SizedBox(height: 8),
               Material(
@@ -539,19 +715,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  side: BorderSide(color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.border),
+                  side: BorderSide(
+                    color: isKycVerified
+                        ? const Color(0xFF1D9BF0)
+                        : AppColors.border,
+                  ),
                 ),
                 child: ListTile(
                   leading: Icon(
-                    isKycVerified ? Icons.verified_rounded : Icons.shield_outlined,
-                    color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.primary,
+                    isKycVerified
+                        ? Icons.verified_rounded
+                        : Icons.shield_outlined,
+                    color: isKycVerified
+                        ? const Color(0xFF1D9BF0)
+                        : AppColors.primary,
                   ),
                   title: Row(
                     children: [
                       Expanded(
                         child: Text(
                           'Status Verifikasi KYC',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -559,9 +746,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: isKycVerified ? const Color(0xFF1D9BF0).withValues(alpha: 0.15) : AppColors.surface,
+                            color: isKycVerified
+                                ? const Color(0xFF1D9BF0)
+                                      .withValues(alpha: 0.15)
+                                : AppColors.surface,
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                           ),
                           child: Text(
@@ -569,7 +762,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
-                              color: isKycVerified ? const Color(0xFF1D9BF0) : AppColors.secondary,
+                              color: isKycVerified
+                                  ? const Color(0xFF1D9BF0)
+                                  : AppColors.secondary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -582,7 +777,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     isKycVerified
                         ? 'Akun telah terverifikasi identitas resmi dengan Centang Biru Penjual.'
                         : 'Unggah KTP / Paspor untuk mendapatkan Centang Biru Penjual via Gemini AI Vision.',
-                    style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondary,
+                    ),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
@@ -600,7 +798,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Security & Biometrics Section
               const Text(
                 'Keamanan',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w400,
+                  fontFamily: 'PlayfairDisplay',
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(height: 8),
               Material(
@@ -613,7 +816,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     SwitchListTile(
-                      title: const Text('Login Biometrik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      title: const Text(
+                        'Login Biometrik',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                       value: auth.biometricEnabled,
                       activeThumbColor: AppColors.primary,
                       onChanged: (val) async {
@@ -622,8 +831,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
-                      leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
-                      title: const Text('Ubah Kata Sandi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      leading: const Icon(
+                        Icons.lock_reset_rounded,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text(
+                        'Ubah Kata Sandi',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => ChangePasswordSheet.show(context),
                     ),
@@ -635,7 +853,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Seller Vacation Mode Section
               const Text(
                 'Status Toko',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay', color: AppColors.primary),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w400,
+                  fontFamily: 'PlayfairDisplay',
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(height: 8),
               Material(
@@ -643,27 +866,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  side: BorderSide(color: auth.isVacationMode ? AppColors.statusWarning : AppColors.border),
+                  side: BorderSide(
+                    color: auth.isVacationMode
+                        ? AppColors.statusWarning
+                        : AppColors.border,
+                  ),
                 ),
                 child: Column(
                   children: [
                     SwitchListTile(
-                      title: const Text('Mode Libur Toko (Vacation Mode)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      title: const Text(
+                        'Mode Libur Toko (Vacation Mode)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                       subtitle: const Text(
                         'Nonaktifkan sementara tombol checkout & tawar harga pada seluruh pakaian Anda',
-                        style: TextStyle(fontSize: 12, color: AppColors.secondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondary,
+                        ),
                       ),
                       value: auth.isVacationMode,
                       activeThumbColor: AppColors.statusWarning,
                       onChanged: (val) async {
-                        await auth.toggleVacationMode(val, message: 'Penjual sedang libur sementara');
+                        await auth.toggleVacationMode(
+                          val,
+                          message: 'Penjual sedang libur sementara',
+                        );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              backgroundColor: val ? AppColors.statusWarning : AppColors.statusSuccess,
-                              content: Text(val
-                                  ? 'Mode Libur Toko Aktif. Checkout & tawar dinonaktifkan sementara.'
-                                  : 'Mode Libur Toko Dimatikan. Toko Anda kembali siap menerima pesanan!'),
+                              backgroundColor: val
+                                  ? AppColors.statusWarning
+                                  : AppColors.statusSuccess,
+                              content: Text(
+                                val
+                                    ? 'Mode Libur Toko Aktif. Checkout & tawar dinonaktifkan sementara.'
+                                    : 'Mode Libur Toko Dimatikan. Toko Anda kembali siap menerima pesanan!',
+                              ),
                             ),
                           );
                         }
@@ -677,12 +920,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: AppColors.statusWarning.withValues(alpha: 0.1),
                         child: const Row(
                           children: [
-                            Icon(Icons.beach_access_rounded, size: 16, color: AppColors.statusWarning),
+                            Icon(
+                              Icons.beach_access_rounded,
+                              size: 16,
+                              color: AppColors.statusWarning,
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Toko sedang libur. Banner pengumuman ditampilkan di halaman detail produk Anda.',
-                                style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w500),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                           ],
@@ -704,8 +955,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () async {
                   await auth.logout();
                 },
-                icon: const Icon(Icons.logout_rounded, color: AppColors.tertiary, size: 20),
-                label: const Text('Logout dari Akun', style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.tertiary,
+                  size: 20,
+                ),
+                label: const Text(
+                  'Logout dari Akun',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
               ),
               const SizedBox(height: 24),
             ],
