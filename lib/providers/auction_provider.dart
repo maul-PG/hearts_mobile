@@ -17,6 +17,7 @@ class AuctionProvider with ChangeNotifier {
   List<Map<String, dynamic>> _upcomingAuctions = [];
   List<Map<String, dynamic>> _endedAuctions = [];
   List<Map<String, dynamic>> _myAuctions = [];
+  List<Map<String, dynamic>> _myBids = [];
 
   Map<String, dynamic>? _selectedAuction;
   List<Map<String, dynamic>> _selectedBids = [];
@@ -32,6 +33,11 @@ class AuctionProvider with ChangeNotifier {
   List<Map<String, dynamic>> get upcomingAuctions => _upcomingAuctions;
   List<Map<String, dynamic>> get endedAuctions => _endedAuctions;
   List<Map<String, dynamic>> get myAuctions => _myAuctions;
+  List<Map<String, dynamic>> get myBids => _myBids;
+  int get activeBidCount => _myBids.where((bid) {
+    final status = bid['myStatus']?.toString();
+    return status == 'WINNING' || status == 'PAYMENT_DUE';
+  }).length;
   Map<String, dynamic>? get selectedAuction => _selectedAuction;
   List<Map<String, dynamic>> get selectedBids => _selectedBids;
   bool get isLoading => _isLoading;
@@ -119,6 +125,20 @@ class AuctionProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();
+    }
+  }
+
+  Future<void> loadMyBids() async {
+    try {
+      final payload =
+          await ApiService.get(ApiConstants.myBids) as Map<String, dynamic>?;
+      final list = payload?['bids'];
+      _syncServerTime(payload);
+      _myBids = list is List ? list.map((e) => asStringMap(e)).toList() : [];
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
     }
   }
 

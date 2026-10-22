@@ -62,6 +62,7 @@ class ApiConstants {
   static const String chatConversations = '/api/chat/conversations';
   static const String auctions = '/api/auctions';
   static const String myAuctions = '/api/auctions/my-auctions';
+  static const String myBids = '/api/auctions/my-bids';
   static String auctionDetail(String id) => '/api/auctions/$id';
   static String auctionBids(String id) => '/api/auctions/$id/bids';
   static String auctionCheckout(String id) => '/api/auctions/$id/checkout';

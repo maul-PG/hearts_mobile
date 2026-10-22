@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/theme/app_theme.dart';
+import '../../providers/auction_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../chat/messages_orders_screen.dart';
 import 'notification_list_view.dart';
 import 'wishlist_sheet.dart';
+import 'my_bids_tab.dart';
 
 /// Tab "Wishlist" pada bottom navigation.
 ///
@@ -22,7 +25,10 @@ class WishlistTab extends StatefulWidget {
 
 class _WishlistTabState extends State<WishlistTab>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabController = TabController(length: 2, vsync: this);
+  late final TabController _tabController = TabController(
+    length: 3,
+    vsync: this,
+  );
 
   @override
   void initState() {
@@ -45,11 +51,7 @@ class _WishlistTabState extends State<WishlistTab>
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         if (count > 0) ...[
           const SizedBox(width: 6),
@@ -77,6 +79,7 @@ class _WishlistTabState extends State<WishlistTab>
   Widget build(BuildContext context) {
     final cartWishlist = context.watch<CartWishlistProvider>();
     final notif = context.watch<NotificationProvider>();
+    final auctions = context.watch<AuctionProvider>();
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -109,8 +112,14 @@ class _WishlistTabState extends State<WishlistTab>
           indicatorColor: AppColors.primary,
           indicatorWeight: 2.5,
           labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-          labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          labelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: [
             Tab(
               child: _buildTabLabel(
@@ -126,6 +135,13 @@ class _WishlistTabState extends State<WishlistTab>
                 AppColors.tertiary,
               ),
             ),
+            Tab(
+              child: _buildTabLabel(
+                'Lelang',
+                auctions.activeBidCount,
+                AppColors.tertiary,
+              ),
+            ),
           ],
         ),
       ),
@@ -134,6 +150,7 @@ class _WishlistTabState extends State<WishlistTab>
         children: [
           const WishlistSheet(embedded: true),
           const NotificationListView(showCategoryFilter: true),
+          const MyBidsTab(),
         ],
       ),
     );

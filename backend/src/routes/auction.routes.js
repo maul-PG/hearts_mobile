@@ -128,6 +128,64 @@ router.get('/my-auctions', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/auctions/my-bids — seluruh history lelang yang pernah diikuti user
+router.get('/my-bids', requireAuth, async (req, res) => {
+  try {
+    await syncAuctionStates();
+
+    const bids = await prisma.auctionBid.findMany({
+      where: { bidderId: req.user.id },
+      orderBy: [{ amountIdr: 'desc' }, { createdAt: 'desc' }],
+      include: { auction: { include: auctionInclude } },
+    });
+
+    const highestBidByAuction = new Map();
+    for (const bid of bids) {
+      if (!highestBidByAuction.has(bid.auctionId)) {
+        highestBidByAuction.set(bid.auctionId, bid);
+      }
+    }
+
+    const history = [...highestBidByAuction.values()].map((bid) => {
+      const auction = bid.auction;
+      let myStatus = 'LOST';
+
+      if (auction.status === 'PENDING_PAYMENT' && auction.winnerId === req.user.id) {
+        myStatus = 'PAYMENT_DUE';
+      } else if (auction.status === 'SETTLED' && auction.winnerId === req.user.id) {
+        myStatus = 'WON';
+      } else if (auction.status === 'EXPIRED' && auction.winnerId === req.user.id) {
+        myStatus = auction.paymentDefaultedAt ? 'PAYMENT_EXPIRED' : 'LOST';
+      } else if (auction.status === 'CANCELLED') {
+        myStatus = 'CANCELLED';
+      } else if (
+        ['ACTIVE', 'SCHEDULED'].includes(auction.status) &&
+        auction.currentBidderId === req.user.id
+      ) {
+        myStatus = 'WINNING';
+      } else if (['ACTIVE', 'SCHEDULED'].includes(auction.status)) {
+        myStatus = 'OUTBID';
+      }
+
+      return {
+        ...formatAuction(auction),
+        myBidIdr: Number(bid.amountIdr),
+        myBidCreatedAt: bid.createdAt,
+        myBidIsWinning: bid.isWinning,
+        myStatus,
+      };
+    });
+
+    return sendSuccess(res, {
+      serverTimeUtc: new Date().toISOString(),
+      bids: history,
+    });
+  } catch (error) {
+    console.error('GET /auctions/my-bids error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat history bid Anda.');
+  }
+});
+
 // GET /api/auctions/product/:productId
 router.get('/product/:productId', async (req, res) => {
   try {
