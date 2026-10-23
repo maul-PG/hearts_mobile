@@ -99,7 +99,7 @@ class _MyBidsTabState extends State<MyBidsTab> {
               padding: const EdgeInsets.only(top: 100),
               child: Column(
                 children: [
-                  if (provider.errorMessage != null) ...[
+                  if (provider.myBidsErrorMessage != null) ...[
                     const Icon(
                       Icons.cloud_off_rounded,
                       size: 42,
@@ -112,7 +112,7 @@ class _MyBidsTabState extends State<MyBidsTab> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      provider.errorMessage!,
+                      provider.myBidsErrorMessage!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12,

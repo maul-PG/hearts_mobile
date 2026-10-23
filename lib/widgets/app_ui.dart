@@ -86,7 +86,7 @@ class AppBarTitle extends StatelessWidget {
 
 /// Compact brand mark for AppBars, where horizontal room is scarce.
 class AppBarBrandMark extends StatelessWidget {
-  const AppBarBrandMark({super.key, this.size = 56});
+  const AppBarBrandMark({super.key, this.size = 72});
 
   final double size;
 

@@ -24,6 +24,8 @@ class AuctionProvider with ChangeNotifier {
   bool _isLoading = false;
   bool _isBidding = false;
   String? _errorMessage;
+  String? _myBidsErrorMessage;
+  bool _isLoadingMyBids = false;
 
   Duration _serverTimeDiff = Duration.zero;
   Timer? _pollTimer;
@@ -43,6 +45,8 @@ class AuctionProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isBidding => _isBidding;
   String? get errorMessage => _errorMessage;
+  String? get myBidsErrorMessage => _myBidsErrorMessage;
+  bool get isLoadingMyBids => _isLoadingMyBids;
 
   DateTime get currentServerTimeUtc =>
       DateTime.now().toUtc().add(_serverTimeDiff);
@@ -129,16 +133,19 @@ class AuctionProvider with ChangeNotifier {
   }
 
   Future<void> loadMyBids() async {
+    if (_isLoadingMyBids) return;
+    _isLoadingMyBids = true;
     try {
       final payload =
           await ApiService.get(ApiConstants.myBids) as Map<String, dynamic>?;
       final list = payload?['bids'];
       _syncServerTime(payload);
       _myBids = list is List ? list.map((e) => asStringMap(e)).toList() : [];
-      _errorMessage = null;
-      notifyListeners();
+      _myBidsErrorMessage = null;
     } catch (e) {
-      _errorMessage = e.toString();
+      _myBidsErrorMessage = e.toString();
+    } finally {
+      _isLoadingMyBids = false;
       notifyListeners();
     }
   }

@@ -5,9 +5,7 @@ import '../auth/auth_gate.dart';
 
 /// Brand splash.
 ///
-/// The mark, the wordmark and the tagline arrive in sequence, each one a
-/// beat after the last. Everything fades and scales in from a slightly
-/// reduced size so nothing pops into existence abruptly.
+/// Brand mark, wordmark, and tagline appear together in one short entrance.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -19,16 +17,14 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _markScale;
-  late Animation<double> _markFade;
-  late Animation<double> _wordFade;
-  late Animation<double> _tagFade;
+  late Animation<double> _contentFade;
 
   @override
   void initState() {
     super.initState();
 
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 700),
       vsync: this,
     );
 
@@ -41,30 +37,14 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    _markFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
-      ),
-    );
-
-    _wordFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.3, 0.8, curve: Curves.easeOut),
-      ),
-    );
-
-    _tagFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.5, 1.0, curve: Curves.easeOut),
-      ),
-    );
+    _contentFade = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     _controller.forward();
 
-    Future.delayed(const Duration(milliseconds: 2000), _navigateNext);
+    Future.delayed(const Duration(milliseconds: 1200), _navigateNext);
   }
 
   void _navigateNext() {
@@ -104,48 +84,38 @@ class _SplashScreenState extends State<SplashScreen>
             children: [
               AnimatedBuilder(
                 animation: _controller,
-                builder: (context, child) {
-                  return Opacity(
-                    opacity: _markFade.value,
-                    child: Transform.scale(
-                      scale: _markScale.value,
-                      child: child,
+                builder: (context, child) => Opacity(
+                  opacity: _contentFade.value,
+                  child: Transform.scale(scale: _markScale.value, child: child),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      'assets/images/tranparanH.png',
+                      width: 160,
+                      fit: BoxFit.contain,
                     ),
-                  );
-                },
-                child: Image.asset(
-                  'assets/images/tranparanH.png',
-                  width: 160,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) =>
-                    Opacity(opacity: _wordFade.value, child: child),
-                child: const Text(
-                  'Hearts Collective',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: 'PlayfairDisplay',
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) =>
-                    Opacity(opacity: _tagFade.value, child: child),
-                child: const Text(
-                  'PRELOVED, RELOVED',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const Text(
+                      'Hearts Collective',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: 'PlayfairDisplay',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const Text(
+                      'PRELOVED, RELOVED',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
