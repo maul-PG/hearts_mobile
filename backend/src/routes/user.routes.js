@@ -25,6 +25,21 @@ const withdrawSchema = z.object({
 });
 
 // 4. GET /api/users/me
+router.get('/:id/public-profile', requireAuth, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, fullName: true, username: true, avatarUrl: true, bio: true, isKycVerified: true, isAuctionBlacklisted: true, createdAt: true, addresses: { where: { isPrimary: true }, select: { regencyName: true, provinceName: true }, take: 1 }, _count: { select: { products: true, ordersSold: true, reviewsReceived: true } }, reviewsReceived: { take: 20, orderBy: { createdAt: 'desc' }, select: { rating: true, comment: true, createdAt: true, reviewer: { select: { username: true, avatarUrl: true } } } } },
+    });
+    if (!user) return sendError(res, 404, 'USER_NOT_FOUND', 'Profil tidak ditemukan.');
+    const aggregate = await prisma.review.aggregate({ where: { sellerId: user.id }, _avg: { rating: true } });
+    return sendSuccess(res, { profile: { ...user, city: user.addresses[0]?.regencyName ?? null, province: user.addresses[0]?.provinceName ?? null, rating: aggregate._avg.rating ? Number(aggregate._avg.rating.toFixed(1)) : null, reviewCount: user._count.reviewsReceived, productCount: user._count.products, completedSales: user._count.ordersSold, addresses: undefined } });
+  } catch (error) {
+    console.error('GET /users/:id/public-profile error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat profil publik.');
+  }
+});
+
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({

@@ -140,6 +140,8 @@ class WalletOrderProvider with ChangeNotifier {
     String? courierName,
     double shippingCostIdr = 0.0,
     String? offerId,
+    String fulfillmentMethod = 'DELIVERY',
+    String? codSpotId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -150,6 +152,7 @@ class WalletOrderProvider with ChangeNotifier {
         'productId': productId,
         'currencyUsed': currencyUsed ?? 'IDR',
         'shippingCostIdr': shippingCostIdr,
+        'fulfillmentMethod': fulfillmentMethod,
       };
 
       if (voucherCode != null && voucherCode.isNotEmpty) {
@@ -164,6 +167,7 @@ class WalletOrderProvider with ChangeNotifier {
       if (offerId != null) {
         body['offerId'] = offerId;
       }
+      if (codSpotId != null) body['codSpotId'] = codSpotId;
 
       final response = await ApiService.post(
         ApiConstants.checkout,
@@ -180,6 +184,42 @@ class WalletOrderProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> scanCodPayment(String orderId, String token) async {
+    await ApiService.post('${ApiConstants.orders}/$orderId/cod/qr-scan', body: {'token': token});
+    await loadOrders();
+    await loadWalletTransactions();
+  }
+
+  Future<Map<String, dynamic>> getCodPaymentQr(String orderId) async {
+    return await ApiService.post('${ApiConstants.orders}/$orderId/cod/confirm-payment') as Map<String, dynamic>;
+  }
+
+  Future<void> confirmCod(String orderId) async {
+    await ApiService.post('${ApiConstants.orders}/$orderId/cod/confirm');
+    await loadOrders();
+    await loadWalletTransactions();
+  }
+
+  Future<void> acceptDeliveryOrder(String orderId) async {
+    await ApiService.post('${ApiConstants.orders}/$orderId/accept');
+    await loadOrders();
+  }
+
+  Future<void> uploadDeliveredProof(String orderId, File file) async {
+    await ApiService.postMultipart('${ApiConstants.orders}/$orderId/delivered-proof', fileFieldName: 'proof', file: file);
+    await loadOrders();
+  }
+
+  Future<void> uploadCodProof(String orderId, File file) async {
+    await ApiService.postMultipart('${ApiConstants.orders}/$orderId/cod/proof', fileFieldName: 'proof', file: file);
+    await loadOrders();
+  }
+
+  Future<void> reportCodNoShow(String orderId) async {
+    await ApiService.post('${ApiConstants.orders}/$orderId/cod/report-no-show');
+    await loadOrders();
   }
 
   /// Pay a won auction through Hearts Pay escrow.
@@ -396,13 +436,13 @@ class WalletOrderProvider with ChangeNotifier {
   }
 
   /// Cancel Order & Auto-Refund Escrow (FR-18)
-  Future<Map<String, dynamic>> cancelOrder(String orderId, {String? reason}) async {
+  Future<Map<String, dynamic>> cancelOrder(String orderId, {String? reason, bool isCod = false}) async {
     _isLoading = true;
     notifyListeners();
 
     try {
       final response = await ApiService.post(
-        '${ApiConstants.orders}/$orderId/cancel',
+        isCod ? '${ApiConstants.orders}/$orderId/cod/cancel' : '${ApiConstants.orders}/$orderId/cancel',
         body: {'reason': reason ?? 'Pembeli membatalkan pesanan'},
       ) as Map<String, dynamic>;
 

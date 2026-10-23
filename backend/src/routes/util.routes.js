@@ -1,5 +1,6 @@
 const express = require('express');
 const { sendSuccess, sendError } = require('../utils/response.util');
+const prisma = require('../config/prisma');
 const { SAFE_COD_SPOTS } = require('../constants/cod_spots');
 const {
   SIZE_GROUPS_LIST,
@@ -69,6 +70,7 @@ router.get('/meta', async (req, res) => {
     const serverTimeUtc = new Date().toISOString();
     const fxRates = await getLiveFxRates();
 
+    const databaseSpots = await prisma.safeCodSpot.findMany({ where: { isActive: true }, orderBy: [{ city: 'asc' }, { name: 'asc' }] }).catch(() => []);
     return sendSuccess(res, {
       serverTimeUtc,
       fxRates,
@@ -76,11 +78,21 @@ router.get('/meta', async (req, res) => {
       sizeOptionsByCategory: SIZE_OPTIONS_BY_CATEGORY,
       categorySizeGroup: CATEGORY_SIZE_GROUP,
       productSizes: ALL_SIZES,
-      codSpots: SAFE_COD_SPOTS,
+      codSpots: databaseSpots.length ? databaseSpots : SAFE_COD_SPOTS,
     });
   } catch (error) {
     console.error('GET /utils/meta error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat metadata utilitas.');
+  }
+});
+
+router.get('/safe-cod-spots', async (_req, res) => {
+  try {
+    const spots = await prisma.safeCodSpot.findMany({ where: { isActive: true }, orderBy: [{ city: 'asc' }, { name: 'asc' }] });
+    return sendSuccess(res, { spots });
+  } catch (error) {
+    console.error('GET /utils/safe-cod-spots error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat Safe COD Spot.');
   }
 });
 

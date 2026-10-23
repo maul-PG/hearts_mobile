@@ -4,8 +4,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
@@ -15,6 +17,7 @@ import '../../providers/wallet_order_provider.dart';
 import '../catalog/product_detail_screen.dart';
 import 'courier_tracking_sheet.dart';
 import 'relist_dialog.dart';
+import 'public_profile_screen.dart';
 
 class MyOrdersSheet extends StatefulWidget {
   const MyOrdersSheet({super.key});
@@ -168,14 +171,10 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                         children: [
                           const Icon(Icons.add_a_photo_outlined, size: 28, color: AppColors.secondary),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
+                              SizedBox(
+                                width: double.infinity,
                                 child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 36),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  ),
+                                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
                                   onPressed: () async {
                                     final picked = await picker.pickImage(source: ImageSource.camera);
                                     if (picked != null) {
@@ -186,44 +185,11 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                                       });
                                     }
                                   },
-                                  icon: const Icon(Icons.camera_alt, size: 14),
-                                  label: const Text('Kamera', style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(Icons.camera_alt, size: 16),
+                                  label: const Text('Ambil foto dengan kamera'),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 36),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  ),
-                                  onPressed: () async {
-                                    final picked = await picker.pickImage(source: ImageSource.gallery);
-                                    if (picked != null) {
-                                      final compressed = await ImageCompressUtil.compressImage(File(picked.path));
-                                      setDialogState(() {
-                                        proofImageFile = compressed;
-                                        proofImageUrl = null;
-                                      });
-                                    }
-                                  },
-                                  icon: const Icon(Icons.photo_library, size: 14),
-                                  label: const Text('Galeri', style: TextStyle(fontSize: 11)),
-                                ),
-                              ),
-                            ],
-                          ),
                           const SizedBox(height: 6),
-                          TextButton(
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                            onPressed: () {
-                              setDialogState(() {
-                                proofImageUrl = 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=800';
-                                proofImageFile = null;
-                              });
-                            },
-                            child: const Text('Gunakan Foto Paket Simulator', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                          ),
                         ],
                       ),
                     ),
@@ -414,20 +380,23 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
     int selectedRating = 5;
     final commentController = TextEditingController();
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setRatingState) => AlertDialog(
-          backgroundColor: AppColors.neutral,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-          title: const Row(
+        builder: (ctx, setRatingState) => SafeArea(child: SingleChildScrollView(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(
             children: [
               Icon(Icons.star_rounded, color: Colors.amber, size: 24),
               SizedBox(width: 8),
               Text('Beri Ulasan Penjual', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ],
           ),
-          content: Column(
+          const SizedBox(height: 14),
+          Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -472,9 +441,10 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
               ),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti Saja')),
-            ElevatedButton(
+            Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti Saja'))),
+            const SizedBox(width: 8),
+            Expanded(child: ElevatedButton(
               onPressed: () {
                 if (commentController.text.trim().length < 3) {
                   ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Komentar ulasan minimal 3 karakter.')));
@@ -483,9 +453,9 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                 Navigator.pop(ctx, true);
               },
               child: const Text('Kirim Ulasan ⭐'),
-            ),
-          ],
-        ),
+            )),
+          ]),
+        ))),
       ),
     );
 
@@ -539,6 +509,19 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                   const Text('Bukti Pengemasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx)),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final person = isBuyer ? asStringMapOrNull(order['seller']) : asStringMapOrNull(order['buyer']);
+                    final userId = person?['id']?.toString();
+                    if (userId != null) Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId)));
+                  },
+                  icon: const Icon(Icons.person_outline, size: 15),
+                  label: Text(isBuyer ? 'Profil penjual' : 'Profil pembeli', style: const TextStyle(fontSize: 11)),
+                ),
               ),
               const SizedBox(height: 8),
               ClipRRect(
@@ -620,7 +603,118 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
     }
   }
 
-  Future<void> _handleCancelOrder(String orderId) async {
+  Future<void> _showSellerCodQr(Map<String, dynamic> order) async {
+    try {
+    final qr = await context.read<WalletOrderProvider>().getCodPaymentQr(order['id'].toString());
+    final token = qr['paymentToken']?.toString();
+    if (token == null || token.isEmpty || !mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('QR pembayaran internal', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text('Total ${CurrencyConverter.format((qr['amountIdr'] as num?)?.toDouble() ?? 0)} · berlaku untuk order ini · demo internal, bukan QRIS bank.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.secondary)),
+          const SizedBox(height: 14),
+          QrImageView(data: token, size: 220),
+          SelectableText(token, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+          const SizedBox(height: 16),
+          const Text('Buyer memindai QR ini dari perangkatnya untuk mengotorisasi dana held.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+        ]),
+      )),
+    );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _scanCodQr(Map<String, dynamic> order) async {
+    final controller = TextEditingController();
+    final token = await showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Pindai QR pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const Text('Demo: masukkan token dari QR seller. Token sekali pakai, berlaku 5 menit.', style: TextStyle(fontSize: 11)),
+        TextField(controller: controller, decoration: const InputDecoration(labelText: 'Token QR'), autocorrect: false),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Verifikasi pembayaran')),
+      ]),
+    )));
+    if (token == null || !mounted) return;
+    try {
+      await context.read<WalletOrderProvider>().scanCodPayment(order['id'].toString(), token);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dana hold ditandai dibayar. Seller dapat menyerahkan barang.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _uploadCodProof(Map<String, dynamic> order) async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (picked == null || !mounted) return;
+    try {
+      final image = await ImageCompressUtil.compressImage(File(picked.path));
+      await context.read<WalletOrderProvider>().uploadCodProof(order['id'].toString(), image);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti COD terkirim. Menunggu konfirmasi seller.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _uploadDeliveredProof(Map<String, dynamic> order) async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+    if (picked == null || !mounted) return;
+    try {
+      final file = await ImageCompressUtil.compressImage(File(picked.path));
+      await context.read<WalletOrderProvider>().uploadDeliveredProof(order['id'].toString(), file);
+      await NotificationService.showInstantNotification(title: 'Bukti penerimaan tersimpan', body: 'Dana tetap di escrow selama masa komplain 48 jam.');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti penerimaan tersimpan. Masa komplain 48 jam dimulai.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _scanCodToken(Map<String, dynamic> order) async {
+    final controller = TextEditingController();
+    final token = await showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Pindai QR pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const Text('Masukkan token yang terbaca dari QR seller.', style: TextStyle(fontSize: 11)),
+        TextField(controller: controller, decoration: const InputDecoration(labelText: 'Kode QR')),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Verifikasi pembayaran')),
+      ]),
+    )));
+    if (token == null || token.isEmpty || !mounted) return;
+    try {
+      await context.read<WalletOrderProvider>().scanCodPayment(order['id'].toString(), token);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dana hold ditandai dibayar untuk COD.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _proposeCodMeetup(Map<String, dynamic> order) async {
+    final spots = await ApiService.get(ApiConstants.safeCodSpots) as Map<String, dynamic>?;
+    final list = spots?['spots'];
+    if (!mounted || list is! List || list.isEmpty) return;
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(context: context, showDragHandle: true, builder: (ctx) => ListView(shrinkWrap: true, children: [
+      const ListTile(title: Text('Pilih Safe COD Spot')),
+      for (final value in list) ListTile(title: Text(value['name'].toString()), subtitle: Text(value['address'].toString()), onTap: () => Navigator.pop(ctx, Map<String, dynamic>.from(value as Map))),
+    ]));
+    if (selected == null || !mounted) return;
+    final now = DateTime.now().add(const Duration(hours: 24));
+    try {
+      await ApiService.post('${ApiConstants.orders}/${order['id']}/cod/meetup', body: {'codSpotId': selected['id'], 'scheduledAt': now.toUtc().toIso8601String()});
+      await context.read<WalletOrderProvider>().loadOrders();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usulan Safe COD dikirim ke chat system.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _handleCancelOrder(String orderId, {bool isCod = false}) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -646,7 +740,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final walletOrder = context.read<WalletOrderProvider>();
         final auth = context.read<AuthProvider>();
 
-        await walletOrder.cancelOrder(orderId);
+        await walletOrder.cancelOrder(orderId, isCod: isCod);
         await auth.initAuth();
 
         if (mounted) {
@@ -733,6 +827,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final order = orders[index];
         final String orderId = order['id'] ?? '';
         final String status = order['status'] ?? 'PAID_IN_ESCROW';
+        final bool isCod = order['fulfillmentMethod'] == 'COD';
         final double amount = (order['amountIdr'] as num?)?.toDouble() ?? 0.0;
         final double netPaid = (order['netPaidIdr'] as num?)?.toDouble() ?? amount;
         final double shippingCost = (order['shippingCostIdr'] as num?)?.toDouble() ?? 0.0;
@@ -746,7 +841,13 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
         Color statusColor = AppColors.statusWarning;
         String statusLabel = 'IN ESCROW (DIPROSES PENJUAL)';
-        if (status == 'SHIPPED') {
+        if (status == 'COD_PAID') {
+          statusColor = const Color(0xFF1D4ED8);
+          statusLabel = 'COD DIBAYAR · MENUNGGU BUKTI';
+        } else if (status == 'COD_PROOF_UPLOADED') {
+          statusColor = AppColors.statusWarning;
+          statusLabel = 'BUKTI COD · MENUNGGU KONFIRMASI';
+        } else if (status == 'SHIPPED') {
           statusColor = const Color(0xFF1D4ED8); // Blue for Shipped
           statusLabel = 'DALAM PENGIRIMAN (SHIPPED)';
         } else if (status == 'COMPLETED') {
@@ -917,7 +1018,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
               ],
 
               // Auto-Release Escrow Timer (FR-65)
-              if (status == 'SHIPPED') ...[
+              if (status == 'SHIPPED' || status == 'DELIVERED_PENDING_CONFIRMATION') ...[
                 () {
                   final DateTime shippedDate = DateTime.tryParse(order['shippedAt']?.toString() ?? '') ??
                       DateTime.tryParse(order['createdAt']?.toString() ?? '') ??
@@ -1019,7 +1120,34 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
               // ACTIONS: BUYER VIEW
               if (isBuyer) ...[
-                if (status == 'PAID_IN_ESCROW') ...[
+                if (isCod && status == 'PAID_IN_ESCROW') ...[
+                  Text('Safe COD: ${order['codSpot']?['name'] ?? 'Titik temu disepakati lewat chat'} · batas 3 hari', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+                  const SizedBox(height: 6),
+                  if (order['codMeetupStatus'] == 'ACCEPTED')
+                    Text('Titik dan waktu disetujui · ${order['codMeetupAt'] ?? ''}', style: const TextStyle(fontSize: 11, color: AppColors.statusSuccess)),
+                  if (order['codMeetupStatus'] != 'ACCEPTED')
+                    OutlinedButton.icon(onPressed: () => _proposeCodMeetup(order), icon: const Icon(Icons.place_outlined), label: const Text('Usulkan Safe COD & waktu temu')),
+                  if (order['codMeetupStatus'] == 'PROPOSED')
+                    TextButton(onPressed: () async {
+                      try {
+                        await ApiService.post('${ApiConstants.orders}/$orderId/cod/meetup/accept');
+                        await context.read<WalletOrderProvider>().loadOrders();
+                      } catch (error) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                      }
+                    }, child: const Text('Setujui usulan titik & waktu')),
+                  if (order['codMeetupStatus'] == 'ACCEPTED')
+                    ElevatedButton.icon(onPressed: () => _uploadCodProof(order), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Foto barang + buyer dari kamera')),
+                  const SizedBox(height: 6),
+                  OutlinedButton(onPressed: () => _handleCancelOrder(orderId, isCod: true), child: const Text('Batalkan COD & kembalikan dana')),
+                ],
+                if (isCod && status == 'COD_PAID' && order['codMeetupStatus'] == 'ACCEPTED')
+                  ElevatedButton.icon(onPressed: () => _uploadCodProof(order), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Foto barang + buyer dari kamera')),
+                if (!isCod && status == 'SHIPPED')
+                  ElevatedButton.icon(onPressed: () => _uploadDeliveredProof(order), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Foto barang diterima')),
+                if (isCod && status == 'COD_PROOF_UPLOADED')
+                  const Text('Foto diterima. Menunggu konfirmasi seller atau system.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                if (status == 'PAID_IN_ESCROW' && !isCod) ...[
                   Row(
                     children: [
                       Expanded(
@@ -1049,7 +1177,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                   ),
                 ],
 
-                if (status == 'SHIPPED') ...[
+                if (status == 'SHIPPED' || status == 'DELIVERED_PENDING_CONFIRMATION') ...[
                   Row(
                     children: [
                       Expanded(
@@ -1187,7 +1315,43 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
               // ACTIONS: SELLER VIEW
               if (!isBuyer) ...[
-                if (status == 'PAID_IN_ESCROW') ...[
+                if (isCod && status == 'PAID_IN_ESCROW')
+                  ElevatedButton.icon(onPressed: () => _showSellerCodQr(order), icon: const Icon(Icons.qr_code_2), label: const Text('Tampilkan QR pembayaran')),
+                if (isCod && status == 'PAID_IN_ESCROW')
+                  ElevatedButton.icon(onPressed: () => _scanCodQr(order), icon: const Icon(Icons.qr_code_scanner), label: const Text('Pindai QR seller')),
+                if (isCod && status == 'COD_PAID')
+                  const Text('Pembayaran dikonfirmasi buyer. Serahkan barang, lalu tunggu foto bukti buyer.', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                if (isCod && status == 'COD_PROOF_UPLOADED')
+                  ElevatedButton.icon(onPressed: () async { await context.read<WalletOrderProvider>().confirmCod(orderId); }, icon: const Icon(Icons.verified_outlined), label: const Text('Konfirmasi COD & cairkan dana')),
+                if (isCod && status == 'PAID_IN_ESCROW' && order['codMeetupStatus'] == 'PROPOSED')
+                  TextButton(onPressed: () async {
+                    try {
+                      await ApiService.post('${ApiConstants.orders}/$orderId/cod/meetup/accept');
+                      await context.read<WalletOrderProvider>().loadOrders();
+                    } catch (error) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                    }
+                  }, child: const Text('Setujui usulan titik & waktu COD')),
+                if (!isCod && status == 'PAID_IN_ESCROW' && order['sellerAcceptedAt'] == null)
+                  ElevatedButton.icon(onPressed: () async {
+                    try {
+                      await context.read<WalletOrderProvider>().acceptDeliveryOrder(orderId);
+                      await NotificationService.showInstantNotification(title: 'Pesanan diterima seller', body: 'Pesanan "$title" diterima dan wajib dikirim dalam 3 hari.');
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan diterima. Kirim paket dalam 3 hari.')));
+                    } catch (error) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                    }
+                  }, icon: const Icon(Icons.check_circle_outline), label: const Text('Terima pesanan')),
+                if (isCod && status == 'PAID_IN_ESCROW')
+                  TextButton.icon(onPressed: () async {
+                    try {
+                      await context.read<WalletOrderProvider>().reportCodNoShow(orderId);
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Laporan dikirim ke admin. Dana tetap ditahan sampai ditinjau.')));
+                    } catch (error) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+                    }
+                  }, icon: const Icon(Icons.report_gmailerrorred_outlined), label: const Text('Laporkan buyer tidak hadir')),
+                if (!isCod && status == 'PAID_IN_ESCROW' && order['sellerAcceptedAt'] != null) ...[
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 38),

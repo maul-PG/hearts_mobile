@@ -9,6 +9,7 @@ class AdminProvider with ChangeNotifier {
   List<Map<String, dynamic>> _auctions = [];
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _disputes = [];
+  List<Map<String, dynamic>> _escrowOrders = [];
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -18,6 +19,7 @@ class AdminProvider with ChangeNotifier {
       _auctions.where((a) => a['status'] == 'PENDING').toList();
   List<Map<String, dynamic>> get users => _users;
   List<Map<String, dynamic>> get disputes => _disputes;
+  List<Map<String, dynamic>> get escrowOrders => _escrowOrders;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -78,6 +80,53 @@ class AdminProvider with ChangeNotifier {
       _errorMessage = e.toString();
       notifyListeners();
     }
+  }
+
+  Future<void> loadEscrow({String type = 'ALL', String? from, String? to}) async {
+    try {
+      final payload = await ApiService.get(ApiConstants.adminEscrow, queryParams: {
+        if (type != 'ALL') 'type': type,
+        if (from != null) 'from': from,
+        if (to != null) 'to': to,
+      }) as Map<String, dynamic>?;
+      final list = payload?['orders'];
+      _escrowOrders = list is List ? list.map((e) => asStringMap(e)).toList() : [];
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<String?> exportEscrowCsv() async {
+    try {
+      final result = await ApiService.get('${ApiConstants.adminEscrow}.csv') as Map<String, dynamic>?;
+      return result?['csv']?.toString();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> resolveDispute(String orderId, {required String resolution, double compensationIdr = 0}) async {
+    await ApiService.post('${ApiConstants.adminDisputes.replaceAll('/orders/disputes', '/orders/$orderId/resolve')}', body: {'resolution': resolution, 'compensationIdr': compensationIdr});
+    await loadDisputes();
+    await loadEscrow();
+  }
+
+  Future<List<Map<String, dynamic>>> loadSafeCodSpots() async {
+    final data = await ApiService.get('${ApiConstants.adminSafeCodSpots}') as Map<String, dynamic>?;
+    final spots = data?['spots'];
+    return spots is List ? spots.map((e) => asStringMap(e)).toList() : [];
+  }
+
+  Future<void> addSafeCodSpot(Map<String, dynamic> spot) async {
+    await ApiService.post(ApiConstants.adminSafeCodSpots, body: spot);
+  }
+
+  Future<void> updateSafeCodSpot(String id, Map<String, dynamic> changes) async {
+    await ApiService.patch('${ApiConstants.adminSafeCodSpots}/$id', body: changes);
   }
 
   Future<Map<String, dynamic>> approveAuction(

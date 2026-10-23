@@ -4,7 +4,6 @@ import '../../widgets/app_ui.dart';
 import 'ai_stylist_view.dart';
 import 'lbs_map_view.dart';
 import 'mini_game_view.dart';
-import 'shake_roulette_view.dart';
 
 /// Halaman Peta — cari penjual preloved terdekat lewat LBS.
 class LbsMapPage extends StatelessWidget {
@@ -16,20 +15,6 @@ class LbsMapPage extends StatelessWidget {
       backgroundColor: AppColors.surface,
       appBar: AppBar(title: const AppBarTitle('Peta Penjual')),
       body: const Subtab1LbsMap(),
-    );
-  }
-}
-
-/// Halaman Shake Roulette — putar roda-archae keberuntungan.
-class ShakeRoulettePage extends StatelessWidget {
-  const ShakeRoulettePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const AppBarTitle('Shake Roulette')),
-      body: const Subtab2ShakeRoulette(),
     );
   }
 }

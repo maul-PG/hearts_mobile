@@ -52,6 +52,120 @@ const updateUserSchema = z.object({
   auctionBlacklistReason: z.string().max(255).optional().nullable(),
 });
 
+const safeCodSpotSchema = z.object({
+  name: z.string().trim().min(3).max(150),
+  address: z.string().trim().min(5),
+  mapsUrl: z.string().url(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  city: z.string().trim().min(2).max(100),
+  openingHours: z.string().max(150).optional(),
+  notes: z.string().max(255).optional(),
+});
+const resolveOrderSchema = z.object({ resolution: z.enum(['REFUND_BUYER', 'RELEASE_SELLER']), compensationIdr: z.number().min(0).optional().default(0) });
+
+router.get('/safe-cod-spots', async (_req, res) => {
+  try {
+    const spots = await prisma.safeCodSpot.findMany({ orderBy: [{ city: 'asc' }, { name: 'asc' }] });
+    return sendSuccess(res, { spots });
+  } catch (error) {
+    console.error('GET /admin/safe-cod-spots error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat lokasi Safe COD.');
+  }
+});
+
+router.post('/safe-cod-spots', validateBody(safeCodSpotSchema), async (req, res) => {
+  try {
+    const spot = await prisma.safeCodSpot.create({ data: req.body });
+    return sendSuccess(res, { spot }, 201);
+  } catch (error) {
+    console.error('POST /admin/safe-cod-spots error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menambahkan lokasi Safe COD.');
+  }
+});
+
+router.patch('/safe-cod-spots/:id', validateBody(safeCodSpotSchema.partial()), async (req, res) => {
+  try {
+    const spot = await prisma.safeCodSpot.update({ where: { id: req.params.id }, data: req.body });
+    return sendSuccess(res, { spot });
+  } catch (error) {
+    if (error.code === 'P2025') return sendError(res, 404, 'SAFE_COD_SPOT_NOT_FOUND', 'Lokasi Safe COD tidak ditemukan.');
+    console.error('PATCH /admin/safe-cod-spots/:id error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memperbarui lokasi Safe COD.');
+  }
+});
+
+router.get('/escrow', async (req, res) => {
+  try {
+    const where = { status: { in: ['PAID_IN_ESCROW', 'SHIPPED', 'DISPUTED', 'COD_PAID', 'COD_PROOF_UPLOADED'] } };
+    if (req.query.from || req.query.to) {
+      where.createdAt = {};
+      if (req.query.from) where.createdAt.gte = new Date(String(req.query.from));
+      if (req.query.to) where.createdAt.lte = new Date(String(req.query.to));
+    }
+    if (req.query.type === 'COD') where.fulfillmentMethod = 'COD';
+    if (req.query.type === 'DELIVERY') where.fulfillmentMethod = 'DELIVERY';
+    if (req.query.status) where.status = String(req.query.status).toUpperCase();
+    const orders = await prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500, include: { product: { select: { title: true } }, buyer: { select: { username: true } }, seller: { select: { username: true } }, codSpot: true } });
+    const transactions = await prisma.walletTransaction.findMany({ where: { orderId: { in: orders.map((order) => order.id) } }, orderBy: { createdAt: 'asc' } });
+    return sendSuccess(res, { orders: orders.map((order) => ({ ...order, netPaidIdr: Number(order.netPaidIdr) })), transactions, totalHeldIdr: orders.reduce((sum, order) => sum + Number(order.netPaidIdr), 0) });
+  } catch (error) {
+    console.error('GET /admin/escrow error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat data escrow.');
+  }
+});
+
+router.get('/escrow.csv', async (_req, res) => {
+  try {
+    const orders = await prisma.order.findMany({ where: { status: { in: ['PAID_IN_ESCROW', 'SHIPPED', 'DISPUTED', 'COD_PAID', 'COD_PROOF_UPLOADED'] } }, orderBy: { createdAt: 'desc' }, include: { product: true, buyer: true, seller: true } });
+    const csv = ['order_id,type,status,buyer,seller,amount_idr,created_at', ...orders.map((o) => [o.id, o.fulfillmentMethod, o.status, o.buyer.username, o.seller.username, Number(o.netPaidIdr), o.createdAt.toISOString()].map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))].join('\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="hearts-escrow.csv"');
+    return sendSuccess(res, { csv });
+  } catch (error) {
+    console.error('GET /admin/escrow.csv error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengekspor escrow.');
+  }
+});
+
+router.post('/orders/:id/resolve', async (req, res) => {
+  try {
+    const { resolution, compensationIdr } = resolveOrderSchema.parse(req.body);
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order || order.status !== 'DISPUTED') return sendError(res, 409, 'ORDER_NOT_IN_DISPUTE', 'Order tidak ditemukan atau tidak sedang disengketakan.');
+      const settled = await prisma.$transaction(async (tx) => {
+      const buyer = await tx.user.findUnique({ where: { id: order.buyerId } });
+      const seller = await tx.user.findUnique({ where: { id: order.sellerId } });
+      if (resolution === 'REFUND_BUYER') {
+        const balance = Number(buyer.walletBalance) + Number(order.netPaidIdr);
+        await tx.user.update({ where: { id: buyer.id }, data: { walletBalance: balance } });
+        await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Admin refund sengketa #${order.id.slice(0, 8)}` } });
+        await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', disputeResolution: resolution } });
+        await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+        return { status: 'CANCELLED' };
+      }
+      const held = Number(order.netPaidIdr);
+      const compensation = Math.min(compensationIdr, held);
+      const buyerRefund = held - compensation;
+      const sellerBalance = Number(seller.walletBalance) + compensation;
+      const buyerBalance = Number(buyer.walletBalance) + buyerRefund;
+      if (compensation > 0) await tx.walletTransaction.create({ data: { userId: seller.id, orderId: order.id, type: 'ESCROW_RELEASE', amountIdr: compensation, balanceAfter: sellerBalance, description: `Kompensasi no-show COD #${order.id.slice(0, 8)}` } });
+      await tx.user.update({ where: { id: seller.id }, data: { walletBalance: sellerBalance } });
+      await tx.user.update({ where: { id: buyer.id }, data: { walletBalance: buyerBalance } });
+      if (buyerRefund > 0) await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: buyerRefund, balanceAfter: buyerBalance, description: `Sisa refund no-show COD #${order.id.slice(0, 8)}` } });
+      await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', disputeResolution: `NO_SHOW_COMPENSATION:${compensation}` } });
+      await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+      return { status: 'CANCELLED', compensationIdr: compensation, refundedIdr: buyerRefund };
+    });
+    return sendSuccess(res, { orderId: order.id, resolution, ...settled });
+  } catch (error) {
+    if (error instanceof z.ZodError) return sendError(res, 400, 'VALIDATION_ERROR', 'Resolusi tidak valid.');
+    if (error.code === 'P2025') return sendError(res, 404, 'ORDER_NOT_FOUND', 'Order tidak ditemukan.');
+    console.error('POST /admin/orders/:id/resolve error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyelesaikan sengketa.');
+  }
+});
+
 // GET /api/admin/stats
 router.get('/stats', async (req, res) => {
   try {
@@ -446,6 +560,7 @@ router.get('/orders/disputes', async (req, res) => {
         ...order,
         amountIdr: Number(order.amountIdr),
         netPaidIdr: Number(order.netPaidIdr),
+        buyerNoShow: order.buyerNoShow,
       })),
     });
   } catch (error) {

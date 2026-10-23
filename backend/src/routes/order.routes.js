@@ -19,6 +19,8 @@ const checkoutSchema = z.object({
   courierName: z.string().optional(),
   shippingCostIdr: z.number().min(0, 'Ongkir tidak boleh negatif').optional().default(0),
   offerId: z.string().uuid('Format offerId tidak valid').optional(),
+  fulfillmentMethod: z.enum(['DELIVERY', 'COD']).optional().default('DELIVERY'),
+  codSpotId: z.string().uuid('Format codSpotId tidak valid').optional(),
 });
 
 const shipSchema = z.object({
@@ -43,6 +45,7 @@ router.get('/my-orders', requireAuth, async (req, res) => {
       include: {
         product: true,
         shippingAddress: true,
+        codSpot: true,
         review: true,
         buyer: {
           select: { id: true, username: true, fullName: true, avatarUrl: true },
@@ -56,6 +59,18 @@ router.get('/my-orders', requireAuth, async (req, res) => {
     const formatted = orders.map((o) => ({
       id: o.id,
       status: o.status,
+      fulfillmentMethod: o.fulfillmentMethod,
+      codPaymentToken: o.sellerId === req.user.id ? o.codPaymentToken : null,
+      codDeadlineAt: o.codDeadlineAt,
+      codMeetupAt: o.codMeetupAt,
+      codMeetupStatus: o.codMeetupStatus,
+      onlineDeadlineAt: o.onlineDeadlineAt,
+      deliveredAt: o.deliveredAt,
+      sellerAcceptedAt: o.sellerAcceptedAt,
+      trackingEvents: o.trackingEvents,
+      codProofUrl: o.codProofUrl,
+      serviceFeeIdr: Number(o.serviceFeeIdr || 0),
+      codSpot: o.codSpot,
       amountIdr: Number(o.amountIdr),
       discountIdr: Number(o.discountIdr),
       shippingCostIdr: Number(o.shippingCostIdr || 0),
@@ -98,7 +113,7 @@ router.get('/my-orders', requireAuth, async (req, res) => {
 // 15. POST /api/orders/checkout
 router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, res) => {
   try {
-    const { productId, voucherCode, currencyUsed, shippingAddressId, courierName, shippingCostIdr, offerId } = req.body;
+    const { productId, voucherCode, currencyUsed, shippingAddressId, courierName, shippingCostIdr, offerId, fulfillmentMethod, codSpotId } = req.body;
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Check product existence
@@ -111,6 +126,17 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
       }
 
       await assertProductNotAuctionLocked(tx, productId);
+
+      if (fulfillmentMethod === 'COD' && (!codSpotId || product.isTimedDrop)) {
+        throw new ApiError(400, 'INVALID_COD_PRODUCT', 'COD hanya tersedia untuk produk katalog biasa dan memerlukan Safe COD Spot.');
+      }
+
+      const codSpot = fulfillmentMethod === 'COD'
+        ? await tx.safeCodSpot.findFirst({ where: { id: codSpotId, isActive: true } })
+        : null;
+      if (fulfillmentMethod === 'COD' && !codSpot) {
+        throw new ApiError(400, 'INVALID_COD_SPOT', 'Safe COD Spot tidak aktif atau tidak ditemukan.');
+      }
 
       if (product.sellerId === req.user.id) {
         throw new ApiError(403, 'CANNOT_BUY_OWN_PRODUCT', 'Penjual dilarang membeli barang dagangannya sendiri.');
@@ -195,7 +221,8 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
       // 5. Balance check (including shipping cost)
       const amountIdr = Number(product.priceIdr);
       const shippingCost = Number(shippingCostIdr || 0);
-      const netPaidIdr = Math.max(0, amountIdr - totalDiscountIdr) + shippingCost;
+      const serviceFee = fulfillmentMethod === 'COD' ? 5000 : 0;
+      const netPaidIdr = Math.max(0, amountIdr - totalDiscountIdr) + shippingCost + serviceFee;
 
       const buyer = await tx.user.findUnique({
         where: { id: req.user.id },
@@ -218,9 +245,15 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
           buyerId: req.user.id,
           sellerId: product.sellerId,
           gameRewardId: appliedRewardId,
-          shippingAddressId: shippingAddressId || null,
-          courierName: courierName || 'Reguler Kurir',
+          shippingAddressId: fulfillmentMethod === 'COD' ? null : (shippingAddressId || null),
+          courierName: fulfillmentMethod === 'COD' ? 'Safe COD' : (courierName || 'Reguler Kurir'),
           shippingCostIdr: shippingCost,
+          serviceFeeIdr: serviceFee,
+          fulfillmentMethod,
+          codSpotId: codSpot?.id || null,
+          codPaymentToken: fulfillmentMethod === 'COD' ? crypto.randomBytes(24).toString('hex') : null,
+          codDeadlineAt: fulfillmentMethod === 'COD' ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) : null,
+          onlineDeadlineAt: fulfillmentMethod === 'DELIVERY' ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) : null,
           amountIdr,
           discountIdr: totalDiscountIdr,
           netPaidIdr,
@@ -241,6 +274,19 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
         },
       });
 
+      if (fulfillmentMethod === 'COD') {
+        const conversation = await tx.chatConversation.upsert({
+          where: { buyerId_sellerId_productId: { buyerId: req.user.id, sellerId: product.sellerId, productId: product.id } },
+          create: { buyerId: req.user.id, sellerId: product.sellerId, productId: product.id },
+          update: {},
+        });
+        const content = `SYSTEM • COD ${order.id.slice(0, 8)}: dana ditahan. Lokasi awal: ${codSpot.name}. Sepakati waktu temu lewat chat. Batas transaksi 3 hari sejak checkout.`;
+        await tx.chatMessage.create({
+          data: { conversationId: conversation.id, senderId: req.user.id, messageType: 'SYSTEM', content },
+        });
+        await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: req.user.id } });
+      }
+
       return {
         order: {
           id: order.id,
@@ -250,6 +296,11 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
           shippingCostIdr: Number(order.shippingCostIdr),
           netPaidIdr: Number(order.netPaidIdr),
           courierName: order.courierName,
+          fulfillmentMethod: order.fulfillmentMethod,
+          codSpot,
+          codPaymentToken: order.codPaymentToken,
+          codDeadlineAt: order.codDeadlineAt,
+          serviceFeeIdr: Number(order.serviceFeeIdr),
         },
         walletBalance: newBalance,
       };
@@ -295,11 +346,21 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
         throw new ApiError(403, 'FORBIDDEN_NOT_SELLER', 'Hanya penjual yang berhak memperbarui nomor resi pengiriman.');
       }
 
-      if (order.status !== 'PAID_IN_ESCROW') {
+    if (order.status !== 'PAID_IN_ESCROW' || order.fulfillmentMethod === 'COD') {
         throw new ApiError(409, 'INVALID_ORDER_STATUS', 'Hanya pesanan berstatus PAID_IN_ESCROW yang dapat dikirim.');
       }
 
       const shippedAt = new Date();
+      if (order.onlineDeadlineAt && order.onlineDeadlineAt < shippedAt) {
+        throw new ApiError(409, 'SHIP_WINDOW_EXPIRED', 'Batas pengiriman 3 hari telah lewat. Pesanan menunggu refund otomatis.');
+      }
+      const priorEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+      const trackingEvents = [
+        ...priorEvents,
+        { status: 'PICKED_UP', location: 'Titik pickup seller', occurredAt: shippedAt.toISOString() },
+        { status: 'IN_TRANSIT', location: 'Transit hub regional', occurredAt: new Date(shippedAt.getTime() + 6 * 60 * 60 * 1000).toISOString() },
+        { status: 'OUT_FOR_DELIVERY', location: 'Kota tujuan', occurredAt: new Date(shippedAt.getTime() + 24 * 60 * 60 * 1000).toISOString() },
+      ];
       const updatedOrder = await tx.order.update({
         where: { id },
         data: {
@@ -307,6 +368,7 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
           trackingNumber: trackingNumber.trim(),
           packingProofUrl,
           shippedAt,
+          trackingEvents,
         },
       });
 
@@ -329,6 +391,228 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
     }
     console.error('POST /orders/:id/ship error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memproses pengiriman pesanan.');
+  }
+});
+
+router.post('/:id/accept', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.sellerId !== req.user.id || order.fulfillmentMethod !== 'DELIVERY' || order.status !== 'PAID_IN_ESCROW') {
+      throw new ApiError(409, 'INVALID_ORDER_STATUS', 'Hanya seller dapat menerima pesanan pengiriman yang masih menunggu.');
+    }
+    if (order.onlineDeadlineAt && order.onlineDeadlineAt < new Date()) throw new ApiError(409, 'ORDER_ACCEPTANCE_EXPIRED', 'Batas konfirmasi order telah lewat. Refund otomatis sedang diproses.');
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { sellerAcceptedAt: new Date() } });
+    return sendSuccess(res, { order: { id: updated.id, status: updated.status, sellerAcceptedAt: updated.sellerAcceptedAt, onlineDeadlineAt: updated.onlineDeadlineAt } });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/accept error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menerima pesanan.');
+  }
+});
+
+router.post('/:id/delivered-proof', requireAuth, upload.single('proof'), async (req, res) => {
+  try {
+    const proofUrl = req.file?.secure_url || req.file?.path;
+    if (!proofUrl) return sendError(res, 400, 'DELIVERY_PROOF_REQUIRED', 'Foto bukti barang diterima wajib diambil dari kamera.');
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.buyerId !== req.user.id || order.fulfillmentMethod !== 'DELIVERY' || order.status !== 'SHIPPED') throw new ApiError(409, 'INVALID_ORDER_STATUS', 'Bukti penerimaan hanya berlaku untuk buyer pada pesanan SHIPPED.');
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'DELIVERED_PENDING_CONFIRMATION', deliveredAt: new Date(), codProofUrl: proofUrl } });
+    return sendSuccess(res, { order: { id: updated.id, status: updated.status, deliveredAt: updated.deliveredAt, proofUrl } });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/delivered-proof error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyimpan bukti penerimaan.');
+  }
+});
+
+router.post('/:id/cod/scan', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id }, include: { codSpot: true } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'Hanya pembeli dapat memindai QR pembayaran ini.');
+    if (order.fulfillmentMethod !== 'COD' || order.status !== 'PAID_IN_ESCROW') throw new ApiError(409, 'INVALID_COD_STATUS', 'QR COD tidak aktif untuk pesanan ini.');
+    if (order.codDeadlineAt && order.codDeadlineAt < new Date()) throw new ApiError(409, 'COD_EXPIRED', 'Batas waktu COD telah berakhir.');
+    if (req.body.token !== order.codPaymentToken) throw new ApiError(400, 'INVALID_COD_QR', 'QR pembayaran tidak valid.');
+    if (!order.codQrDisplayedAt) throw new ApiError(409, 'COD_QR_NOT_DISPLAYED', 'Penjual belum menampilkan QR pembayaran.');
+    if (Date.now() - order.codQrDisplayedAt.getTime() > 5 * 60 * 1000) throw new ApiError(409, 'COD_QR_EXPIRED', 'QR kedaluwarsa. Minta seller menampilkan QR baru.');
+    if (order.codPaymentToken !== req.body.token) throw new ApiError(409, 'COD_QR_ROTATED', 'Seller menampilkan QR baru. Muat ulang QR dan pindai ulang.');
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: req.body.token },
+        data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null },
+      });
+      if (claimed.count !== 1) throw new ApiError(409, 'COD_QR_ALREADY_USED', 'QR pembayaran sudah digunakan.');
+      return { heldAmountIdr: Number(order.netPaidIdr) };
+    });
+    return sendSuccess(res, { order: { id: order.id, status: 'COD_PAID' }, amountIdr: Number(order.netPaidIdr), heldAmountIdr: updated.heldAmountIdr });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/scan error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memvalidasi QR pembayaran.');
+  }
+});
+
+router.post('/:id/cod/confirm-payment', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.sellerId !== req.user.id || order.status !== 'PAID_IN_ESCROW' || order.fulfillmentMethod !== 'COD' || !order.codPaymentToken) {
+      throw new ApiError(409, 'INVALID_COD_STATUS', 'QR COD tidak aktif atau bukan milik penjual ini.');
+    }
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { codPaymentToken: crypto.randomBytes(24).toString('hex'), codQrDisplayedAt: new Date() } });
+    return sendSuccess(res, { orderId: updated.id, paymentToken: updated.codPaymentToken, amountIdr: Number(updated.netPaidIdr), expiresAt: updated.codDeadlineAt, mode: 'IN_APP_DEMO' });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/confirm-payment error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menampilkan QR COD.');
+  }
+});
+
+router.post('/:id/cod/qr-scan', requireAuth, async (req, res) => {
+  try {
+    const schema = z.object({ token: z.string().length(48) });
+    const { token } = schema.parse(req.body);
+    const order = await prisma.order.findFirst({ where: { codPaymentToken: token, fulfillmentMethod: 'COD', status: 'PAID_IN_ESCROW' } });
+    if (!order) throw new ApiError(404, 'INVALID_COD_QR', 'QR tidak aktif, kedaluwarsa, atau sudah digunakan.');
+    if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'QR pembayaran hanya dapat digunakan buyer order ini.');
+    if (!order.codQrDisplayedAt || Date.now() - order.codQrDisplayedAt.getTime() > 5 * 60 * 1000) throw new ApiError(409, 'COD_QR_EXPIRED', 'QR kedaluwarsa. Minta seller menampilkan QR baru.');
+    const changed = await prisma.order.updateMany({ where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: token }, data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null } });
+    if (changed.count !== 1) throw new ApiError(409, 'COD_QR_ALREADY_USED', 'QR sudah digunakan.');
+    return sendSuccess(res, { orderId: order.id, status: 'COD_PAID', amountIdr: Number(order.netPaidIdr) });
+  } catch (error) {
+    if (error instanceof z.ZodError) return sendError(res, 400, 'VALIDATION_ERROR', 'Token QR tidak valid.');
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/qr-scan error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memproses pembayaran COD.');
+  }
+});
+
+router.post('/:id/cod/proof', requireAuth, upload.single('proof'), async (req, res) => {
+  try {
+    const proofUrl = req.file?.secure_url || req.file?.path;
+    if (!proofUrl) return sendError(res, 400, 'COD_PROOF_REQUIRED', 'Foto bukti COD wajib diambil dan diunggah dari kamera aplikasi.');
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'Hanya pembeli dapat mengunggah bukti COD.');
+    if (order.fulfillmentMethod !== 'COD' || order.status !== 'COD_PAID') throw new ApiError(409, 'INVALID_COD_STATUS', 'Pembayaran COD belum terverifikasi.');
+    if (order.codMeetupStatus !== 'ACCEPTED' || !order.codSpotId) throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'COD_PROOF_UPLOADED', codProofUrl: proofUrl } });
+    return sendSuccess(res, { order: { id: updated.id, status: updated.status, codProofUrl: updated.codProofUrl } });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/proof error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyimpan bukti COD.');
+  }
+});
+
+router.post('/:id/cod/confirm', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.sellerId !== req.user.id && req.user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Konfirmasi hanya dapat dilakukan penjual atau admin.');
+    if (order.fulfillmentMethod !== 'COD' || order.status !== 'COD_PROOF_UPLOADED') throw new ApiError(409, 'INVALID_COD_STATUS', 'Bukti COD belum tersedia untuk dikonfirmasi.');
+    if (req.user.role !== 'ADMIN' && order.codMeetupStatus !== 'ACCEPTED') throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.order.update({ where: { id: order.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      await tx.product.update({ where: { id: order.productId }, data: { status: 'SOLD' } });
+      const seller = await tx.user.findUnique({ where: { id: order.sellerId } });
+      const balance = Number(seller.walletBalance) + Number(order.netPaidIdr);
+      await tx.user.update({ where: { id: order.sellerId }, data: { walletBalance: balance } });
+      await tx.walletTransaction.create({ data: { userId: order.sellerId, orderId: order.id, type: 'ESCROW_RELEASE', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Pencairan COD pesanan #${order.id.slice(0, 8)}` } });
+      return { order: { id: order.id, status: 'COMPLETED' }, walletBalance: balance };
+    });
+    return sendSuccess(res, result);
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/confirm error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyelesaikan COD.');
+  }
+});
+
+router.post('/:id/cod/report-no-show', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
+    if (order.sellerId !== req.user.id || order.fulfillmentMethod !== 'COD' || !['PAID_IN_ESCROW', 'COD_PAID'].includes(order.status)) {
+      throw new ApiError(409, 'INVALID_NO_SHOW_REPORT', 'Laporan tidak dapat diajukan untuk pesanan ini.');
+    }
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'DISPUTED', buyerNoShow: true, disputeReason: 'Seller melaporkan buyer tidak hadir di Safe COD Spot.', disputedAt: new Date() } });
+    return sendSuccess(res, { order: { id: updated.id, status: updated.status, buyerNoShow: true }, message: 'Laporan diteruskan ke admin. Dana tetap ditahan hingga ditinjau.' });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/report-no-show error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal melaporkan buyer tidak hadir.');
+  }
+});
+
+router.post('/:id/cod/meetup', requireAuth, async (req, res) => {
+  try {
+    const schema = z.object({ codSpotId: z.string().uuid(), scheduledAt: z.coerce.date() });
+    const { codSpotId, scheduledAt } = schema.parse(req.body);
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order || order.fulfillmentMethod !== 'COD' || !['PAID_IN_ESCROW', 'COD_PAID'].includes(order.status)) throw new ApiError(409, 'INVALID_COD_STATUS', 'Jadwal COD tidak dapat diubah untuk order ini.');
+    if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak transaksi dapat mengatur titik COD.');
+    if (order.codDeadlineAt && scheduledAt > order.codDeadlineAt) throw new ApiError(400, 'COD_DEADLINE_EXCEEDED', 'Jadwal harus berada dalam 3 hari sejak checkout.');
+    if (order.codDeadlineAt && scheduledAt < new Date()) throw new ApiError(400, 'INVALID_MEETUP_TIME', 'Jadwal COD harus berada di waktu mendatang.');
+    const spot = await prisma.safeCodSpot.findFirst({ where: { id: codSpotId, isActive: true } });
+    if (!spot) throw new ApiError(400, 'INVALID_COD_SPOT', 'Safe COD Spot tidak aktif.');
+    const previousEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { codSpotId, codMeetupAt: scheduledAt, codMeetupStatus: 'PROPOSED', trackingEvents: [...previousEvents, { status: 'MEETUP_PROPOSED', scheduledAt: scheduledAt.toISOString(), proposerId: req.user.id }] } });
+    const conversation = await prisma.chatConversation.findUnique({ where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } } });
+    if (conversation) {
+      const content = `SYSTEM • Usulan COD: ${spot.name}, ${scheduledAt.toISOString()}. Pihak lain, setujui atau usulkan waktu baru lewat chat. Batas checkout tetap ${order.codDeadlineAt?.toISOString()}.`;
+      await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderId: order.buyerId, messageType: 'SYSTEM', content } });
+      await prisma.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: order.buyerId } });
+    }
+    return sendSuccess(res, { orderId: order.id, codSpot: spot, scheduledAt, deadlineAt: order.codDeadlineAt });
+  } catch (error) {
+    if (error instanceof z.ZodError) return sendError(res, 400, 'VALIDATION_ERROR', 'Lokasi dan waktu COD tidak valid.');
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/meetup error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengatur pertemuan COD.');
+  }
+});
+
+router.post('/:id/cod/meetup/accept', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id }, include: { codSpot: true } });
+    if (!order || order.fulfillmentMethod !== 'COD' || order.codMeetupStatus !== 'PROPOSED') throw new ApiError(409, 'NO_COD_MEETUP_PROPOSAL', 'Tidak ada jadwal COD yang menunggu persetujuan.');
+    if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak transaksi dapat menyetujui.');
+    const events = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+    const proposal = [...events].reverse().find((event) => event.status === 'MEETUP_PROPOSED');
+    const proposer = proposal?.proposerId;
+    if (proposer === req.user.id) throw new ApiError(403, 'CANNOT_ACCEPT_OWN_PROPOSAL', 'Pihak yang mengusulkan tidak dapat menyetujui usulnya sendiri.');
+    const updated = await prisma.order.update({ where: { id: order.id }, data: { codMeetupStatus: 'ACCEPTED' } });
+    return sendSuccess(res, { orderId: updated.id, meetupAt: updated.codMeetupAt, codSpot: order.codSpot, status: updated.codMeetupStatus });
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/meetup/accept error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyetujui jadwal COD.');
+  }
+});
+
+router.post('/:id/cod/cancel', requireAuth, async (req, res) => {
+  try {
+    const order = await prisma.order.findUnique({ where: { id: req.params.id } });
+    if (!order || order.fulfillmentMethod !== 'COD' || order.status !== 'PAID_IN_ESCROW') throw new ApiError(409, 'INVALID_COD_STATUS', 'COD tidak dapat dibatalkan pada status ini.');
+    if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'Hanya buyer dapat membatalkan COD sebelum QR dibayar.');
+    const result = await prisma.$transaction(async (tx) => {
+      const buyer = await tx.user.findUnique({ where: { id: order.buyerId } });
+      const balance = Number(buyer.walletBalance) + Number(order.netPaidIdr);
+      await tx.user.update({ where: { id: buyer.id }, data: { walletBalance: balance } });
+      await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Refund pembatalan COD #${order.id.slice(0, 8)}` } });
+      await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', codPaymentToken: null } });
+      await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+      return { orderId: order.id, status: 'CANCELLED', refundedAmountIdr: Number(order.netPaidIdr), walletBalance: balance };
+    });
+    return sendSuccess(res, result);
+  } catch (error) {
+    if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
+    console.error('POST /orders/:id/cod/cancel error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal membatalkan COD.');
   }
 });
 
@@ -358,7 +642,7 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
         );
       }
 
-      if (order.status !== 'SHIPPED') {
+       if (order.status !== 'SHIPPED' && order.status !== 'DELIVERED_PENDING_CONFIRMATION') {
         throw new ApiError(
           409,
           'INVALID_ORDER_STATUS',
@@ -367,6 +651,9 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
       }
 
       const completedAt = new Date();
+      if (order.status === 'DELIVERED_PENDING_CONFIRMATION' && order.deliveredAt && completedAt.getTime() - order.deliveredAt.getTime() < 0) {
+        throw new ApiError(409, 'INVALID_DELIVERY_TIME', 'Waktu penerimaan barang tidak valid.');
+      }
 
       // Update Order & Product
       await tx.order.update({
@@ -484,7 +771,7 @@ router.post('/:id/cancel', requireAuth, async (req, res) => {
         throw new ApiError(403, 'FORBIDDEN', 'Hanya pembeli atau penjual yang berhak membatalkan pesanan.');
       }
 
-      if (order.status !== 'PAID_IN_ESCROW') {
+      if (order.status !== 'PAID_IN_ESCROW' || order.fulfillmentMethod === 'COD') {
         throw new ApiError(
           409,
           'INVALID_ORDER_STATUS',
@@ -526,6 +813,15 @@ router.post('/:id/cancel', requireAuth, async (req, res) => {
           description: `Pengembalian dana pembatalan pesanan #${order.id.slice(0, 8)}`,
         },
       });
+
+      if (order.fulfillmentMethod === 'COD') {
+        const conversation = await tx.chatConversation.findUnique({ where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } } });
+        if (conversation) {
+          const content = `SYSTEM • COD ${order.id.slice(0, 8)} dibatalkan. Refund ${refundAmount.toLocaleString('id-ID')} masuk ke saldo buyer.`;
+          await tx.chatMessage.create({ data: { conversationId: conversation.id, senderId: order.buyerId, messageType: 'SYSTEM', content } });
+          await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: order.buyerId } });
+        }
+      }
 
       // Restore voucher if applied
       if (order.gameRewardId) {
@@ -755,7 +1051,7 @@ router.post('/:id/dispute', requireAuth, async (req, res) => {
         throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'Hanya pembeli yang berhak mengajukan komplain pesanan ini.');
       }
 
-      if (order.status !== 'SHIPPED' && order.status !== 'PAID_IN_ESCROW') {
+      if (!['SHIPPED', 'DELIVERED_PENDING_CONFIRMATION', 'PAID_IN_ESCROW'].includes(order.status)) {
         throw new ApiError(
           409,
           'INVALID_ORDER_STATUS',

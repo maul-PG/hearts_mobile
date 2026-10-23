@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -24,12 +25,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final admin = context.read<AdminProvider>();
       admin.loadDashboard(status: _auctionFilter);
       admin.loadUsers();
       admin.loadDisputes();
+      admin.loadEscrow();
+      _loadSafeCodSpots();
     });
   }
 
@@ -46,6 +49,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       admin.loadDashboard(status: _auctionFilter),
       admin.loadUsers(search: _searchController.text),
       admin.loadDisputes(),
+      admin.loadEscrow(),
     ]);
   }
 
@@ -76,6 +80,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           tabs: const [
             Tab(text: 'Ringkasan'),
             Tab(text: 'Lelang'),
+            Tab(text: 'Escrow'),
+            Tab(text: 'Safe COD'),
             Tab(text: 'Pengguna'),
             Tab(text: 'Sengketa'),
           ],
@@ -86,10 +92,101 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         children: [
           _buildOverviewTab(),
           _buildAuctionTab(),
+          _buildEscrowTab(),
+          _buildSafeCodTab(),
           _buildUserTab(),
           _buildDisputeTab(),
         ],
       ),
+    );
+  }
+
+  List<Map<String, dynamic>> _safeCodSpots = [];
+
+  Future<void> _loadSafeCodSpots() async {
+    try {
+      final spots = await context.read<AdminProvider>().loadSafeCodSpots();
+      if (mounted) setState(() => _safeCodSpots = spots);
+    } catch (_) {}
+  }
+
+  Widget _buildSafeCodTab() => RefreshIndicator(
+        onRefresh: _loadSafeCodSpots,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Align(alignment: Alignment.centerRight, child: IconButton(tooltip: 'Tambah Safe COD Spot', onPressed: _addSafeCodSpot, icon: const Icon(Icons.add_location_alt_outlined))),
+          for (final spot in _safeCodSpots)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(spot['name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text('${spot['city']} · ${spot['address']}'),
+                  SelectableText(spot['mapsUrl']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
+                  Text('Pin ${spot['latitude']}, ${spot['longitude']}'),
+                  SwitchListTile(title: const Text('Aktif'), contentPadding: EdgeInsets.zero, value: spot['isActive'] == true, onChanged: (active) async {
+                    await context.read<AdminProvider>().updateSafeCodSpot(spot['id'].toString(), {'isActive': active});
+                    await _loadSafeCodSpots();
+                  }),
+                ]),
+              ),
+            ),
+        ]),
+      );
+
+  Future<void> _addSafeCodSpot() async {
+    final name = TextEditingController();
+    final address = TextEditingController();
+    final mapsUrl = TextEditingController();
+    final city = TextEditingController(text: 'Yogyakarta');
+    final lat = TextEditingController();
+    final lng = TextEditingController();
+    final result = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Safe COD Spot Baru', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nama tempat')),
+        TextField(controller: address, decoration: const InputDecoration(labelText: 'Alamat')),
+        TextField(controller: mapsUrl, decoration: const InputDecoration(labelText: 'Link Google Maps')),
+        TextField(controller: city, decoration: const InputDecoration(labelText: 'Kota')),
+        Row(children: [Expanded(child: TextField(controller: lat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Latitude'))), const SizedBox(width: 8), Expanded(child: TextField(controller: lng, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Longitude')))]),
+        const SizedBox(height: 10),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan lokasi')),
+      ])),
+    )));
+    if (result != true || !mounted) return;
+    try {
+      await context.read<AdminProvider>().addSafeCodSpot({'name': name.text.trim(), 'address': address.text.trim(), 'mapsUrl': mapsUrl.text.trim(), 'city': city.text.trim(), 'latitude': double.parse(lat.text), 'longitude': double.parse(lng.text)});
+      await _loadSafeCodSpots();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Widget _buildEscrowTab() {
+    final admin = context.watch<AdminProvider>();
+    final held = admin.escrowOrders.fold<double>(0, (sum, order) => sum + ((order['netPaidIdr'] as num?)?.toDouble() ?? 0));
+    return RefreshIndicator(
+      onRefresh: admin.loadEscrow,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          Expanded(child: Text('Dana tertahan: ${CurrencyConverter.format(held)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+          IconButton(tooltip: 'Ekspor CSV', onPressed: () async {
+            final csv = await admin.exportEscrowCsv();
+            if (csv != null && mounted) await Clipboard.setData(ClipboardData(text: csv));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(csv == null ? 'Ekspor gagal.' : 'CSV escrow disalin.')));
+          }, icon: const Icon(Icons.download_outlined)),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, children: ['ALL', 'DELIVERY', 'COD'].map((type) => ChoiceChip(label: Text(type), selected: false, onSelected: (_) => admin.loadEscrow(type: type))).toList()),
+        const SizedBox(height: 10),
+        for (final order in admin.escrowOrders)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('${order['product']?['title'] ?? '-'} · ${order['status']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${order['fulfillmentMethod']} · ${order['buyer']?['username']} → ${order['seller']?['username']} · ${order['createdAt']}'),
+            trailing: Text(CurrencyConverter.format((order['netPaidIdr'] as num?)?.toDouble() ?? 0), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
+          ),
+      ]),
     );
   }
 
@@ -772,11 +869,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         color: AppColors.secondary,
                       ),
                     ),
+                    if (dispute['buyerNoShow'] == true || dispute['fulfillmentMethod'] == 'COD') ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: OutlinedButton(onPressed: () => _resolveDispute(dispute, refund: true), child: const Text('Refund buyer'))),
+                        if (dispute['buyerNoShow'] == true) ...[
+                          const SizedBox(width: 8),
+                          Expanded(child: ElevatedButton(onPressed: () => _resolveDispute(dispute, refund: false), child: const Text('Kompensasi seller'))),
+                        ],
+                      ]),
+                    ],
                   ],
                 ),
               ),
         ],
       ),
     );
+  }
+
+  Future<void> _resolveDispute(Map<String, dynamic> dispute, {required bool refund}) async {
+    double compensation = 0;
+    if (!refund) {
+      final amount = (dispute['netPaidIdr'] as num?)?.toDouble() ?? 0;
+      final controller = TextEditingController(text: amount.toStringAsFixed(0));
+      final value = await showDialog<double>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Kompensasi seller'),
+        content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Nominal dari dana tertahan')),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')), TextButton(onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text)), child: const Text('Lanjut'))],
+      ));
+      if (value == null) return;
+      compensation = value.clamp(0, amount);
+    }
+    try {
+      await context.read<AdminProvider>().resolveDispute(dispute['id'].toString(), resolution: refund ? 'REFUND_BUYER' : 'RELEASE_SELLER', compensationIdr: compensation);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dispute diselesaikan.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
   }
 }

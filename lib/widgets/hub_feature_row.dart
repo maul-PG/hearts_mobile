@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../screens/hub/hub_feature_pages.dart';
+import '../screens/hub/style_challenge_game.dart';
 import 'hub_feature_card.dart';
 import 'hub_icons.dart';
 
-/// Baris fitur unik Thrift Hub (Peta, Shake, AI Stylist, Thrift Catch).
+/// Baris fitur unik Thrift Hub (Peta, Game, AI Stylist, Thrift Catch).
 ///
 /// Empat fitur ditata dalam kolom sama besar supaya tidak ada kartu yang
 /// terpotong di tepi layar, dan tanpa teks penjelasan.
@@ -20,25 +21,26 @@ class HubFeatureRow extends StatelessWidget {
       builder: _buildLbsMap,
     ),
     _HubFeature(
-      icon: HubIconKind.shake,
-      title: 'Shake',
-      builder: _buildShakeRoulette,
+      icon: HubIconKind.gem,
+      title: 'Style Game',
+      builder: _buildThriftCatch,
     ),
     _HubFeature(
       icon: HubIconKind.hanger,
       title: 'AI Stylist',
       builder: _buildAiStylist,
     ),
+    _HubFeature(icon: HubIconKind.hanger, title: 'Style Game', builder: _buildStyleGame),
     _HubFeature(
       icon: HubIconKind.gem,
-      title: 'Thrift Catch',
+      title: 'Mystery Vault',
       builder: _buildThriftCatch,
     ),
   ];
 
   static Widget _buildLbsMap(BuildContext context) => const LbsMapPage();
-  static Widget _buildShakeRoulette(BuildContext context) => const ShakeRoulettePage();
   static Widget _buildAiStylist(BuildContext context) => const AiStylistPage();
+  static Widget _buildStyleGame(BuildContext context) => const StyleChallengeGame();
   static Widget _buildThriftCatch(BuildContext context) => const ThriftCatchPage();
 
   @override

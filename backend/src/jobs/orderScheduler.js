@@ -1,0 +1,104 @@
+const prisma = require('../config/prisma');
+
+const ORDER_SWEEP_MS = 60 * 1000;
+let timer = null;
+let running = false;
+
+async function refundExpiredOrder(order) {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
+      data: { status: 'CANCELLED', codPaymentToken: null, disputeResolution: 'AUTO_REFUND_TIMEOUT' },
+    });
+    if (claimed.count !== 1) return false;
+    const buyer = await tx.user.findUnique({ where: { id: order.buyerId } });
+    const newBalance = Number(buyer.walletBalance) + Number(order.netPaidIdr);
+    await tx.user.update({ where: { id: buyer.id }, data: { walletBalance: newBalance } });
+    await tx.walletTransaction.create({
+      data: {
+        userId: buyer.id,
+        orderId: order.id,
+        type: 'ESCROW_REFUND',
+        amountIdr: Number(order.netPaidIdr),
+        balanceAfter: newBalance,
+        description: `Auto-refund timeout order #${order.id.slice(0, 8)}`,
+      },
+    });
+    await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+    const conversation = await tx.chatConversation.findUnique({
+      where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } },
+    });
+    if (conversation) {
+      const content = `SYSTEM • Pesanan ${order.id.slice(0, 8)} melewati batas waktu. Dana ${Number(order.netPaidIdr).toLocaleString('id-ID')} dikembalikan ke buyer.`;
+      await tx.chatMessage.create({ data: { conversationId: conversation.id, senderId: order.buyerId, messageType: 'SYSTEM', content } });
+      await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: order.buyerId } });
+    }
+    return true;
+  });
+}
+
+async function releaseDeliveredOrder(order) {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: order.id, status: 'DELIVERED_PENDING_CONFIRMATION' },
+      data: { status: 'COMPLETED', completedAt: new Date(), disputeResolution: 'AUTO_RELEASE_48H' },
+    });
+    if (claimed.count !== 1) return false;
+    const seller = await tx.user.findUnique({ where: { id: order.sellerId } });
+    const balance = Number(seller.walletBalance) + Number(order.netPaidIdr);
+    await tx.user.update({ where: { id: seller.id }, data: { walletBalance: balance } });
+    await tx.walletTransaction.create({
+      data: {
+        userId: seller.id,
+        orderId: order.id,
+        type: 'ESCROW_RELEASE',
+        amountIdr: Number(order.netPaidIdr),
+        balanceAfter: balance,
+        description: `Auto-release setelah bukti penerimaan #${order.id.slice(0, 8)}`,
+      },
+    });
+    await tx.product.update({ where: { id: order.productId }, data: { status: 'SOLD' } });
+    return true;
+  });
+}
+
+async function sweepOrders(now = new Date()) {
+  if (running) return;
+  running = true;
+  try {
+    const expired = await prisma.order.findMany({
+      where: {
+        status: 'PAID_IN_ESCROW',
+        OR: [
+          { fulfillmentMethod: 'COD', codDeadlineAt: { lte: now } },
+          { fulfillmentMethod: 'DELIVERY', onlineDeadlineAt: { lte: now } },
+        ],
+      },
+    });
+    for (const order of expired) await refundExpiredOrder(order);
+
+    const autoReleaseBefore = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+    const delivered = await prisma.order.findMany({
+      where: { status: 'DELIVERED_PENDING_CONFIRMATION', deliveredAt: { lte: autoReleaseBefore } },
+    });
+    for (const order of delivered) await releaseDeliveredOrder(order);
+  } catch (error) {
+    console.error('Order scheduler sweep error:', error);
+  } finally {
+    running = false;
+  }
+}
+
+function startOrderScheduler() {
+  if (timer) return;
+  timer = setInterval(() => sweepOrders(), ORDER_SWEEP_MS);
+  timer.unref();
+  void sweepOrders();
+}
+
+function stopOrderScheduler() {
+  if (timer) clearInterval(timer);
+  timer = null;
+}
+
+module.exports = { sweepOrders, startOrderScheduler, stopOrderScheduler };

@@ -88,6 +88,16 @@ async function main() {
   await prisma.user.deleteMany();
 
   // 2. Hash default password ("password123")
+  const safeCodSpots = [
+    { name: 'Titik Temu Malioboro', address: 'Jl. Malioboro, Suryatmajan, Danurejan, Kota Yogyakarta', mapsUrl: 'https://maps.google.com/?q=-7.7928,110.3655', latitude: -7.7928, longitude: 110.3655, city: 'Yogyakarta', openingHours: 'Setiap hari 08:00-22:00', notes: 'Area publik ramai dan mudah dijangkau' },
+    { name: 'Stasiun Yogyakarta (Tugu)', address: 'Jl. Pasar Kembang, Sosromenduran, Gedong Tengen, Kota Yogyakarta', mapsUrl: 'https://maps.google.com/?q=-7.7892,110.3638', latitude: -7.7892, longitude: 110.3638, city: 'Yogyakarta', openingHours: 'Setiap hari 06:00-22:00', notes: 'Titik temu area publik stasiun' },
+    { name: 'Pakuwon Mall Jogja', address: 'Jl. Ring Road Utara, Kaliwaru, Condongcatur, Kabupaten Sleman', mapsUrl: 'https://maps.google.com/?q=-7.7585,110.3995', latitude: -7.7585, longitude: 110.3995, city: 'Sleman', openingHours: 'Setiap hari 10:00-22:00', notes: 'Temui di area lobby utama' },
+  ];
+  for (const spot of safeCodSpots) {
+    await prisma.safeCodSpot.upsert({ where: { id: `00000000-0000-4000-8000-${String(safeCodSpots.indexOf(spot) + 1).padStart(12, '0')}` }, create: { ...spot, id: `00000000-0000-4000-8000-${String(safeCodSpots.indexOf(spot) + 1).padStart(12, '0')}` }, update: spot });
+  }
+
+  // 2. Hash default password ("password123")
   const passwordHash = await bcrypt.hash('password123', 10);
   const initialBalance = 2500000.00;
 

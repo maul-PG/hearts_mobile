@@ -37,6 +37,7 @@ class ApiConstants {
   static const String authChangePassword = '/api/auth/change-password';
   static const String usersMe = '/api/users/me';
   static const String usersProfile = '/api/users/profile';
+  static String publicProfile(String userId) => '/api/users/$userId/public-profile';
   static const String usersKycVerify = '/api/users/kyc/verify';
   static const String walletTopup = '/api/users/wallet/topup';
   static const String walletWithdraw = '/api/users/wallet/withdraw';
@@ -49,6 +50,7 @@ class ApiConstants {
   static const String orders = '/api/orders';
   static const String myOrders = '/api/orders/my-orders';
   static const String checkout = '/api/orders/checkout';
+  static const String safeCodSpots = '/api/utils/safe-cod-spots';
   static const String bundleCheckout = '/api/orders/bundle-checkout';
   static const String blockchainVerify = '/api/blockchain';
   static const String aiGenerateListing = '/api/ai/generate-listing';
@@ -75,6 +77,8 @@ class ApiConstants {
   static const String adminAuctions = '/api/admin/auctions';
   static const String adminUsers = '/api/admin/users';
   static const String adminDisputes = '/api/admin/orders/disputes';
+  static const String adminEscrow = '/api/admin/escrow';
+  static const String adminSafeCodSpots = '/api/admin/safe-cod-spots';
   static String adminAuctionAction(String id) => '/api/admin/auctions/$id';
 
   // Indonesian Region API (Emsifa Public Open API)

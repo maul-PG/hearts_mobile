@@ -24,6 +24,10 @@ const FIELD_SETTINGS = {
     folder: 'orders/packing-proofs',
     transformation: { width: 1600, crop: 'limit', quality: 'auto' },
   },
+  proof: {
+    folder: 'orders/cod-proofs',
+    transformation: { width: 1600, crop: 'limit', quality: 'auto' },
+  },
   photo: {
     folder: 'reviews',
     transformation: { width: 1600, crop: 'limit', quality: 'auto' },

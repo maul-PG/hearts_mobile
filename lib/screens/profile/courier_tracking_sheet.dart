@@ -55,6 +55,8 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
     int currentStep = 0;
     if (status == 'COMPLETED') {
       currentStep = 4;
+    } else if (status == 'DELIVERED_PENDING_CONFIRMATION') {
+      currentStep = 4;
     } else if (status == 'SHIPPED') {
       if (hoursElapsed < 4) {
         currentStep = 1;
@@ -108,6 +110,21 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
         'icon': Icons.check_circle_outline,
       },
     ];
+    final events = order['trackingEvents'];
+    if (events is List && events.isNotEmpty) {
+      for (var i = 0; i < events.length && i < timelineSteps.length - 1; i++) {
+        final event = asStringMap(events[i]);
+        timelineSteps[i] = {
+          ...timelineSteps[i],
+          'title': event['status']?.toString() ?? timelineSteps[i]['title'],
+          'subtitle': event['location']?.toString() ?? timelineSteps[i]['subtitle'],
+          'location': event['location']?.toString() ?? timelineSteps[i]['location'],
+          'time': event['occurredAt'] != null
+              ? dateFormat.format(DateTime.tryParse(event['occurredAt'].toString())?.toLocal() ?? shippedDate)
+              : timelineSteps[i]['time'],
+        };
+      }
+    }
 
     return Container(
       constraints: BoxConstraints(

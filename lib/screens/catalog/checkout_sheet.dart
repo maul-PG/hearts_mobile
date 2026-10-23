@@ -6,6 +6,7 @@ import '../../core/services/address_service.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/hive_service.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/auth_provider.dart';
@@ -61,6 +62,9 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   List<Map<String, dynamic>> _userAddresses = [];
   Map<String, dynamic>? _selectedAddress;
   bool _isLoadingAddresses = true;
+  bool _isCod = false;
+  List<Map<String, dynamic>> _codSpots = [];
+  Map<String, dynamic>? _selectedCodSpot;
 
   // Courier Options (FR-49)
   final List<CourierOption> _courierOptions = const [
@@ -101,6 +105,16 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     super.initState();
     _selectedCourier = _courierOptions.first;
     _loadAddresses();
+    _loadCodSpots();
+  }
+
+  Future<void> _loadCodSpots() async {
+    try {
+      final data = await ApiService.get(ApiConstants.safeCodSpots) as Map<String, dynamic>?;
+      final spots = data?['spots'];
+      if (!mounted || spots is! List) return;
+      setState(() => _codSpots = spots.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } catch (_) {}
   }
 
   @override
@@ -273,7 +287,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   }
 
   Future<void> _handlePayment() async {
-    if (_selectedAddress == null) {
+    if (_isCod && _selectedCodSpot == null) {
+      setState(() => _errorMessage = 'Pilih Safe COD Spot untuk melanjutkan.');
+      return;
+    }
+    if (!_isCod && _selectedAddress == null) {
       setState(() {
         _errorMessage = 'Silakan pilih atau tambahkan alamat pengiriman terlebih dahulu.';
       });
@@ -290,7 +308,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         ? widget.agreedPriceIdr!
         : originalPrice;
     final double shippingCost = _selectedCourier.cost;
-    final double netPaidIdr = effectivePrice - _discountIdr + shippingCost;
+    final double netPaidIdr = effectivePrice - _discountIdr + shippingCost + (_isCod ? 5000 : 0);
     final double currentBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final double availableBalance =
         currentBalance + (widget.heldAmountIdr ?? 0.0);
@@ -325,10 +343,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       final voucherCode = _voucherController.text.trim();
 
       if (widget.auctionId != null) {
+        if (_isCod) throw StateError('COD tidak tersedia untuk lelang.');
         await walletOrder.checkoutAuction(
           auctionId: widget.auctionId!,
           currencyUsed: catalog.selectedCurrency,
-          shippingAddressId: _selectedAddress!['id'] as String?,
+          shippingAddressId: _isCod ? null : _selectedAddress!['id'] as String?,
           courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
           shippingCostIdr: shippingCost,
         );
@@ -337,10 +356,12 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
           productId: productId,
           voucherCode: voucherCode.isNotEmpty ? voucherCode : null,
           currencyUsed: catalog.selectedCurrency,
-          shippingAddressId: _selectedAddress!['id'] as String?,
+          shippingAddressId: _isCod ? null : _selectedAddress!['id'] as String?,
           courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
           shippingCostIdr: shippingCost,
           offerId: widget.offerId,
+          fulfillmentMethod: _isCod ? 'COD' : 'DELIVERY',
+          codSpotId: _selectedCodSpot?['id']?.toString(),
         );
 
         // Remove from offline cart if present
@@ -398,7 +419,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         ? (originalPriceIdr - negotiatedPriceIdr)
         : 0.0;
     final double shippingCost = _selectedCourier.cost;
-    final double netPaidIdr = negotiatedPriceIdr - _discountIdr + shippingCost;
+    final double netPaidIdr = negotiatedPriceIdr - _discountIdr + shippingCost + (_isCod ? 5000 : 0);
     final double walletBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final double heldAmount = widget.heldAmountIdr ?? 0.0;
     final double balance = walletBalance + heldAmount;
@@ -435,7 +456,9 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+          const SizedBox(height: 8),
+          if (_isCod) const Text('QR pembayaran dalam aplikasi, bukan QRIS. Pemindaian demo melepas dana dari hold setelah buyer dan seller menyelesaikan COD.', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
+          if (_isCod) const SizedBox(height: 8),
 
             // Product Brief Card
             Container(
@@ -507,15 +530,42 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
             ),
             const SizedBox(height: 16),
 
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Kirim ke alamat'), icon: Icon(Icons.local_shipping_outlined)),
+                ButtonSegment(value: true, label: Text('COD Safe Spot'), icon: Icon(Icons.handshake_outlined)),
+              ],
+              selected: {_isCod},
+              onSelectionChanged: widget.auctionId != null || widget.product['isTimedDrop'] == true
+                  ? null
+                  : (selection) => setState(() => _isCod = selection.first),
+            ),
+            if (_isCod) ...[
+              const SizedBox(height: 10),
+              const Text('Safe COD Spot', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              ..._codSpots.map((spot) => RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: spot['id'].toString(),
+                    groupValue: _selectedCodSpot?['id']?.toString(),
+                    title: Text(spot['name']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
+                    subtitle: Text('${spot['city'] ?? ''} · ${spot['address'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)),
+                    onChanged: (id) => setState(() => _selectedCodSpot = _codSpots.firstWhere((s) => s['id'].toString() == id)),
+                  )),
+              const Text('Biaya layanan COD Rp5.000 termasuk dalam total. Batas temu 3 hari sejak checkout.', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
+            ],
+            const SizedBox(height: 14),
+
             // 1. SECTION: Alamat Pengiriman (FR-48)
-            const Text(
+            if (!_isCod) const Text(
               'Alamat Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
-            if (_isLoadingAddresses)
+            if (!_isCod && _isLoadingAddresses)
               const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)))
-            else if (_selectedAddress == null)
+            else if (!_isCod && _selectedAddress == null)
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -541,7 +591,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ],
                 ),
               )
-            else
+            else if (!_isCod)
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -595,12 +645,12 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
             const SizedBox(height: 16),
 
             // 2. SECTION: Opsi Kurir Logistik (FR-49)
-            const Text(
+            if (!_isCod) const Text(
               'Pilih Kurir Pengiriman',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppColors.primary),
             ),
             const SizedBox(height: 6),
-            ..._courierOptions.map((courier) {
+            if (!_isCod) ..._courierOptions.where((courier) => courier.id != 'cod_spot').map((courier) {
               final isSelected = courier.id == _selectedCourier.id;
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),

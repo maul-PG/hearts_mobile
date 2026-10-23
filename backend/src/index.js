@@ -19,6 +19,7 @@ const chatRoutes = require('./routes/chat.routes');
 const auctionRoutes = require('./routes/auction.routes');
 const adminRoutes = require('./routes/admin.routes');
 const { startAuctionScheduler, stopAuctionScheduler } = require('./jobs/auctionScheduler');
+const { startOrderScheduler, stopOrderScheduler } = require('./jobs/orderScheduler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -92,11 +93,13 @@ if (require.main === module) {
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[INFO] Hearts Collective API running on http://0.0.0.0:${PORT}`);
     startAuctionScheduler();
+    startOrderScheduler();
   });
 
   const shutdown = (signal) => {
     console.log(`[INFO] Received ${signal}, shutting down.`);
     stopAuctionScheduler();
+    stopOrderScheduler();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10000).unref();
   };
