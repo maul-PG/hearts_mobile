@@ -1,4 +1,6 @@
-require('dotenv').config();
+// Environment bootstrap must run before anything reads process.env.
+require('./config/env');
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -20,6 +22,7 @@ const auctionRoutes = require('./routes/auction.routes');
 const adminRoutes = require('./routes/admin.routes');
 const { startAuctionScheduler, stopAuctionScheduler } = require('./jobs/auctionScheduler');
 const { startOrderScheduler, stopOrderScheduler } = require('./jobs/orderScheduler');
+const { checkStylistAiHealth } = require('./config/gemini');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -94,6 +97,16 @@ if (require.main === module) {
     console.log(`[INFO] Hearts Collective API running on http://0.0.0.0:${PORT}`);
     startAuctionScheduler();
     startOrderScheduler();
+
+    checkStylistAiHealth()
+      .then((health) => {
+        if (health.live) {
+          console.log(`[AI] stylist: LIVE (${health.model})`);
+        } else {
+          console.warn(`[AI] stylist: FALLBACK (${health.reason}) - model ${health.model}`);
+        }
+      })
+      .catch((error) => console.warn('[AI] stylist health check error:', error.message));
   });
 
   const shutdown = (signal) => {

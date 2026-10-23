@@ -9,6 +9,7 @@ import '../../providers/catalog_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/preloved_product_grid.dart';
 import 'filter_sheet.dart';
+import 'visual_search_screen.dart';
 
 /// Halaman pencarian dedicated.
 ///
@@ -242,6 +243,23 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            key: const Key('btn_visual_search'),
+            tooltip: 'Cari dengan foto',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const VisualSearchScreen(),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.center_focus_strong_rounded,
+              size: 20,
+              color: AppColors.primary,
+            ),
+          ),
           IconButton(
             key: const Key('btn_search_filter'),
             tooltip: 'Filter & Urutkan',

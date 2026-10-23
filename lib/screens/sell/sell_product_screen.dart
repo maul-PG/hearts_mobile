@@ -11,6 +11,7 @@ import '../../core/constants/product_sizes.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
 import '../../providers/catalog_provider.dart';
 
@@ -26,7 +27,10 @@ class _SellProductScreenState extends State<SellProductScreen> {
   final List<File> _selectedImages = [];
   bool _isCompressing = false;
   bool _isAiGenerating = false;
+  bool _isEstimatingPrice = false;
   bool _isSubmitting = false;
+
+  Map<String, dynamic>? _priceEstimate;
 
   final _titleController = TextEditingController();
   final _brandController = TextEditingController();
@@ -175,6 +179,17 @@ class _SellProductScreenState extends State<SellProductScreen> {
     );
   }
 
+  Map<String, dynamic> _listingDraft() {
+    final brand = _brandController.text.trim();
+    return {
+      'title': _titleController.text.trim(),
+      'category': _selectedCategory,
+      'size': _selectedSize,
+      'conditionRating': _selectedCondition,
+      if (brand.isNotEmpty) 'brand': brand,
+    };
+  }
+
   Future<void> _generateWithAi() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
@@ -195,15 +210,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
     try {
       final response = await ApiService.post(
         ApiConstants.aiGenerateListing,
-        body: {
-          'title': title,
-          'category': _selectedCategory,
-          'size': _selectedSize,
-          'conditionRating': _selectedCondition,
-          'brand': _brandController.text.trim().isNotEmpty
-              ? _brandController.text.trim()
-              : null,
-        },
+        body: _listingDraft(),
       ) as Map<String, dynamic>?;
 
       if (response != null) {
@@ -213,6 +220,9 @@ class _SellProductScreenState extends State<SellProductScreen> {
           }
           if (response['suggestedPriceIdr'] != null) {
             _priceController.text = response['suggestedPriceIdr'].toString();
+          }
+          if (response['pricing'] is Map<String, dynamic>) {
+            _priceEstimate = response['pricing'] as Map<String, dynamic>;
           }
           if (response['styleTags'] != null) {
             _styleTags = (response['styleTags'] as List)
@@ -244,6 +254,154 @@ class _SellProductScreenState extends State<SellProductScreen> {
         });
       }
     }
+  }
+
+  /// Price comes from the catalog comparables on the server, never from the LLM.
+  Future<void> _estimatePrice() async {
+    if (_titleController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Isi Judul Barang dulu agar bisa dicarikan pembanding.')),
+      );
+      return;
+    }
+
+    setState(() => _isEstimatingPrice = true);
+
+    try {
+      final response = await ApiService.post(
+        ApiConstants.aiPriceEstimate,
+        body: {
+          ..._listingDraft(),
+          'styleTags': _styleTags,
+        },
+      ) as Map<String, dynamic>?;
+
+      if (response != null && mounted) {
+        setState(() => _priceEstimate = response);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Estimasi harga gagal: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isEstimatingPrice = false);
+      }
+    }
+  }
+
+  Widget _buildPriceEstimateCard() {
+    final estimate = _priceEstimate!;
+    final suggested = (estimate['suggestedPriceIdr'] as num?)?.toDouble();
+    final low = (estimate['lowIdr'] as num?)?.toDouble();
+    final high = (estimate['highIdr'] as num?)?.toDouble();
+    final method = estimate['method']?.toString();
+    final sampleSize = (estimate['sampleSize'] as num?)?.toInt() ?? 0;
+    final comparables = (estimate['comparables'] as List?) ?? const [];
+
+    final methodLabel = switch (method) {
+      'COMPARABLES' => 'Median dari $sampleSize produk pembanding',
+      'CATEGORY_MEDIAN' =>
+        'Median kategori ($sampleSize produk, pembanding belum cukup)',
+      'GLOBAL_MEDIAN' => 'Median seluruh katalog ($sampleSize produk)',
+      _ => 'Estimasi harga',
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.muted,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.insights, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Estimasi Harga Pasar',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (suggested != null)
+                TextButton(
+                  onPressed: () {
+                    _priceController.text = suggested.round().toString();
+                  },
+                  child: const Text('Pakai', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+          if (suggested != null) ...[
+            Text(
+              CurrencyConverter.format(suggested),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            if (low != null && high != null)
+              Text(
+                'Rentang ${CurrencyConverter.format(low)} - ${CurrencyConverter.format(high)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.secondary,
+                ),
+              ),
+          ] else
+            const Text(
+              'Belum ada pembanding yang cukup untuk kategori ini.',
+              style: TextStyle(fontSize: 12, color: AppColors.secondary),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            methodLabel,
+            style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+          ),
+          if (comparables.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...comparables.take(3).map<Widget>((item) {
+              final row = item as Map<String, dynamic>;
+              final price = (row['priceIdr'] as num?)?.toDouble() ?? 0;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.remove,
+                      size: 10,
+                      color: AppColors.secondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        row['title']?.toString() ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      CurrencyConverter.format(price),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _submitListing() async {
@@ -803,6 +961,29 @@ class _SellProductScreenState extends State<SellProductScreen> {
                     : null,
               ),
             ),
+            const SizedBox(height: 8),
+
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _isEstimatingPrice ? null : _estimatePrice,
+                icon: _isEstimatingPrice
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 1.5),
+                      )
+                    : const Icon(Icons.insights_outlined, size: 18),
+                label: Text(
+                  _isEstimatingPrice ? 'Menghitung...' : 'Cek Harga Pasar',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+            if (_priceEstimate != null) ...[
+              const SizedBox(height: 10),
+              _buildPriceEstimateCard(),
+            ],
             const SizedBox(height: 12),
 
             // Style Tags

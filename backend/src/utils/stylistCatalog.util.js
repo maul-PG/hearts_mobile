@@ -19,13 +19,6 @@ const OCCASION_KEYWORDS = {
   outdoor: ['dingin', 'hujan', 'outdoor', 'travel', 'liburan'],
 };
 
-const OCCASION_LABELS = {
-  casual: 'santai',
-  smartCasual: 'rapi',
-  evening: 'pesta atau malam',
-  outdoor: 'cuaca dingin atau outdoor',
-};
-
 const OCCASION_TAG_HINTS = {
   casual: ['casual', 'streetwear', 'daily', 'relaxed', 'vintage'],
   smartCasual: ['tailored', 'minimal', 'classic', 'smart', 'formal', 'office'],
@@ -235,7 +228,6 @@ function extractStylistSignals(message = '', history = []) {
 
 function scoreProduct(product, signals) {
   const price = Number(product.priceIdr);
-  if (signals.budget != null && price > signals.budget) return null;
 
   const haystack = normalizeText([
     product.title,
@@ -267,6 +259,17 @@ function scoreProduct(product, signals) {
     score -= 2;
   }
 
+  // Budget is a preference, not a hard cut-off. Items above budget stay visible
+  // so the stylist can offer a close alternative instead of silently dropping them.
+  if (signals.budget != null && price > 0) {
+    if (price <= signals.budget) {
+      score += 5;
+    } else {
+      const overshoot = price / signals.budget - 1;
+      score -= Math.min(12, Math.ceil(overshoot * 4));
+    }
+  }
+
   return score;
 }
 
@@ -274,8 +277,7 @@ function selectFocusCandidates(products = [], signals, limit = 16, excludeIds = 
   const excluded = excludeIds instanceof Set ? excludeIds : new Set(excludeIds || []);
   const scored = products
     .filter((product) => !excluded.has(product.id))
-    .map((product) => ({ product, score: scoreProduct(product, signals) }))
-    .filter((item) => item.score !== null);
+    .map((product) => ({ product, score: scoreProduct(product, signals) }));
 
   const timestamp = (product) => new Date(product.createdAt || 0).getTime();
   scored.sort((a, b) => b.score - a.score || timestamp(b.product) - timestamp(a.product));
@@ -326,55 +328,97 @@ function buildFocusDigest(products = []) {
   }).join('\n');
 }
 
-function validateRecommendations(ids, products, budget, options = {}) {
-  const { requiresApparel = false, excludeIds = new Set() } = options;
+function buildCatalogSummary(products = []) {
+  if (products.length === 0) return '(katalog sedang kosong)';
+
+  const categoryCounts = new Map();
+  const tagCounts = new Map();
+  const prices = [];
+
+  for (const product of products) {
+    categoryCounts.set(product.category, (categoryCounts.get(product.category) || 0) + 1);
+    prices.push(Number(product.priceIdr) || 0);
+    for (const tag of Array.isArray(product.styleTags) ? product.styleTags : []) {
+      const key = String(tag).trim();
+      if (key) tagCounts.set(key, (tagCounts.get(key) || 0) + 1);
+    }
+  }
+
+  prices.sort((a, b) => a - b);
+  const cheapest = prices[0];
+  const median = prices[Math.floor(prices.length / 2)];
+  const priciest = prices[prices.length - 1];
+
+  const categories = [...categoryCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, count]) => `${category} ${count}`)
+    .join(', ');
+  const topTags = [...tagCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([tag]) => tag)
+    .join(', ');
+
+  return [
+    `Total item tersedia: ${products.length}`,
+    `Sebaran kategori: ${categories}`,
+    `Rentang harga: ${formatIdr(cheapest)} - ${formatIdr(priciest)} (median ${formatIdr(median)})`,
+    `Tag gaya terbanyak: ${topTags}`,
+  ].join('\n');
+}
+
+const KNOWN_STYLING_WORDS =
+  /\b(outfit|style|styling|baju|kaos|kemeja|celana|sepatu|tas|jaket|outerwear|dress|gaun|aksesori|budget|ukuran|size|warna|kuliah|kantor|kerja|pesta|malam|santai|formal|vintage|archive|trend|tren|casual|rapi)\b/i;
+
+/**
+ * Detects random keyboard-mashing input so the stylist can ask for a clearer
+ * message instead of inventing a recommendation out of noise.
+ */
+function looksLikeGibberish(message = '') {
+  const text = normalizeText(message).replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text.length < 4) return false;
+  if (KNOWN_STYLING_WORDS.test(text)) return false;
+
+  const letters = text.replace(/\s/g, '');
+  if (letters.length < 5) return false;
+
+  const vowels = (letters.match(/[aeiou]/g) || []).length;
+  const vowelRatio = vowels / letters.length;
+  const longestConsonantRun = letters
+    .split(/[aeiou]+/)
+    .reduce((longest, part) => Math.max(longest, part.length), 0);
+
+  return longestConsonantRun >= 5 || (vowelRatio < 0.2 && longestConsonantRun >= 4);
+}
+
+/**
+ * Keeps the model's prose and only trims what cannot be trusted (unknown IDs,
+ * duplicates, excluded items, overflow). Never discards the whole reply.
+ */
+function repairRecommendations(ids, products, options = {}) {
+  const { excludeIds = new Set(), max = 3 } = options;
   const excluded = excludeIds instanceof Set ? excludeIds : new Set(excludeIds || []);
-  const idList = Array.isArray(ids) ? ids : [];
   const productsById = new Map(products.map((product) => [product.id, product]));
+  const idList = Array.isArray(ids) ? ids : [];
   const selected = [];
-  let hadInvalid = false;
+  const seen = new Set();
+  let droppedCount = 0;
 
   for (const id of idList) {
-    if (typeof id !== 'string') {
-      hadInvalid = true;
+    if (typeof id !== 'string' || excluded.has(id) || !productsById.has(id) || seen.has(id)) {
+      droppedCount += 1;
       continue;
     }
-
-    if (excluded.has(id)) {
-      hadInvalid = true;
-      continue;
-    }
-
-    const product = productsById.get(id);
-    if (!product) {
-      hadInvalid = true;
-      continue;
-    }
-
-    if (budget != null && Number(product.priceIdr) > budget) {
-      hadInvalid = true;
-      continue;
-    }
-
-    if (selected.some((item) => item.id === id)) continue;
-    selected.push(product);
-    if (selected.length >= 3) break;
+    seen.add(id);
+    selected.push(productsById.get(id));
   }
 
-  if (idList.length > 3) hadInvalid = true;
-
-  if (requiresApparel && selected.length > 0) {
-    const apparel = selected.filter((product) => isApparelCategory(product.category));
-    const complementary = selected.filter((product) => !isApparelCategory(product.category));
-
-    if (apparel.length === 0) {
-      hadInvalid = true;
-    } else {
-      selected.splice(0, selected.length, ...apparel, ...complementary);
-    }
+  if (selected.length > max) {
+    droppedCount += selected.length - max;
+    selected.length = max;
   }
 
-  return { products: selected, hadInvalid };
+  return { products: selected, droppedCount };
 }
 
 function toProductCard(product) {
@@ -389,45 +433,36 @@ function toProductCard(product) {
   };
 }
 
-function buildFallbackStylistReply({ products = [], signals = {} } = {}) {
-  if (products.length === 0) {
-    const budgetText = signals.budget ? ` di bawah ${formatIdr(signals.budget)}` : '';
-    const categoryText = signals.categories.length > 0
-      ? ` untuk kategori ${signals.categories.join('/')}`
-      : '';
-    const itemLabel = signals.requiresApparel ? 'pakaian' : 'item';
-    return `Aku belum menemukan ${itemLabel}${budgetText}${categoryText} yang benar-benar cocok. Mau aku bantu longgarkan budget, kategori, atau ukurannya?`;
-  }
+const AI_FALLBACK_MESSAGES = {
+  quota: 'Stylist AI sedang mencapai batas kuota. Coba lagi beberapa menit lagi, ya.',
+  auth: 'Stylist AI sedang tidak tersedia karena kunci API belum valid. Coba lagi nanti.',
+  timeout: 'Stylist AI terlalu lama merespons. Coba kirim ulang pertanyaanmu.',
+  parse: 'Stylist AI memberi jawaban yang tidak bisa dibaca. Coba tanya dengan kalimat lain.',
+  offline: 'Stylist AI sedang offline. Coba lagi saat koneksi stabil.',
+  unknown: 'Stylist AI sedang tidak bisa diakses. Coba lagi sebentar.',
+};
 
-  const names = products.map((product) => `'${product.title}'`).join(', ');
-  const reasons = [];
-
-  if (signals.occasion) reasons.push(`untuk suasana ${OCCASION_LABELS[signals.occasion]}`);
-  if (signals.budget) reasons.push(`masih di bawah ${formatIdr(signals.budget)}`);
-
-  const first = products[0];
-  if (Array.isArray(first.styleTags) && first.styleTags.length > 0) {
-    reasons.push(`punya karakter ${first.styleTags.slice(0, 2).join(' dan ')}`);
-  }
-
-  const reasonText = reasons.length > 0 ? ` Pilihannya ${reasons.join(', ')}.` : '';
-  return `Untuk gaya yang kamu cari, aku sarankan ${names}.${reasonText} Padukan dengan item netral agar siluetnya tetap seimbang.`;
+function buildOfflineFallbackReply(reason) {
+  return AI_FALLBACK_MESSAGES[reason] || AI_FALLBACK_MESSAGES.unknown;
 }
 
 module.exports = {
+  AI_FALLBACK_MESSAGES,
   FALLBACK_STYLIST_REPLY,
   buildCatalogDigest,
-  buildFallbackStylistReply,
+  buildCatalogSummary,
   buildFocusDigest,
+  buildOfflineFallbackReply,
   detectOutOfScope,
   extractStylistSignals,
   formatIdr,
   isApparelCategory,
   isComplementaryCategory,
+  looksLikeGibberish,
   parseBudget,
   parseSize,
+  repairRecommendations,
   resolveExcludedIds,
   selectFocusCandidates,
   toProductCard,
-  validateRecommendations,
 };

@@ -3,17 +3,19 @@ const prisma = require('../../src/config/prisma');
 const {
   detectOutOfScope,
   extractStylistSignals,
+  looksLikeGibberish,
   parseBudget,
   parseSize,
+  repairRecommendations,
   resolveExcludedIds,
   selectFocusCandidates,
-  validateRecommendations,
 } = require('../../src/utils/stylistCatalog.util');
 
 let server;
 let baseUrl;
 let passed = 0;
 let failed = 0;
+let fallbackHits = 0;
 
 function assert(condition, message) {
   if (condition) {
@@ -54,15 +56,29 @@ async function runTests() {
     assert(parseSize('ukuran M') === 'M', 'parseSize handles explicit M');
     assert(detectOutOfScope('Cara top up Hearts Pay gimana?') === true, 'detectOutOfScope catches Hearts Pay');
     assert(detectOutOfScope('Outfit kuliah santai') === false, 'detectOutOfScope allows styling');
-    const invalid = validateRecommendations(['not-a-real-id'], [], 1000000);
-    assert(invalid.hadInvalid === true && invalid.products.length === 0, 'validateRecommendations rejects unknown IDs');
+    assert(looksLikeGibberish('sakjfqwufbq') === true, 'looksLikeGibberish flags keyboard mashing');
+    assert(looksLikeGibberish('outfit outerwear buat malam') === false, 'looksLikeGibberish allows real sentences');
+
+    const invalid = repairRecommendations(['not-a-real-id'], [], {});
+    assert(invalid.products.length === 0 && invalid.droppedCount === 1, 'repairRecommendations drops unknown IDs');
 
     const fixtureProducts = [
       { id: 'top-1', title: 'White Formal Shirt', description: 'Rapi untuk kantor', category: 'Tops', size: 'M', conditionRating: 'Excellent', styleTags: ['formal'], priceIdr: 500000, createdAt: new Date('2026-01-01') },
       { id: 'pants-1', title: 'Tailored Office Trousers', description: 'Potongan rapi', category: 'Pants', size: 'M', conditionRating: 'Good', styleTags: ['formal'], priceIdr: 600000, createdAt: new Date('2026-01-02') },
       { id: 'scarf-1', title: 'Silk Scarf', description: 'Aksesori pelengkap', category: 'Accessories', size: 'One Size', conditionRating: 'Mint', styleTags: ['silk'], priceIdr: 300000, createdAt: new Date('2026-01-03') },
       { id: 'bag-1', title: 'Leather Tote', description: 'Tas kerja', category: 'Bags', size: 'One Size', conditionRating: 'Good', styleTags: ['classic'], priceIdr: 700000, createdAt: new Date('2026-01-04') },
+      { id: 'coat-1', title: 'Wool Overcoat', description: 'Mantel musim dingin', category: 'Outerwear', size: 'L', conditionRating: 'Excellent', styleTags: ['wool'], priceIdr: 900000, createdAt: new Date('2026-01-05') },
     ];
+
+    const kept = repairRecommendations(['top-1', 'top-1', 'bag-1', 'ghost'], fixtureProducts, {});
+    assert(kept.products.length === 2, 'repairRecommendations dedupes and keeps valid IDs');
+    assert(kept.droppedCount === 2, 'repairRecommendations counts dropped IDs');
+
+    const capped = repairRecommendations(['top-1', 'pants-1', 'coat-1', 'bag-1'], fixtureProducts, {});
+    assert(capped.products.length === 3 && capped.droppedCount === 1, 'repairRecommendations caps at three items');
+
+    const excludedRepair = repairRecommendations(['top-1'], fixtureProducts, { excludeIds: new Set(['top-1']) });
+    assert(excludedRepair.products.length === 0, 'repairRecommendations drops excluded IDs');
 
     const formalSignals = extractStylistSignals(
       'Pakaian kerja formal budget di bawah 1 juta',
@@ -81,7 +97,8 @@ async function runTests() {
 
     const formalCandidates = selectFocusCandidates(fixtureProducts, formalSignals);
     assert(
-      formalCandidates.length > 0 && formalCandidates.every((product) => ['Tops', 'Pants'].includes(product.category)),
+      formalCandidates.length > 0 &&
+        formalCandidates.every((product) => !['Bags', 'Accessories'].includes(product.category)),
       'Formal outfit candidates prioritize apparel over accessories'
     );
 
@@ -89,33 +106,6 @@ async function runTests() {
     assert(excluded.has('scarf-1'), 'Recent product IDs are excluded on a new request');
     const referenced = resolveExcludedIds(fixtureProducts, ['scarf-1'], 'produk tadi masih ada?');
     assert(referenced.size === 0, 'Reference to a previous product clears exclusions');
-
-    const apparelValidation = validateRecommendations(
-      ['scarf-1', 'top-1'],
-      fixtureProducts,
-      null,
-      { requiresApparel: true }
-    );
-    assert(
-      apparelValidation.products[0].id === 'top-1' && apparelValidation.products[1].id === 'scarf-1',
-      'Validation puts apparel before complementary items'
-    );
-
-    const accessoryOnly = validateRecommendations(
-      ['scarf-1'],
-      fixtureProducts,
-      null,
-      { requiresApparel: true }
-    );
-    assert(accessoryOnly.hadInvalid === true, 'Accessory-only outfit response is rejected');
-
-    const excludedValidation = validateRecommendations(
-      ['top-1'],
-      fixtureProducts,
-      null,
-      { excludeIds: new Set(['top-1']) }
-    );
-    assert(excludedValidation.hadInvalid === true, 'Validation rejects excluded product IDs');
 
     console.log('\n--- Authentication ---');
     const login = await request('/api/auth/login', {
@@ -143,94 +133,94 @@ async function runTests() {
     const availableIds = new Set(availableProducts.map((product) => product.id));
     const priceById = new Map(availableProducts.map((product) => [product.id, Number(product.priceIdr)]));
 
-    console.log('\n--- In-Scope Styling + Budget ---');
-    const first = await request('/api/ai/stylist-chat', {
-      method: 'POST',
-      headers,
-      body: { message: 'Aku cari outfit kuliah santai tapi tetap rapi, budget di bawah 1 juta. Ada rekomendasi?' },
-    });
-    assert(first.status === 200, 'POST /api/ai/stylist-chat returns 200');
-    assert(first.body.data.intent === 'STYLING', 'Intent is STYLING');
-    assert(typeof first.body.data.reply === 'string' && first.body.data.reply.length > 0, 'Reply is a non-empty string');
-    assert(typeof first.body.data.isFallback === 'boolean', 'isFallback is a boolean');
-    assert(Array.isArray(first.body.data.recommendedProducts), 'recommendedProducts is an array');
+    const askStylist = async (message, history) => {
+      const response = await request('/api/ai/stylist-chat', {
+        method: 'POST',
+        headers,
+        body: { message, ...(history ? { history } : {}) },
+      });
+      const data = response.body?.data || {};
+      if (data.source === 'fallback') fallbackHits++;
+      return { status: response.status, data };
+    };
+
+    const assertGrounded = (data, label) => {
+      const products = data.recommendedProducts || [];
+      assert(
+        products.every((product) => availableIds.has(product.id)),
+        `${label}: every recommended product exists in the catalog`
+      );
+      assert(
+        products.every((product) => priceById.get(product.id) === Number(product.priceIdr)),
+        `${label}: prices match the database`
+      );
+      assert(products.length <= 3, `${label}: at most three products`);
+    };
+
+    console.log('\n--- Live Gemini Connectivity ---');
+    const greeting = await askStylist('halo aku ganteng ga');
+    assert(greeting.status === 200, 'Small-talk message returns 200');
+    assert(greeting.data.source === 'gemini', 'Small talk is answered by Gemini, not the fallback');
+    assert(typeof greeting.data.reply === 'string' && greeting.data.reply.length > 0, 'Small talk reply is non-empty');
     assert(
-      first.body.data.recommendedProducts.every((product) => availableIds.has(product.id)),
-      'All recommended products exist in the available catalog'
+      ['SMALL_TALK', 'ADVISE', 'OUT_OF_SCOPE'].includes(greeting.data.intent),
+      'Small talk is not forced into a product recommendation'
     );
+    assert(greeting.data.recommendedProducts.length === 0, 'Small talk shows no product cards');
+
+    console.log('\n--- Gibberish Is Refused ---');
+    const gibberish = await askStylist('sakjfqwufbq');
+    assert(gibberish.status === 200, 'Gibberish message returns 200');
+    assert(gibberish.data.intent === 'CLARIFY', 'Gibberish is classified as CLARIFY');
+    assert(gibberish.data.recommendedProducts.length === 0, 'Gibberish shows no product cards');
+
+    console.log('\n--- Trend Advice Without Forced Products ---');
+    const trend = await askStylist('aku butuh stylish trend sekarang');
+    assert(trend.status === 200, 'Trend question returns 200');
+    assert(trend.data.source === 'gemini', 'Trend question is answered by Gemini');
     assert(
-      first.body.data.recommendedProducts.every((product) => Number(product.priceIdr) <= 1000000),
-      'All recommended products respect the budget'
+      ['ADVISE', 'RECOMMEND'].includes(trend.data.intent),
+      'Trend question resolves to ADVISE or RECOMMEND'
     );
-    assert(
-      first.body.data.recommendedProducts.every((product) => priceById.get(product.id) === Number(product.priceIdr)),
-      'Recommended prices match the database'
-    );
+    assertGrounded(trend.data, 'Trend question');
+
+    console.log('\n--- Recommendation Stays Grounded ---');
+    const outerwear = await askStylist('outerwear vintage buat malam');
+    assert(outerwear.status === 200, 'Outerwear request returns 200');
+    assert(outerwear.data.source === 'gemini', 'Outerwear request is answered by Gemini');
+    assert(outerwear.data.recommendedProducts.length > 0, 'Outerwear request returns products');
+    assertGrounded(outerwear.data, 'Outerwear');
+
+    console.log('\n--- Budget Is A Preference, Not A Wall ---');
+    const budget = await askStylist('Outfit kuliah santai di bawah 1 juta');
+    assert(budget.status === 200, 'Budget request returns 200');
+    assertGrounded(budget.data, 'Budget request');
+    if (budget.data.recommendedProducts.length > 0) {
+      assert(
+        budget.data.recommendedProducts.some((product) => Number(product.priceIdr) <= 1000000),
+        'Budget request surfaces at least one item within budget'
+      );
+    }
 
     console.log('\n--- Follow-Up With History ---');
-    const second = await request('/api/ai/stylist-chat', {
-      method: 'POST',
-      headers,
-      body: {
-        message: 'Yang lebih murah dong',
-        history: [
-          {
-            role: 'user',
-            content: 'Aku cari outfit kuliah santai tapi tetap rapi, budget di bawah 1 juta. Ada rekomendasi?',
-          },
-          { role: 'assistant', content: first.body.data.reply },
-        ],
-      },
-    });
-    assert(second.status === 200, 'Follow-up request returns 200');
-    assert(second.body.data.intent === 'STYLING', 'Follow-up keeps STYLING intent');
-    assert(typeof second.body.data.reply === 'string' && second.body.data.reply.length > 0, 'Follow-up reply is non-empty');
-    assert(
-      second.body.data.recommendedProducts.every((product) => Number(product.priceIdr) <= 1000000),
-      'Follow-up recommendations stay within inherited budget'
-    );
-
-    console.log('\n--- Formal Work Outfit Overrides Casual History ---');
-    const formal = await request('/api/ai/stylist-chat', {
-      method: 'POST',
-      headers,
-      body: {
-        message: 'Aku butuh pakaian kerja formal, budget di bawah 1 juta',
-        history: [
-          { role: 'user', content: 'Aku cari outfit kuliah santai' },
-          { role: 'assistant', content: 'Pilih kaos dan celana santai yang nyaman.' },
-        ],
-      },
-    });
-    assert(formal.status === 200, 'Formal work request returns 200');
-    assert(formal.body.data.intent === 'STYLING', 'Formal work request keeps STYLING intent');
-    assert(formal.body.data.recommendedProducts.length > 0, 'Formal work request returns apparel recommendations');
-    assert(
-      formal.body.data.recommendedProducts.every((product) => !['Accessories', 'Bags'].includes(product.category)),
-      'Formal work recommendations exclude accessory-only products'
-    );
+    const followUp = await askStylist('Yang lebih murah dong', [
+      { role: 'user', content: 'Outfit kuliah santai di bawah 1 juta' },
+      { role: 'assistant', content: budget.data.reply },
+    ]);
+    assert(followUp.status === 200, 'Follow-up request returns 200');
+    assert(typeof followUp.data.reply === 'string' && followUp.data.reply.length > 0, 'Follow-up reply is non-empty');
+    assertGrounded(followUp.data, 'Follow-up');
 
     console.log('\n--- Out-of-Scope Guard ---');
-    const outOfScope = await request('/api/ai/stylist-chat', {
-      method: 'POST',
-      headers,
-      body: { message: 'Cara top up Hearts Pay gimana?' },
-    });
+    const outOfScope = await askStylist('Cara top up Hearts Pay gimana?');
     assert(outOfScope.status === 200, 'Out-of-scope request returns 200');
-    assert(outOfScope.body.data.intent === 'OUT_OF_SCOPE', 'Intent is OUT_OF_SCOPE');
-    assert(outOfScope.body.data.recommendedProducts.length === 0, 'Out-of-scope response has no product cards');
-
-    console.log('\n--- No-Match Budget ---');
-    const noMatch = await request('/api/ai/stylist-chat', {
-      method: 'POST',
-      headers,
-      body: { message: 'Outfit pesta dengan budget di bawah Rp100.000' },
-    });
-    assert(noMatch.status === 200, 'No-match request returns 200');
-    assert(noMatch.body.data.intent === 'STYLING', 'No-match keeps STYLING intent');
-    assert(noMatch.body.data.recommendedProducts.length === 0, 'No-match does not force unrelated products');
+    assert(outOfScope.data.intent === 'OUT_OF_SCOPE', 'Intent is OUT_OF_SCOPE');
+    assert(outOfScope.data.recommendedProducts.length === 0, 'Out-of-scope response has no product cards');
 
     await request('/api/auth/logout', { method: 'POST', headers });
+
+    console.log('\n--- Fallback Health ---');
+    assert(fallbackHits === 0, 'No stylist response fell back to the offline template');
   } catch (error) {
     console.error('Fatal test error:', error);
     process.exitCode = 1;

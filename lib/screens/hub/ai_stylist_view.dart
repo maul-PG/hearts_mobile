@@ -22,19 +22,21 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
   bool _isSending = false;
   final List<Map<String, String>> _history = [];
   final List<String> _recentProductIds = [];
+  String? _offlineNotice;
+  String _lastMessage = '';
 
   final List<Map<String, dynamic>> _messages = [
     {
       'isUser': false,
-      'text': 'Halo! Saya AI Personal Stylist Hearts Collective. Saya hanya bisa membantu styling dan merekomendasikan produk dari katalog preloved kami. Ceritakan acara, budget, atau gaya yang Anda cari.',
+      'text': 'Halo! Aku stylist AI Hearts Collective. Bisa bantu pilih outfit dari koleksi vintage dan archive kami, atau sekadar ngobrol soal gaya. Mau mulai dari mana?',
       'products': <Map<String, dynamic>>[],
     },
   ];
 
   final List<String> _quickPrompts = [
-    'Outfit kuliah santai di bawah Rp1 juta',
-    'Padu-padan outerwear vintage untuk malam',
-    'Tampil rapi untuk interview kerja',
+    'Outerwear archive buat malam',
+    'Tampil rapi untuk interview',
+    'Tas statement di bawah Rp5 juta',
   ];
 
   @override
@@ -84,6 +86,7 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
     if (clean.isEmpty || _isSending) return;
 
     _messageController.clear();
+    _lastMessage = clean;
 
     final historyPayload = List<Map<String, String>>.from(_history);
     final excludePayload = List<String>.from(_recentProductIds);
@@ -110,16 +113,19 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
 
       if (response != null) {
         final replyText = response['reply'] as String? ?? 'Berikut rekomendasi gaya pilihan dari kami:';
+        final bool isFallback = response['source'] == 'fallback';
         final recProducts = response['recommendedProducts'] != null
             ? (response['recommendedProducts'] as List)
                 .map((e) => Map<String, dynamic>.from(e as Map))
                 .toList()
             : <Map<String, dynamic>>[];
 
-        _history.add({'role': 'user', 'content': clean});
-        _history.add({'role': 'assistant', 'content': replyText});
-        if (_history.length > 6) {
-          _history.removeRange(0, _history.length - 6);
+        if (!isFallback) {
+          _history.add({'role': 'user', 'content': clean});
+          _history.add({'role': 'assistant', 'content': replyText});
+          if (_history.length > 10) {
+            _history.removeRange(0, _history.length - 10);
+          }
         }
 
         for (final product in recProducts) {
@@ -134,6 +140,7 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
 
         if (mounted) {
           setState(() {
+            _offlineNotice = isFallback ? replyText : null;
             _messages.add({
               'isUser': false,
               'text': replyText,
@@ -146,6 +153,7 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
     } catch (e) {
       if (mounted) {
         setState(() {
+          _offlineNotice = 'Layanan stylist sedang tidak dapat terhubung. Silakan coba sebentar lagi.';
           _messages.add({
             'isUser': false,
             'text': 'Maaf, layanan stylist sedang tidak dapat terhubung. Silakan coba sesaat lagi.',
@@ -328,6 +336,37 @@ class _Subtab3AiStylistState extends State<Subtab3AiStylist> {
             },
           ),
         ),
+
+        // Offline / quota notice with retry
+        if (_offlineNotice != null)
+          Container(
+            padding: const EdgeInsets.only(left: 16, right: 8, top: 8, bottom: 8),
+            color: AppColors.neutral,
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 14, color: AppColors.secondary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Stylist AI sedang offline',
+                    style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _isSending || _lastMessage.isEmpty ? null : () => _sendMessage(_lastMessage),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Coba lagi',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
         // Input Row
         Container(

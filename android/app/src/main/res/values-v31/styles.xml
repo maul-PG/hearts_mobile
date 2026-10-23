@@ -3,10 +3,10 @@
     <!-- Android 12+ splash screen. Matches the Flutter splash so the
          transition from the system splash into the app is invisible. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/brand_blue</item>
-        <item name="android:windowSplashScreenBackground">@color/brand_blue</item>
+        <item name="android:windowBackground">@color/brand_burgundy</item>
+        <item name="android:windowSplashScreenBackground">@color/brand_burgundy</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_blue</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_burgundy</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
