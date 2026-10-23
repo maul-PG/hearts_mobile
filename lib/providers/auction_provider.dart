@@ -135,6 +135,7 @@ class AuctionProvider with ChangeNotifier {
       final list = payload?['bids'];
       _syncServerTime(payload);
       _myBids = list is List ? list.map((e) => asStringMap(e)).toList() : [];
+      _errorMessage = null;
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();
@@ -237,6 +238,7 @@ class AuctionProvider with ChangeNotifier {
         body: {'amountIdr': amountIdr},
       ) as Map<String, dynamic>;
       await loadDetail(auctionId, silent: true);
+      await loadMyBids();
       return response;
     } catch (e) {
       _errorMessage = e.toString();

@@ -84,21 +84,11 @@ class _MainNavScreenState extends State<MainNavScreen> {
             BottomNavigationBarItem(
               icon: _NavBadge(
                 count: notif.unreadCount,
-                child: Image.asset(
-                  'assets/images/LogoHalamanHomeKiriAtas.png',
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                ),
+                child: const Icon(Icons.favorite_border_rounded, size: 24),
               ),
               activeIcon: _NavBadge(
                 count: notif.unreadCount,
-                child: Image.asset(
-                  'assets/images/LogoHalamanHomeKiriAtas.png',
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                ),
+                child: const Icon(Icons.favorite_rounded, size: 24),
               ),
               label: 'Wishlist',
             ),

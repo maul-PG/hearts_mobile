@@ -142,6 +142,8 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     );
     if (result != null) {
       await auth.refreshProfile();
+      if (!mounted) return;
+      await context.read<AuctionProvider>().loadMyBids();
       await _load(silent: true);
     }
   }

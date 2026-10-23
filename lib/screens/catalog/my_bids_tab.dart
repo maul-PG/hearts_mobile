@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +19,7 @@ class MyBidsTab extends StatefulWidget {
 
 class _MyBidsTabState extends State<MyBidsTab> {
   String _filter = 'ALL';
+  Timer? _refreshTimer;
 
   @override
   void initState() {
@@ -24,6 +27,16 @@ class _MyBidsTabState extends State<MyBidsTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AuctionProvider>().loadMyBids();
     });
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => context.read<AuctionProvider>().loadMyBids(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   String _label(String status) => switch (status) {
@@ -45,7 +58,15 @@ class _MyBidsTabState extends State<MyBidsTab> {
 
   List<Map<String, dynamic>> _filtered(List<Map<String, dynamic>> bids) {
     if (_filter == 'ALL') return bids;
-    return bids.where((bid) => bid['myStatus'] == _filter).toList();
+    return bids.where((bid) {
+      final status = bid['myStatus']?.toString();
+      return switch (_filter) {
+        'PAYMENT_DUE' => status == 'PAYMENT_DUE' || status == 'WON',
+        'WON' =>
+          status == 'WON' || status == 'LOST' || status == 'PAYMENT_EXPIRED',
+        _ => status == _filter,
+      };
+    }).toList();
   }
 
   @override
@@ -77,23 +98,54 @@ class _MyBidsTabState extends State<MyBidsTab> {
             Padding(
               padding: const EdgeInsets.only(top: 100),
               child: Column(
-                children: const [
-                  Icon(
-                    Icons.gavel_rounded,
-                    size: 42,
-                    color: AppColors.secondary,
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Belum ada history bid',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Bid lelang yang pernah Anda ikuti akan muncul di sini.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.secondary),
-                  ),
+                children: [
+                  if (provider.errorMessage != null) ...[
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 42,
+                      color: AppColors.secondary,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'History bid gagal dimuat',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      provider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: provider.loadMyBids,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ] else ...[
+                    const Icon(
+                      Icons.gavel_rounded,
+                      size: 42,
+                      color: AppColors.secondary,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _filter == 'ALL'
+                          ? 'Belum ada history bid'
+                          : 'Belum ada bid di filter ini',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Bid lelang yang pernah Anda ikuti akan muncul di sini.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             )

@@ -50,200 +50,223 @@ class _RegisterScreenState extends State<RegisterScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
+      useSafeArea: false,
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (sbContext, setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.neutral,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              title: const Row(
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    color: AppColors.primary,
-                    size: 22,
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(sbContext).bottom,
+                ),
+                child: AlertDialog(
+                  backgroundColor: AppColors.neutral,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Verifikasi No. HP (OTP)',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'PlayfairDisplay',
-                    ),
-                  ),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Kode OTP 6-digit telah dikirimkan ke $phone via Push Notifikasi.',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondary,
+                  title: const Row(
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        color: AppColors.primary,
+                        size: 22,
                       ),
-                    ),
-                    if (simulatedOtp.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Push OTP: $simulatedOtp',
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: EdgeInsets.zero,
-                              ),
-                              onPressed: () {
-                                otpController.text = simulatedOtp;
-                              },
-                              child: const Text(
-                                'Tempel OTP',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
+                      SizedBox(width: 8),
+                      Text(
+                        'Verifikasi No. HP (OTP)',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'PlayfairDisplay',
                         ),
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'KODE OTP',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.secondary,
-                            ),
+                  ),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kode OTP 6-digit telah dikirimkan ke $phone via Push Notifikasi.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.secondary,
                           ),
-                          TextField(
-                            controller: otpController,
-                            keyboardType: TextInputType.number,
-                            maxLength: 6,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 8,
-                              fontFamily: 'monospace',
+                        ),
+                        if (simulatedOtp.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
                             ),
-                            decoration: InputDecoration(
-                              hintText: '------',
-                              counterText: '',
-                              errorText: dialogError,
-                              border: InputBorder.none,
-                              hintStyle: const TextStyle(
-                                letterSpacing: 8,
-                                color: AppColors.muted,
-                              ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Push OTP: $simulatedOtp',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  onPressed: () {
+                                    otpController.text = simulatedOtp;
+                                  },
+                                  child: const Text(
+                                    'Tempel OTP',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
-                      ),
+                        const SizedBox(height: 14),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'KODE OTP',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.secondary,
+                                ),
+                              ),
+                              TextField(
+                                controller: otpController,
+                                keyboardType: TextInputType.number,
+                                maxLength: 6,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 8,
+                                  fontFamily: 'monospace',
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: '------',
+                                  counterText: '',
+                                  errorText: dialogError,
+                                  border: InputBorder.none,
+                                  hintStyle: const TextStyle(
+                                    letterSpacing: 8,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => Navigator.pop(dialogCtx),
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final code = otpController.text.trim();
+                                    if (code.length != 6) {
+                                      setDialogState(() {
+                                        dialogError =
+                                            'Masukkan 6-digit kode OTP.';
+                                      });
+                                      return;
+                                    }
+
+                                    setDialogState(() {
+                                      isSubmitting = true;
+                                      dialogError = null;
+                                    });
+
+                                    try {
+                                      await auth.register(
+                                        fullName: fullName,
+                                        username: username,
+                                        email: email,
+                                        phone: phone,
+                                        password: password,
+                                        otpCode: code,
+                                      );
+                                      if (dialogCtx.mounted) {
+                                        Navigator.pop(dialogCtx);
+                                      }
+                                      if (mounted) {
+                                        rootNavigator.pop();
+                                      }
+                                    } catch (e) {
+                                      setDialogState(() {
+                                        isSubmitting = false;
+                                        dialogError = e.toString().replaceFirst(
+                                          'Exception: ',
+                                          '',
+                                        );
+                                      });
+                                    }
+                                  },
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.neutral,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Verifikasi & Daftar',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: isSubmitting
-                      ? null
-                      : () => Navigator.pop(dialogCtx),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: AppColors.secondary),
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: isSubmitting
-                      ? null
-                      : () async {
-                          final code = otpController.text.trim();
-                          if (code.length != 6) {
-                            setDialogState(() {
-                              dialogError = 'Masukkan 6-digit kode OTP.';
-                            });
-                            return;
-                          }
-
-                          setDialogState(() {
-                            isSubmitting = true;
-                            dialogError = null;
-                          });
-
-                          try {
-                            await auth.register(
-                              fullName: fullName,
-                              username: username,
-                              email: email,
-                              phone: phone,
-                              password: password,
-                              otpCode: code,
-                            );
-                            if (dialogCtx.mounted) {
-                              Navigator.pop(dialogCtx);
-                            }
-                            if (mounted) {
-                              rootNavigator.pop();
-                            }
-                          } catch (e) {
-                            setDialogState(() {
-                              isSubmitting = false;
-                              dialogError = e.toString().replaceFirst(
-                                'Exception: ',
-                                '',
-                              );
-                            });
-                          }
-                        },
-                  child: isSubmitting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.neutral,
-                          ),
-                        )
-                      : const Text('Verifikasi & Daftar'),
-                ),
-              ],
             );
           },
         );
