@@ -127,6 +127,7 @@ router.get('/my-auctions', requireAuth, async (req, res) => {
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat pengajuan lelang Anda.');
   }
 });
+const auctionIdSchema = z.string().uuid();
 
 // GET /api/auctions/my-bids — seluruh history lelang yang pernah diikuti user
 router.get('/my-bids', requireAuth, async (req, res) => {
@@ -208,8 +209,13 @@ router.get('/product/:productId', async (req, res) => {
 
 // GET /api/auctions/:id
 router.get('/:id', async (req, res) => {
+  const parsedId = auctionIdSchema.safeParse(req.params.id);
+  if (!parsedId.success) {
+    return sendError(res, 400, 'INVALID_AUCTION_ID', 'ID sesi lelang tidak valid.');
+  }
+
   try {
-    const auction = await getAuctionDetail(req.params.id);
+    const auction = await getAuctionDetail(parsedId.data);
     if (!auction) {
       return sendError(res, 404, 'AUCTION_NOT_FOUND', 'Sesi lelang tidak ditemukan.');
     }

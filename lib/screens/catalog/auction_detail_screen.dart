@@ -62,7 +62,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
       if (auction != null) _auction = auction;
       _isLoading = false;
       if (auction == null && _auction == null) {
-        _errorMessage = 'Lelang tidak dapat dimuat.';
+        _errorMessage =
+            context.read<AuctionProvider>().errorMessage ??
+            'Lelang tidak dapat dimuat.';
       }
     });
   }

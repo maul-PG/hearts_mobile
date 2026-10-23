@@ -138,7 +138,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(title: const Text('Buat Akun Baru')),
+      appBar: AppBar(
+        automaticallyImplyLeading: !_isOtpStep,
+        title: Text(_isOtpStep ? 'Verifikasi No. HP' : 'Buat Akun Baru'),
+        leading: _isOtpStep
+            ? IconButton(
+                tooltip: 'Kembali ke form pendaftaran',
+                onPressed: _isSubmittingOtp
+                    ? null
+                    : () => setState(() {
+                        _isOtpStep = false;
+                        _otpError = null;
+                      }),
+                icon: const Icon(Icons.arrow_back_rounded),
+              )
+            : null,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -146,29 +161,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_isOtpStep) ...[
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Kembali ke form pendaftaran',
-                      onPressed: _isSubmittingOtp
-                          ? null
-                          : () => setState(() {
-                              _isOtpStep = false;
-                              _otpError = null;
-                            }),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Verifikasi No. HP',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontFamily: 'PlayfairDisplay',
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
+                const Text(
+                  'Masukkan kode verifikasi',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontFamily: 'PlayfairDisplay',
+                    color: AppColors.primary,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Text(
