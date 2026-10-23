@@ -27,6 +27,7 @@ import 'auction_detail_screen.dart';
 import 'cross_border_sheet.dart';
 import 'product_detail_screen.dart';
 import 'search_screen.dart';
+import 'visual_search_screen.dart';
 
 /// Beranda aplikasi —formerly "Explore".
 ///
@@ -336,6 +337,34 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Pencarian visual: foto barang -> produk paling mirip.
+                        Container(
+                          height: 48,
+                          width: 48,
+                          decoration: BoxDecoration(
+                            color: AppColors.neutral,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: IconButton(
+                            key: const Key('btn_open_visual_search'),
+                            tooltip: 'Cari dengan Foto',
+                            icon: const Icon(
+                              Icons.center_focus_strong_rounded,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const VisualSearchScreen(),
+                                ),
+                              );
+                            },
                           ),
                         ),
                         const SizedBox(width: 8),

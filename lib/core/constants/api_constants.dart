@@ -52,7 +52,9 @@ class ApiConstants {
   static const String bundleCheckout = '/api/orders/bundle-checkout';
   static const String blockchainVerify = '/api/blockchain';
   static const String aiGenerateListing = '/api/ai/generate-listing';
+  static const String aiPriceEstimate = '/api/ai/price-estimate';
   static const String aiStylistChat = '/api/ai/stylist-chat';
+  static const String aiVisualSearch = '/api/ai/visual-search';
   static const String gameStart = '/api/game/start';
   static const String gameClaim = '/api/game/claim-reward';
   static const String gameStatus = '/api/game/status';

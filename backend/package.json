@@ -12,7 +12,11 @@
     "prisma:migrate": "npx prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
     "prisma:normalize-sizes": "node scripts/normalize-product-sizes.js",
-    "cloudinary:seed-images": "node scripts/upload-seed-images-to-cloudinary.js"
+    "cloudinary:seed-images": "node scripts/upload-seed-images-to-cloudinary.js",
+    "ai:index-embeddings": "node scripts/index-product-embeddings.js",
+    "ai:eval-pricing": "node scripts/evaluation/eval-pricing.js",
+    "ai:eval-visual-search": "node scripts/evaluation/eval-visual-search.js",
+    "ai:verify": "node scripts/verification/test-pricing-visual.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

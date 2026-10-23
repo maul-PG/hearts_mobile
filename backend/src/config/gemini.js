@@ -17,6 +17,7 @@ const {
 const apiKey = process.env.GEMINI_API_KEY;
 const isKeyConfigured = apiKey && apiKey !== 'your-gemini-api-key-here' && apiKey.trim().length > 10;
 const modelName = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const embeddingModelName = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-2';
 
 const STYLIST_INTENTS = ['RECOMMEND', 'ADVISE', 'SMALL_TALK', 'CLARIFY', 'OUT_OF_SCOPE'];
 
@@ -57,18 +58,14 @@ function withTimeout(promise, ms = 8000) {
 }
 
 /**
- * Fallback generator for listing description & pricing
+ * Fallback generator for listing description.
+ *
+ * The price is never produced here: it is computed from real catalog
+ * comparables before the AI is called, so an offline model cannot invent a
+ * number.
  */
-function getListingFallback({ title, category, size, conditionRating, brand }) {
+function getListingFallback({ title, category, size, conditionRating, brand, pricing }) {
   const brandPrefix = brand ? `${brand} ` : '';
-  const priceMap = {
-    Tops: 450000,
-    Outerwear: 1850000,
-    Pants: 650000,
-    Footwear: 1400000,
-    Archive: 3500000,
-  };
-  const basePrice = priceMap[category] || 500000;
 
   const styleTags = [
     brand || 'Vintage',
@@ -79,8 +76,9 @@ function getListingFallback({ title, category, size, conditionRating, brand }) {
 
   return {
     description: `Koleksi preloved otentik ${brandPrefix}${title}. Menampilkan siluet klasik dengan ukuran ${size} dan kondisi kurasi '${conditionRating}'. Detail jahitan rapi, material berkualitas tinggi, dan siap melengkapi estetika harian Anda.`,
-    suggestedPriceIdr: basePrice,
+    suggestedPriceIdr: pricing?.suggestedPriceIdr ?? null,
     styleTags,
+    pricing: pricing ?? null,
     isFallback: true,
   };
 }
@@ -133,16 +131,24 @@ async function checkStylistAiHealth() {
 }
 
 /**
- * Generate Listing AI with 8-second timeout & structured fallback
+ * Generate Listing AI with 8-second timeout & structured fallback.
+ *
+ * `pricing` comes from pricing.service (comparable median). The model only
+ * writes prose and tags; every rupiah figure in the response is copied from the
+ * deterministic estimate.
  */
-async function generateListingAi({ title, category, size, conditionRating, brand }) {
+async function generateListingAi({ title, category, size, conditionRating, brand, pricing }) {
   if (!aiInstance) {
-    return getListingFallback({ title, category, size, conditionRating, brand });
+    return getListingFallback({ title, category, size, conditionRating, brand, pricing });
   }
 
   try {
+    const priceLine = pricing?.suggestedPriceIdr
+      ? `Sistem sudah menghitung harga dari pembanding pasar: Rp${pricing.suggestedPriceIdr.toLocaleString('id-ID')} (rentang Rp${pricing.lowIdr.toLocaleString('id-ID')} - Rp${pricing.highIdr.toLocaleString('id-ID')}, ${pricing.sampleSize} pembanding). Jangan mengubah, menebak, atau menulis angka harga lain.`
+      : 'Sistem tidak memiliki cukup data pembanding, jadi jangan menyebut angka harga sama sekali.';
+
     const prompt = `Anda adalah kurator fashion mewah dan vintage marketplace 'Hearts Collective'.
-Hasilkan deskripsi produk menarik, estimasi harga IDR yang wajar, dan 4 style tags dalam format JSON valid.
+Tulis deskripsi produk yang menarik dan 4 style tags dalam format JSON valid.
 Data barang:
 - Judul: ${title}
 - Kategori: ${category}
@@ -150,10 +156,11 @@ Data barang:
 - Kondisi: ${conditionRating}
 - Brand: ${brand || 'Vintage Archive'}
 
+${priceLine}
+
 Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
 {
   "description": "string",
-  "suggestedPriceIdr": 1250000,
   "styleTags": ["Tag1", "Tag2", "Tag3", "Tag4"]
 }`;
 
@@ -165,21 +172,22 @@ Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
     const response = await withTimeout(apiCall, 8000);
     const text = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
-      return getListingFallback({ title, category, size, conditionRating, brand });
+      return getListingFallback({ title, category, size, conditionRating, brand, pricing });
     }
 
     const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
     const parsed = JSON.parse(cleanedText);
 
     return {
-      description: parsed.description || getListingFallback({ title, category, size, conditionRating, brand }).description,
-      suggestedPriceIdr: Number(parsed.suggestedPriceIdr) || 500000,
+      description: parsed.description || getListingFallback({ title, category, size, conditionRating, brand, pricing }).description,
+      suggestedPriceIdr: pricing?.suggestedPriceIdr ?? null,
       styleTags: Array.isArray(parsed.styleTags) ? parsed.styleTags : ['Vintage', 'Curated', category],
+      pricing: pricing ?? null,
       isFallback: false,
     };
   } catch (error) {
     console.warn('[WARN] Gemini generateListingAi fallback triggered:', error.message);
-    return getListingFallback({ title, category, size, conditionRating, brand });
+    return getListingFallback({ title, category, size, conditionRating, brand, pricing });
   }
 }
 
@@ -440,8 +448,40 @@ Wajib balas HANYA dengan JSON valid tanpa formatting markdown:
   }
 }
 
+/**
+ * Multimodal embeddings (text and images share one vector space).
+ *
+ * Used by the visual search index. Kept next to the LLM helpers so the whole
+ * Gemini surface is configured in one place.
+ */
+async function requestEmbedding(contents, timeoutMs = 20000) {
+  if (!aiInstance) {
+    throw new Error('GEMINI_NOT_CONFIGURED');
+  }
+
+  const response = await withTimeout(
+    aiInstance.models.embedContent({ model: embeddingModelName, contents }),
+    timeoutMs
+  );
+  const values = response?.embeddings?.[0]?.values;
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error('EMPTY_EMBEDDING');
+  }
+  return values;
+}
+
+function embedImageBuffer({ data, mimeType }) {
+  return requestEmbedding([{ inlineData: { mimeType, data } }]);
+}
+
+function embedText(text) {
+  return requestEmbedding(text);
+}
+
 module.exports = {
   checkStylistAiHealth,
+  embedImageBuffer,
+  embedText,
   generateListingAi,
   stylistChatAi,
   verifyKycAi,

@@ -34,7 +34,25 @@ const aiLimiter = rateLimit({
   },
 });
 
+const visualSearchLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 40, // image embedding is cheap compared to a generation call
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      data: null,
+      error: {
+        code: 'AI_RATE_LIMIT',
+        message: 'Batas pencarian visual tercapai. Harap tunggu beberapa menit sebelum mencoba lagi.',
+      },
+    });
+  },
+});
+
 module.exports = {
-  authLimiter,
   aiLimiter,
+  authLimiter,
+  visualSearchLimiter,
 };
