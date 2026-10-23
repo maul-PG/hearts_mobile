@@ -14,7 +14,7 @@ import '../../providers/auction_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_wishlist_provider.dart';
 import '../../providers/catalog_provider.dart';
-import '../../providers/chat_provider.dart',
+import '../../providers/chat_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/countdown_text.dart';
 import '../../widgets/hub_category_chips.dart';
