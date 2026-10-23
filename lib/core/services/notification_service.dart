@@ -8,6 +8,8 @@ class NotificationService {
   static const String channelName = 'Hearts Collective Notifications';
   static const String channelDescription =
       'Pemberitahuan Timed Vintage Drop dan Voucher Game';
+  static Future<void> Function(String title, String body, String category)?
+  onNotification;
 
   static Future<void> init() async {
     const AndroidInitializationSettings androidSettings =
@@ -15,10 +17,10 @@ class NotificationService {
 
     const DarwinInitializationSettings iosSettings =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
+          requestAlertPermission: true,
+          requestBadgePermission: true,
+          requestSoundPermission: true,
+        );
 
     const InitializationSettings initSettings = InitializationSettings(
       android: androidSettings,
@@ -30,7 +32,8 @@ class NotificationService {
     // Request Android 13+ Notification Permission
     final androidPlugin = _notificationsPlugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidPlugin?.requestNotificationsPermission();
   }
 
@@ -38,28 +41,25 @@ class NotificationService {
     required String title,
     required String body,
     int id = 0,
+    String category = 'transaksi',
   }) async {
     const AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
-      channelId,
-      channelName,
-      channelDescription: channelDescription,
-      importance: Importance.max,
-      priority: Priority.high,
-      showWhen: true,
-    );
+          channelId,
+          channelName,
+          channelDescription: channelDescription,
+          importance: Importance.max,
+          priority: Priority.high,
+          showWhen: true,
+        );
 
     const NotificationDetails platformDetails = NotificationDetails(
       android: androidDetails,
       iOS: DarwinNotificationDetails(),
     );
 
-    await _notificationsPlugin.show(
-      id,
-      title,
-      body,
-      platformDetails,
-    );
+    await _notificationsPlugin.show(id, title, body, platformDetails);
+    await onNotification?.call(title, body, category);
   }
 
   static Future<void> scheduleDropNotification({
@@ -71,7 +71,8 @@ class NotificationService {
     await showInstantNotification(
       id: id,
       title: '⏰ Pengingat Drop Terpasang!',
-      body: 'Pengingat untuk "$productTitle" telah aktif (5 menit sebelum waktu rilis).',
+      body:
+          'Pengingat untuk "$productTitle" telah aktif (5 menit sebelum waktu rilis).',
     );
   }
 }

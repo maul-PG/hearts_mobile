@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_typography.dart';
 
 class AppColors {
@@ -12,8 +13,7 @@ class AppColors {
   static const Color muted = Color(0xFFF1F1EE);
   static const Color error = Color(0xFFDB2124);
 
-  /// Brand tile colour sampled from the Hearts Collective logo mark.
-  static const Color brandBlue = Color(0xFFC2DCFF);
+  static const Color brandBurgundy = Color(0xFF800020);
   static const Color statusSuccess = Color(0xFF166534);
   static const Color statusWarning = Color(0xFFB45309);
   static const Color statusError = Color(0xFFDB2124);
@@ -109,7 +109,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.neutral,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.full),
           borderSide: const BorderSide(color: AppColors.border, width: 1),
@@ -136,7 +139,9 @@ class AppTheme {
         unselectedItemColor: AppColors.secondary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+        selectedLabelStyle: textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         unselectedLabelStyle: textTheme.labelSmall,
       ),
 
@@ -156,7 +161,9 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           color: AppColors.neutral,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.full)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         showCheckmark: false,
       ),

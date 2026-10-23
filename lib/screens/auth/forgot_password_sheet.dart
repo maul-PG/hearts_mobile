@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -29,7 +30,8 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialIdentifier != null && widget.initialIdentifier!.isNotEmpty) {
+    if (widget.initialIdentifier != null &&
+        widget.initialIdentifier!.isNotEmpty) {
       _targetController.text = widget.initialIdentifier!;
     }
   }
@@ -46,7 +48,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
   Future<void> _handleSendOtp() async {
     final target = _targetController.text.trim();
     if (target.isEmpty) {
-      setState(() => _errorMessage = 'Masukkan email, username, atau nomor WhatsApp/HP.');
+      setState(
+        () =>
+            _errorMessage = 'Masukkan email, username, atau nomor WhatsApp/HP.',
+      );
       return;
     }
 
@@ -57,9 +62,9 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
 
     try {
       final res = await context.read<AuthProvider>().sendOtp(
-            target: target,
-            purpose: 'RESET_PASSWORD',
-          );
+        target: target,
+        purpose: 'RESET_PASSWORD',
+      );
 
       final otpCode = res['otpCode']?.toString() ?? '';
       _simulatedOtp = otpCode;
@@ -112,10 +117,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
 
     try {
       final msg = await context.read<AuthProvider>().resetPassword(
-            target: target,
-            otpCode: otpCode,
-            newPassword: newPassword,
-          );
+        target: target,
+        otpCode: otpCode,
+        newPassword: newPassword,
+      );
 
       if (!mounted) return;
       Navigator.pop(context, target);
@@ -173,11 +178,20 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.lock_reset_rounded, size: 22, color: AppColors.primary),
+                    Icon(
+                      Icons.lock_reset_rounded,
+                      size: 22,
+                      color: AppColors.primary,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Pemulihan Kata Sandi',
-                      style: TextStyle(fontSize: 15, color: AppColors.primary, fontWeight: FontWeight.w400, fontFamily: 'PlayfairDisplay'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: 'PlayfairDisplay',
+                      ),
                     ),
                   ],
                 ),
@@ -231,7 +245,11 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               _step == 1
                   ? 'Masukkan email, username, atau nomor HP akun Anda untuk menerima kode OTP verifikasi pemulihan.'
                   : 'Masukkan 6 digit kode OTP yang diterima dan tentukan kata sandi baru akun Anda.',
-              style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.secondary,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -239,7 +257,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
             if (_errorMessage != null) ...[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -247,12 +268,19 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, size: 18, color: AppColors.tertiary),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: AppColors.tertiary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.tertiary),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.tertiary,
+                        ),
                       ),
                     ),
                   ],
@@ -268,19 +296,28 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Email, Username, atau No. HP (+62)',
-                  prefixIcon: Icon(Icons.account_circle_outlined, size: 20, color: AppColors.secondary),
+                  prefixIcon: Icon(
+                    Icons.account_circle_outlined,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   hintText: 'contoh: user@hearts.id atau 0812xxxxxxxx',
                 ),
               ),
               const SizedBox(height: 22),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                ),
                 onPressed: _isLoading ? null : _handleSendOtp,
                 child: _isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.neutral,
+                        ),
                       )
                     : const Text('Kirim Kode OTP'),
               ),
@@ -288,7 +325,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               // STEP 2 CONTENT
               // Target Badge Card with Change Option
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -296,17 +336,33 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.send_to_mobile_rounded, size: 20, color: AppColors.primary),
+                    const Icon(
+                      Icons.send_to_mobile_rounded,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('KODE OTP DIKIRIM KE:', style: TextStyle(fontSize: 9.5, color: AppColors.secondary, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                          const Text(
+                            'KODE OTP DIKIRIM KE:',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: AppColors.secondary,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             _targetController.text.trim(),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -322,7 +378,14 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                         _step = 1;
                         _errorMessage = null;
                       }),
-                      child: const Text('Ubah', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.tertiary)),
+                      child: const Text(
+                        'Ubah',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.tertiary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -332,7 +395,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               if (_simulatedOtp != null && _simulatedOtp!.isNotEmpty) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -343,14 +409,27 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                     children: [
                       Text(
                         'Push OTP: $_simulatedOtp',
-                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                        ),
                         onPressed: () {
                           _otpController.text = _simulatedOtp!;
                         },
-                        child: const Text('Tempel OTP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: const Text(
+                          'Tempel OTP',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -358,44 +437,104 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
               ],
 
               // OTP Code Input Field
-              const Text('Kode Verifikasi', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
+              const Text(
+                'Kode Verifikasi',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.primary,
+                ),
+              ),
               const SizedBox(height: 6),
-              TextField(
-                controller: _otpController,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 8, fontFamily: 'monospace'),
-                decoration: InputDecoration(
-                  labelText: '6 Digit Kode OTP',
-                  counterText: '',
-                  hintText: '••••••',
-                  prefixIcon: const Icon(Icons.pin_outlined, size: 20, color: AppColors.secondary),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    tooltip: 'Kirim Ulang OTP',
-                    onPressed: _isLoading ? null : _handleSendOtp,
-                  ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 9, 8, 3),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'KODE OTP',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          tooltip: 'Kirim Ulang OTP',
+                          onPressed: _isLoading ? null : _handleSendOtp,
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      controller: _otpController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 8,
+                        fontFamily: 'monospace',
+                      ),
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        hintText: '------',
+                        border: InputBorder.none,
+                        hintStyle: TextStyle(
+                          letterSpacing: 8,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
 
               // New Password Input Field
-              const Text('Kata Sandi Baru', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: AppColors.primary)),
+              const Text(
+                'Kata Sandi Baru',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1,
+                  color: AppColors.primary,
+                ),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _newPasswordController,
                 obscureText: _obscureNewPassword,
                 decoration: InputDecoration(
                   labelText: 'Kata Sandi Baru (min. 6 karakter)',
-                  prefixIcon: const Icon(Icons.lock_outline, size: 20, color: AppColors.secondary),
+                  prefixIcon: const Icon(
+                    Icons.lock_outline,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscureNewPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscureNewPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 20,
                       color: AppColors.secondary,
                     ),
-                    onPressed: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
+                    onPressed: () => setState(
+                      () => _obscureNewPassword = !_obscureNewPassword,
+                    ),
                   ),
                 ),
               ),
@@ -407,14 +546,22 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 obscureText: _obscureConfirmPassword,
                 decoration: InputDecoration(
                   labelText: 'Konfirmasi Kata Sandi Baru',
-                  prefixIcon: const Icon(Icons.check_circle_outline, size: 20, color: AppColors.secondary),
+                  prefixIcon: const Icon(
+                    Icons.check_circle_outline,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscureConfirmPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 20,
                       color: AppColors.secondary,
                     ),
-                    onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                    onPressed: () => setState(
+                      () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                    ),
                   ),
                 ),
               ),
@@ -425,7 +572,9 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       onPressed: () => setState(() {
                         _step = 1;
                         _errorMessage = null;
@@ -437,15 +586,26 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       onPressed: _isLoading ? null : _handleResetPassword,
                       child: _isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.neutral,
+                              ),
                             )
-                          : const Text('Simpan Kata Sandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          : const Text(
+                              'Simpan Kata Sandi',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
                     ),
                   ),
                 ],
@@ -493,7 +653,9 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
           title,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: isActive || isCompleted ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: isActive || isCompleted
+                ? FontWeight.w700
+                : FontWeight.w500,
             color: isActive ? AppColors.primary : AppColors.secondary,
           ),
         ),

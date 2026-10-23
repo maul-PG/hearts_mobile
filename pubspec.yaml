@@ -104,7 +104,7 @@ flutter:
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo_icon.png"
-  adaptive_icon_background: "#F5F5F2"
-  adaptive_icon_foreground: "assets/images/logo_icon.png"
+  image_path: "assets/images/logoHeartsCollectivde.png"
+  adaptive_icon_background: "#800020"
+  adaptive_icon_foreground: "assets/images/tranparanH.png"
   remove_alpha_ios: true

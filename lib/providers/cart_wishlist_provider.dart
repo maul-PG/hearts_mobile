@@ -1,11 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:provider/provider.dart';
+
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
 import '../core/services/notification_service.dart';
 import '../core/utils/currency_converter.dart';
-import '../providers/auth_provider.dart';
 
 class CartWishlistProvider with ChangeNotifier {
   List<Map<String, dynamic>> _wishlist = [];
@@ -37,6 +36,13 @@ class CartWishlistProvider with ChangeNotifier {
   /// Load data for a specific user
   void loadForUser(String? userId) {
     _loadFromHive(userId);
+  }
+
+  void clearActiveUser() {
+    _currentUserId = null;
+    _wishlist = [];
+    _cart = [];
+    notifyListeners();
   }
 
   void _loadFromHive(String? userId) {
@@ -154,7 +160,9 @@ class CartWishlistProvider with ChangeNotifier {
   /// FR-56: Price Drop Alert to Wishlist Holders
   /// Detects price drops on products currently saved in Wishlist Hive box
   /// and triggers instant local notification.
-  Future<void> checkWishlistPriceDrops(List<Map<String, dynamic>> freshProducts) async {
+  Future<void> checkWishlistPriceDrops(
+    List<Map<String, dynamic>> freshProducts,
+  ) async {
     if (_wishlist.isEmpty || freshProducts.isEmpty) return;
 
     bool hasUpdates = false;
@@ -171,12 +179,14 @@ class CartWishlistProvider with ChangeNotifier {
 
         if (freshPrice < savedPrice) {
           final diff = savedPrice - freshPrice;
-          final title = fresh['title'] ?? savedItem['title'] ?? 'Barang Wishlist';
+          final title =
+              fresh['title'] ?? savedItem['title'] ?? 'Barang Wishlist';
 
           // Fire local notification (FR-56)
           await NotificationService.showInstantNotification(
             title: '🔥 Penurunan Harga Wishlist!',
-            body: '$title turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
+            body:
+                '$title turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
           );
 
           // Update cached item with fresh price
@@ -201,7 +211,8 @@ class CartWishlistProvider with ChangeNotifier {
     for (final item in _cart) {
       if (item['status'] != 'AVAILABLE') continue;
 
-      final sellerId = item['sellerId'] ?? item['seller']?['id'] ?? 'unknown_seller';
+      final sellerId =
+          item['sellerId'] ?? item['seller']?['id'] ?? 'unknown_seller';
       groups.putIfAbsent(sellerId.toString(), () => []).add(item);
     }
 

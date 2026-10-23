@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_typography.dart';
 
@@ -92,7 +93,7 @@ class AppBarBrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/logo_mark.png',
+      'assets/images/LogoHalamanHomeKiriAtas.png',
       width: size,
       height: size,
       fit: BoxFit.cover,
@@ -112,9 +113,7 @@ class SectionHeading extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: Text(label, style: AppTypography.title),
-        ),
+        Expanded(child: Text(label, style: AppTypography.title)),
         if (trailing != null) ?trailing,
       ],
     );
@@ -264,11 +263,7 @@ class AppSecondaryButton extends StatelessWidget {
 
 /// Text-only link action. Undecorated by default, per DESIGN.md.
 class AppLinkButton extends StatelessWidget {
-  const AppLinkButton({
-    super.key,
-    required this.label,
-    this.onPressed,
-  });
+  const AppLinkButton({super.key, required this.label, this.onPressed});
 
   final String label;
   final VoidCallback? onPressed;
@@ -316,10 +311,7 @@ class AppSurfaceCard extends StatelessWidget {
 
     if (onTap == null) return content;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: content,
-    );
+    return GestureDetector(onTap: onTap, child: content);
   }
 }
 
@@ -354,12 +346,7 @@ class BrandedLoader extends StatelessWidget {
 
 /// Empty-state block. Short, useful, no narration.
 class EmptyState extends StatelessWidget {
-  const EmptyState({
-    super.key,
-    required this.message,
-    this.icon,
-    this.action,
-  });
+  const EmptyState({super.key, required this.message, this.icon, this.action});
 
   final String message;
   final IconData? icon;

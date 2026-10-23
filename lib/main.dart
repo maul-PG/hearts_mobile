@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'core/services/hive_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/sync_service.dart';
@@ -48,11 +49,61 @@ class HeartsCollectiveApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Hearts Collective',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const SplashScreen(),
-    );
+    return const _UserStateBinder(child: _AppView());
+  }
+}
+
+class _AppView extends StatelessWidget {
+  const _AppView();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Hearts Collective',
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightTheme,
+    home: const SplashScreen(),
+  );
+}
+
+class _UserStateBinder extends StatefulWidget {
+  const _UserStateBinder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_UserStateBinder> createState() => _UserStateBinderState();
+}
+
+class _UserStateBinderState extends State<_UserStateBinder> {
+  String? _loadedUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.onNotification = (title, body, category) async {
+      if (!mounted) return;
+      context.read<NotificationProvider>().addNotification(
+        title: title,
+        body: body,
+        category: category,
+      );
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = context.watch<AuthProvider>().currentUserId;
+    if (userId != _loadedUserId) {
+      _loadedUserId = userId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<CartWishlistProvider>().loadForUser(userId);
+        context.read<NotificationProvider>().loadForUser(userId);
+        if (userId != null) {
+          context.read<CatalogProvider>().loadCurrencyForUser(userId);
+        }
+      });
+    }
+    return widget.child;
   }
 }

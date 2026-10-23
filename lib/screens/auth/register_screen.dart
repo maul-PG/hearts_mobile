@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
@@ -54,14 +55,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
           builder: (sbContext, setDialogState) {
             return AlertDialog(
               backgroundColor: AppColors.neutral,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
               title: const Row(
                 children: [
-                  Icon(Icons.shield_outlined, color: AppColors.primary, size: 22),
+                  Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
                   SizedBox(width: 8),
                   Text(
                     'Verifikasi No. HP (OTP)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'PlayfairDisplay'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'PlayfairDisplay',
+                    ),
                   ),
                 ],
               ),
@@ -72,13 +83,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Text(
                       'Kode OTP 6-digit telah dikirimkan ke $phone via Push Notifikasi.',
-                      style: const TextStyle(fontSize: 12, color: AppColors.secondary),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondary,
+                      ),
                     ),
                     if (simulatedOtp.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -89,36 +106,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           children: [
                             Text(
                               'Push OTP: $simulatedOtp',
-                              style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 13),
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
                             ),
                             TextButton(
-                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                              ),
                               onPressed: () {
                                 otpController.text = simulatedOtp;
                               },
-                              child: const Text('Tempel OTP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                              child: const Text(
+                                'Tempel OTP',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ],
                     const SizedBox(height: 14),
-                    TextField(
-                      controller: otpController,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 8,
-                        fontFamily: 'monospace',
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.border),
                       ),
-                      decoration: InputDecoration(
-                        hintText: '------',
-                        counterText: '',
-                        errorText: dialogError,
-                        hintStyle: const TextStyle(letterSpacing: 8, color: AppColors.muted),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'KODE OTP',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                          TextField(
+                            controller: otpController,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 8,
+                              fontFamily: 'monospace',
+                            ),
+                            decoration: InputDecoration(
+                              hintText: '------',
+                              counterText: '',
+                              errorText: dialogError,
+                              border: InputBorder.none,
+                              hintStyle: const TextStyle(
+                                letterSpacing: 8,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -126,8 +182,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               actions: [
                 TextButton(
-                  onPressed: isSubmitting ? null : () => Navigator.pop(dialogCtx),
-                  child: const Text('Batal', style: TextStyle(color: AppColors.secondary)),
+                  onPressed: isSubmitting
+                      ? null
+                      : () => Navigator.pop(dialogCtx),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: AppColors.secondary),
+                  ),
                 ),
                 ElevatedButton(
                   onPressed: isSubmitting
@@ -164,7 +225,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           } catch (e) {
                             setDialogState(() {
                               isSubmitting = false;
-                              dialogError = e.toString().replaceFirst('Exception: ', '');
+                              dialogError = e.toString().replaceFirst(
+                                'Exception: ',
+                                '',
+                              );
                             });
                           }
                         },
@@ -172,7 +236,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neutral),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.neutral,
+                          ),
                         )
                       : const Text('Verifikasi & Daftar'),
                 ),
@@ -191,7 +258,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text;
 
-    if (fullName.isEmpty || username.isEmpty || email.isEmpty || phone.isEmpty || password.isEmpty) {
+    if (fullName.isEmpty ||
+        username.isEmpty ||
+        email.isEmpty ||
+        phone.isEmpty ||
+        password.isEmpty) {
       setState(() {
         _errorMessage = 'Semua field (termasuk nomor HP) wajib diisi.';
       });
@@ -218,9 +289,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final otpRes = await context.read<AuthProvider>().sendOtp(
-            target: phone,
-            purpose: 'REGISTER',
-          );
+        target: phone,
+        purpose: 'REGISTER',
+      );
 
       final otpCode = otpRes['otpCode']?.toString() ?? '';
 
@@ -252,9 +323,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Buat Akun Baru'),
-      ),
+      appBar: AppBar(title: const Text('Buat Akun Baru')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -275,7 +344,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               if (_errorMessage != null) ...[
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.neutral,
                     borderRadius: BorderRadius.circular(AppRadius.md),
@@ -283,12 +355,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: AppColors.tertiary, size: 20),
+                      const Icon(
+                        Icons.error_outline,
+                        color: AppColors.tertiary,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(fontSize: 13, color: AppColors.tertiary),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.tertiary,
+                          ),
                         ),
                       ),
                     ],
@@ -302,7 +381,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _fullNameController,
                 decoration: const InputDecoration(
                   labelText: 'Nama Lengkap',
-                  prefixIcon: Icon(Icons.badge_outlined, size: 20, color: AppColors.secondary),
+                  prefixIcon: Icon(
+                    Icons.badge_outlined,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -312,7 +395,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _usernameController,
                 decoration: const InputDecoration(
                   labelText: 'Username (contoh: archie_vintage)',
-                  prefixIcon: Icon(Icons.alternate_email, size: 20, color: AppColors.secondary),
+                  prefixIcon: Icon(
+                    Icons.alternate_email,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -323,7 +410,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Nomor WhatsApp / HP (+62)',
-                  prefixIcon: Icon(Icons.phone_iphone_outlined, size: 20, color: AppColors.secondary),
+                  prefixIcon: Icon(
+                    Icons.phone_iphone_outlined,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   hintText: '0812xxxxxxxx / +62812xxxxxxxx',
                 ),
               ),
@@ -335,7 +426,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Alamat Email',
-                  prefixIcon: Icon(Icons.email_outlined, size: 20, color: AppColors.secondary),
+                  prefixIcon: Icon(
+                    Icons.email_outlined,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -346,10 +441,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   labelText: 'Kata Sandi (min. 6 karakter)',
-                  prefixIcon: const Icon(Icons.lock_outline, size: 20, color: AppColors.secondary),
+                  prefixIcon: const Icon(
+                    Icons.lock_outline,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscurePassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 20,
                       color: AppColors.secondary,
                     ),

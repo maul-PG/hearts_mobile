@@ -36,11 +36,20 @@ class _WishlistTabState extends State<WishlistTab>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<CartWishlistProvider>().syncCartWithServer();
+      context.read<AuctionProvider>().loadMyBids();
     });
+    _tabController.addListener(_loadSelectedTab);
+  }
+
+  void _loadSelectedTab() {
+    if (!_tabController.indexIsChanging && _tabController.index == 2) {
+      context.read<AuctionProvider>().loadMyBids();
+    }
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_loadSelectedTab);
     _tabController.dispose();
     super.dispose();
   }

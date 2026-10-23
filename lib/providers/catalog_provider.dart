@@ -307,6 +307,7 @@ class CatalogProvider with ChangeNotifier {
                   title: '🔥 Penurunan Harga!',
                   body:
                       '${product['title']} turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
+                  category: 'promo_drop',
                 );
                 wishlist[idx] = Map<String, dynamic>.from(wishlist[idx])
                   ..['priceIdr'] = freshPrice;

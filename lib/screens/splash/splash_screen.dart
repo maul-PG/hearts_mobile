@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_gate.dart';
 
@@ -95,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.brandBlue,
+      backgroundColor: AppColors.brandBurgundy,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -113,8 +114,8 @@ class _SplashScreenState extends State<SplashScreen>
                   );
                 },
                 child: Image.asset(
-                  'assets/images/logo_mark.png',
-                  width: 132,
+                  'assets/images/tranparanH.png',
+                  width: 160,
                   fit: BoxFit.contain,
                 ),
               ),
@@ -123,10 +124,14 @@ class _SplashScreenState extends State<SplashScreen>
                 animation: _controller,
                 builder: (context, child) =>
                     Opacity(opacity: _wordFade.value, child: child),
-                child: Image.asset(
-                  'assets/images/logo_full.png',
-                  width: 250,
-                  fit: BoxFit.contain,
+                child: const Text(
+                  'Hearts Collective',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'PlayfairDisplay',
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -134,10 +139,13 @@ class _SplashScreenState extends State<SplashScreen>
                 animation: _controller,
                 builder: (context, child) =>
                     Opacity(opacity: _tagFade.value, child: child),
-                child: Image.asset(
-                  'assets/images/logo_descriptive.png',
-                  width: 180,
-                  fit: BoxFit.contain,
+                child: const Text(
+                  'PRELOVED, RELOVED',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

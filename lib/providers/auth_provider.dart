@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/biometric_service.dart';
@@ -23,7 +25,8 @@ class AuthProvider with ChangeNotifier {
   String get role => _currentUser?['role']?.toString() ?? 'USER';
   bool get isVacationMode => _currentUser?['isVacationMode'] == true;
   String? get vacationMessage => _currentUser?['vacationMessage'] as String?;
-  double get sellerRating => (_currentUser?['sellerRating'] as num?)?.toDouble() ?? 5.0;
+  double get sellerRating =>
+      (_currentUser?['sellerRating'] as num?)?.toDouble() ?? 5.0;
   int get totalReviews => (_currentUser?['totalReviews'] as num?)?.toInt() ?? 0;
   String? get bio => _currentUser?['bio'] as String?;
   double get walletBalance =>
@@ -35,14 +38,14 @@ class AuthProvider with ChangeNotifier {
   int get auctionDefaultCount =>
       (_currentUser?['auctionDefaultCount'] as num?)?.toInt() ?? 0;
 
-  String? get currentUserId =>
-      _currentUser?['id'] as String?;
+  String? get currentUserId => _currentUser?['id'] as String?;
 
   Future<void> refreshProfile({bool silent = true}) async {
     if (!_isAuthenticated) return;
 
     try {
-      final data = await ApiService.get(ApiConstants.usersMe) as Map<String, dynamic>?;
+      final data =
+          await ApiService.get(ApiConstants.usersMe) as Map<String, dynamic>?;
       if (data == null) return;
       _currentUser = data;
       await HiveService.saveUserCache(data);
@@ -83,7 +86,9 @@ class AuthProvider with ChangeNotifier {
 
         // 2. Fetch fresh user data from server if online
         try {
-          final data = await ApiService.get(ApiConstants.usersMe) as Map<String, dynamic>?;
+          final data = await ApiService.get(
+            ApiConstants.usersMe,
+          ) as Map<String, dynamic>?;
           if (data != null) {
             _currentUser = data;
             _isAuthenticated = true;
@@ -166,10 +171,7 @@ class AuthProvider with ChangeNotifier {
     try {
       final response = await ApiService.post(
         ApiConstants.authOtpSend,
-        body: {
-          'target': target.trim(),
-          'purpose': purpose,
-        },
+        body: {'target': target.trim(), 'purpose': purpose},
       ) as Map<String, dynamic>;
       return response;
     } finally {
@@ -239,7 +241,8 @@ class AuthProvider with ChangeNotifier {
         },
       ) as Map<String, dynamic>;
 
-      return response['message'] as String? ?? 'Kata sandi berhasil diperbarui.';
+      return response['message'] as String? ??
+          'Kata sandi berhasil diperbarui.';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -257,13 +260,11 @@ class AuthProvider with ChangeNotifier {
     try {
       final response = await ApiService.post(
         ApiConstants.authChangePassword,
-        body: {
-          'currentPassword': currentPassword,
-          'newPassword': newPassword,
-        },
+        body: {'currentPassword': currentPassword, 'newPassword': newPassword},
       ) as Map<String, dynamic>;
 
-      return response['message']?.toString() ?? 'Kata sandi berhasil diperbarui.';
+      return response['message']?.toString() ??
+          'Kata sandi berhasil diperbarui.';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -330,10 +331,7 @@ class AuthProvider with ChangeNotifier {
     try {
       final res = await ApiService.put(
         ApiConstants.usersProfile,
-        body: {
-          'isVacationMode': enabled,
-          'vacationMessage': ?message,
-        },
+        body: {'isVacationMode': enabled, 'vacationMessage': ?message},
       ) as Map<String, dynamic>?;
 
       if (res != null && res['user'] != null) {
@@ -384,10 +382,6 @@ class AuthProvider with ChangeNotifier {
     } catch (_) {}
 
     await ApiService.deleteToken();
-    final userId = _currentUser?['id'] as String?;
-    if (userId != null) {
-      await HiveService.clearAllUserData(userId);
-    }
     await HiveService.clearUserCache();
 
     _currentUser = null;

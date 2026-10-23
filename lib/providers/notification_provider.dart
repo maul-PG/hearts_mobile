@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:provider/provider.dart';
+
 import '../core/services/hive_service.dart';
-import '../providers/auth_provider.dart';
 
 class NotificationItem {
   final String id;
@@ -44,7 +43,9 @@ class NotificationItem {
           ? DateTime.tryParse(map['timestamp'].toString()) ?? DateTime.now()
           : DateTime.now(),
       isRead: map['isRead'] == true,
-      metadata: map['metadata'] != null ? Map<String, dynamic>.from(map['metadata'] as Map) : null,
+      metadata: map['metadata'] != null
+          ? Map<String, dynamic>.from(map['metadata'] as Map)
+          : null,
     );
   }
 }
@@ -66,17 +67,20 @@ class NotificationProvider extends ChangeNotifier {
   List<NotificationItem> get promoDropNotifications =>
       _notifications.where((n) => n.category == 'promo_drop').toList();
 
-  int get unreadTransactionsCount =>
-      _notifications.where((n) => n.category == 'transaksi' && !n.isRead).length;
+  int get unreadTransactionsCount => _notifications
+      .where((n) => n.category == 'transaksi' && !n.isRead)
+      .length;
 
-  int get unreadOfferChatCount =>
-      _notifications.where((n) => n.category == 'tawaran_chat' && !n.isRead).length;
+  int get unreadOfferChatCount => _notifications
+      .where((n) => n.category == 'tawaran_chat' && !n.isRead)
+      .length;
 
-  int get unreadPromoDropCount =>
-      _notifications.where((n) => n.category == 'promo_drop' && !n.isRead).length;
+  int get unreadPromoDropCount => _notifications
+      .where((n) => n.category == 'promo_drop' && !n.isRead)
+      .length;
 
-  NotificationProvider() {
-    _loadNotifications(null);
+  NotificationProvider() : _notifications = [] {
+    loadDemoNotifications();
   }
 
   /// Load notifications for a specific user
@@ -85,20 +89,35 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   void _loadNotifications(String? userId) {
+    _currentUserId = userId;
     try {
       if (userId != null) {
         final stored = HiveService.getStoredNotifications(userId);
         if (stored.isNotEmpty) {
-          _notifications = stored.map((e) => NotificationItem.fromMap(e)).toList();
+          _notifications = stored
+              .map((e) => NotificationItem.fromMap(e))
+              .toList();
         } else {
           _seedInitialNotifications();
         }
       } else {
-        _notifications = [];
+        _seedInitialNotifications();
       }
     } catch (_) {
       _seedInitialNotifications();
     }
+    notifyListeners();
+  }
+
+  void clearForUser(String userId) {
+    if (_currentUserId != userId) return;
+    _currentUserId = null;
+    _notifications = [];
+    notifyListeners();
+  }
+
+  void loadDemoNotifications() {
+    _seedInitialNotifications();
     notifyListeners();
   }
 
@@ -194,6 +213,12 @@ class NotificationProvider extends ChangeNotifier {
     _persist();
   }
 
+  void clearActiveUser() {
+    _currentUserId = null;
+    _notifications = [];
+    notifyListeners();
+  }
+
   void markAsRead(String id) {
     final index = _notifications.indexWhere((n) => n.id == id);
     if (index != -1 && !_notifications[index].isRead) {
@@ -237,6 +262,7 @@ class NotificationProvider extends ChangeNotifier {
     required String category,
     Map<String, dynamic>? metadata,
   }) {
+    if (_currentUserId == null) return;
     final item = NotificationItem(
       id: 'notif_${DateTime.now().millisecondsSinceEpoch}',
       title: title,
@@ -260,12 +286,5 @@ class NotificationProvider extends ChangeNotifier {
         );
       } catch (_) {}
     }
-  }
-
-  /// Clear all notifications for the current user (called on logout)
-  void clearForUser(String userId) {
-    HiveService.getStoredNotifications(userId);
-    _notifications.clear();
-    notifyListeners();
   }
 }
