@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/services/hive_service.dart';
+import '../core/constants/api_constants.dart';
+import '../core/services/api_service.dart';
 
 class NotificationItem {
   final String id;
@@ -275,6 +277,17 @@ class NotificationProvider extends ChangeNotifier {
     _notifications.insert(0, item);
     _persist();
     notifyListeners();
+  }
+
+  Future<void> syncFromServer() async {
+    try {
+      final payload = await ApiService.get(ApiConstants.userNotifications) as Map<String, dynamic>?;
+      final list = payload?['notifications'];
+      if (list is! List) return;
+      _notifications = list.map((item) => NotificationItem.fromMap(Map<String, dynamic>.from(item as Map))).toList();
+      await _persist();
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> _persist() async {

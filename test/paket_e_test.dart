@@ -35,7 +35,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('MASUK KE AKUN'), findsOneWidget);
+      expect(find.text('Masuk ke Akun'), findsOneWidget);
       expect(find.text('Email atau Username'), findsOneWidget);
     });
 
@@ -51,7 +51,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('DAFTAR SEKARANG'), findsOneWidget);
+      expect(find.text('Daftar Sekarang'), findsOneWidget);
       expect(find.text('Nama Lengkap'), findsOneWidget);
     });
   });

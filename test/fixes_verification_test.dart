@@ -26,11 +26,11 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('PEMULIHAN KATA SANDI'), findsOneWidget);
+      expect(find.text('Pemulihan Kata Sandi'), findsOneWidget);
       expect(find.text('Identifikasi'), findsOneWidget);
       expect(find.text('Verifikasi & Sandi Baru'), findsOneWidget);
       expect(find.text('Email, Username, atau No. HP (+62)'), findsOneWidget);
-      expect(find.text('KIRIM KODE OTP PEMULIHAN'), findsOneWidget);
+      expect(find.text('Kirim Kode OTP'), findsOneWidget);
     });
 
     testWidgets('ChangePasswordSheet renders with all form inputs and validation', (tester) async {
@@ -48,7 +48,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('UBAH KATA SANDI'), findsOneWidget);
+      expect(find.text('Ubah Kata Sandi'), findsOneWidget);
       expect(find.text('Kata Sandi Saat Ini'), findsOneWidget);
       expect(find.text('Kata Sandi Baru (min. 6 karakter)'), findsOneWidget);
       expect(find.text('Konfirmasi Kata Sandi Baru'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('DAFTAR KEINGINAN'), findsOneWidget);
+      expect(find.text('Daftar Keinginan'), findsOneWidget);
       expect(find.text('Daftar Keinginan Kosong'), findsOneWidget);
     });
   });

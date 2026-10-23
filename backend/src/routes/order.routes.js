@@ -8,6 +8,8 @@ const { calculateBlockHash } = require('../utils/blockchain.util');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { upload } = require('../middlewares/upload.middleware');
 const { assertProductNotAuctionLocked } = require('../services/auction.service');
+const { assertOrderTransition } = require('../utils/orderTransition.util');
+const { createNotification } = require('../utils/notification.util');
 
 const router = express.Router();
 
@@ -286,6 +288,7 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
         });
         await tx.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: req.user.id } });
       }
+      await createNotification(tx, { userId: product.sellerId, title: fulfillmentMethod === 'COD' ? 'Pesanan COD baru' : 'Pesanan baru masuk', body: `Pesanan "${product.title}" menunggu tindakan seller.`, metadata: { orderId: order.id } });
 
       return {
         order: {
@@ -354,6 +357,10 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
       if (order.onlineDeadlineAt && order.onlineDeadlineAt < shippedAt) {
         throw new ApiError(409, 'SHIP_WINDOW_EXPIRED', 'Batas pengiriman 3 hari telah lewat. Pesanan menunggu refund otomatis.');
       }
+      if (order.fulfillmentMethod !== 'DELIVERY' || !order.sellerAcceptedAt) {
+        throw new ApiError(409, 'ORDER_NOT_ACCEPTED', 'Seller harus menerima pesanan sebelum mengirim.');
+      }
+      assertOrderTransition(order.status, 'SHIPPED');
       const priorEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
       const trackingEvents = [
         ...priorEvents,
@@ -403,6 +410,7 @@ router.post('/:id/accept', requireAuth, async (req, res) => {
     }
     if (order.onlineDeadlineAt && order.onlineDeadlineAt < new Date()) throw new ApiError(409, 'ORDER_ACCEPTANCE_EXPIRED', 'Batas konfirmasi order telah lewat. Refund otomatis sedang diproses.');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { sellerAcceptedAt: new Date() } });
+    await createNotification(prisma, { userId: order.buyerId, title: 'Seller menerima pesanan', body: 'Seller akan menyiapkan dan mengirim pesanan dalam 3 hari.', metadata: { orderId: order.id } });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, sellerAcceptedAt: updated.sellerAcceptedAt, onlineDeadlineAt: updated.onlineDeadlineAt } });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -418,7 +426,9 @@ router.post('/:id/delivered-proof', requireAuth, upload.single('proof'), async (
     const order = await prisma.order.findUnique({ where: { id: req.params.id } });
     if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
     if (order.buyerId !== req.user.id || order.fulfillmentMethod !== 'DELIVERY' || order.status !== 'SHIPPED') throw new ApiError(409, 'INVALID_ORDER_STATUS', 'Bukti penerimaan hanya berlaku untuk buyer pada pesanan SHIPPED.');
+    assertOrderTransition(order.status, 'DELIVERED_PENDING_CONFIRMATION');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'DELIVERED_PENDING_CONFIRMATION', deliveredAt: new Date(), codProofUrl: proofUrl } });
+    await createNotification(prisma, { userId: order.sellerId, title: 'Bukti penerimaan diterima', body: 'Buyer mengunggah bukti penerimaan. Masa komplain 48 jam dimulai.', metadata: { orderId: order.id } });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, deliveredAt: updated.deliveredAt, proofUrl } });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -440,6 +450,7 @@ router.post('/:id/cod/scan', requireAuth, async (req, res) => {
     if (order.codPaymentToken !== req.body.token) throw new ApiError(409, 'COD_QR_ROTATED', 'Seller menampilkan QR baru. Muat ulang QR dan pindai ulang.');
 
     const updated = await prisma.$transaction(async (tx) => {
+      assertOrderTransition(order.status, 'COD_PAID');
       const claimed = await tx.order.updateMany({
         where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: req.body.token },
         data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null },
@@ -479,6 +490,7 @@ router.post('/:id/cod/qr-scan', requireAuth, async (req, res) => {
     if (!order) throw new ApiError(404, 'INVALID_COD_QR', 'QR tidak aktif, kedaluwarsa, atau sudah digunakan.');
     if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'QR pembayaran hanya dapat digunakan buyer order ini.');
     if (!order.codQrDisplayedAt || Date.now() - order.codQrDisplayedAt.getTime() > 5 * 60 * 1000) throw new ApiError(409, 'COD_QR_EXPIRED', 'QR kedaluwarsa. Minta seller menampilkan QR baru.');
+    assertOrderTransition(order.status, 'COD_PAID');
     const changed = await prisma.order.updateMany({ where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: token }, data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null } });
     if (changed.count !== 1) throw new ApiError(409, 'COD_QR_ALREADY_USED', 'QR sudah digunakan.');
     return sendSuccess(res, { orderId: order.id, status: 'COD_PAID', amountIdr: Number(order.netPaidIdr) });
@@ -499,6 +511,7 @@ router.post('/:id/cod/proof', requireAuth, upload.single('proof'), async (req, r
     if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'Hanya pembeli dapat mengunggah bukti COD.');
     if (order.fulfillmentMethod !== 'COD' || order.status !== 'COD_PAID') throw new ApiError(409, 'INVALID_COD_STATUS', 'Pembayaran COD belum terverifikasi.');
     if (order.codMeetupStatus !== 'ACCEPTED' || !order.codSpotId) throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
+    assertOrderTransition(order.status, 'COD_PROOF_UPLOADED');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'COD_PROOF_UPLOADED', codProofUrl: proofUrl } });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, codProofUrl: updated.codProofUrl } });
   } catch (error) {
@@ -515,6 +528,7 @@ router.post('/:id/cod/confirm', requireAuth, async (req, res) => {
     if (order.sellerId !== req.user.id && req.user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Konfirmasi hanya dapat dilakukan penjual atau admin.');
     if (order.fulfillmentMethod !== 'COD' || order.status !== 'COD_PROOF_UPLOADED') throw new ApiError(409, 'INVALID_COD_STATUS', 'Bukti COD belum tersedia untuk dikonfirmasi.');
     if (req.user.role !== 'ADMIN' && order.codMeetupStatus !== 'ACCEPTED') throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
+    assertOrderTransition(order.status, 'COMPLETED');
     const result = await prisma.$transaction(async (tx) => {
       await tx.order.update({ where: { id: order.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
       await tx.product.update({ where: { id: order.productId }, data: { status: 'SOLD' } });
@@ -642,7 +656,7 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
         );
       }
 
-       if (order.status !== 'SHIPPED' && order.status !== 'DELIVERED_PENDING_CONFIRMATION') {
+       if (order.status !== 'DELIVERED_PENDING_CONFIRMATION') {
         throw new ApiError(
           409,
           'INVALID_ORDER_STATUS',

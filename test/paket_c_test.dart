@@ -84,8 +84,8 @@ void main() {
 
       await tester.pump();
 
-      expect(find.text('TARIK SALDO HEARTS PAY'), findsOneWidget);
-      expect(find.text('SALDO AKTIF HEARTS PAY'), findsOneWidget);
+      expect(find.text('Tarik Saldo'), findsOneWidget);
+      expect(find.text('Saldo Aktif'), findsOneWidget);
       expect(find.text('NOMINAL PENARIKAN (IDR)'), findsOneWidget);
       expect(find.text('Tarik Semua'), findsOneWidget);
       expect(find.text('Rekening Bank'), findsOneWidget);
@@ -120,7 +120,7 @@ void main() {
 
       await tester.pump();
 
-      expect(find.text('PELACAKAN KURIR INTERAKTIF'), findsOneWidget);
+      expect(find.text('Pelacakan Kurir'), findsOneWidget);
       expect(find.text('JNE-9876543210'), findsOneWidget);
       expect(find.text('JNE EXPRESS'), findsOneWidget);
       expect(find.text('AUTO-RELEASE ESCROW 48 JAM'), findsOneWidget);

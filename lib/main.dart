@@ -99,6 +99,7 @@ class _UserStateBinderState extends State<_UserStateBinder> {
         if (!mounted) return;
         context.read<CartWishlistProvider>().loadForUser(userId);
         context.read<NotificationProvider>().loadForUser(userId);
+        context.read<NotificationProvider>().syncFromServer();
         if (userId != null) {
           context.read<CatalogProvider>().loadCurrencyForUser(userId);
         }

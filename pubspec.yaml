@@ -55,6 +55,7 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
 
   # Media, Connectivity & Notifications
   image_picker: ^1.1.1

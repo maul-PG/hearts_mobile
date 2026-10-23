@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/api_constants.dart';
@@ -385,77 +386,80 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setRatingState) => SafeArea(child: SingleChildScrollView(child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(
-            children: [
-              Icon(Icons.star_rounded, color: Colors.amber, size: 24),
-              SizedBox(width: 8),
-              Text('Beri Ulasan Penjual', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Bagikan testimoni kondisi pakaian preloved "$productTitle" dan pengalaman bertransaksi dengan penjual.',
-                style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
-              ),
-              const SizedBox(height: 16),
-
-              // Star Selector
-              Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List.generate(5, (index) {
-                    final starIndex = index + 1;
-                    return IconButton(
-                      icon: Icon(
-                        starIndex <= selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: Colors.amber,
-                        size: 32,
+        builder: (ctx, setRatingState) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.star_rounded, color: Colors.amber, size: 24),
+                    SizedBox(width: 8),
+                    Text('Beri Ulasan Penjual', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Bagikan testimoni kondisi pakaian preloved "$productTitle" dan pengalaman bertransaksi dengan penjual.',
+                  style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(5, (index) {
+                      final starIndex = index + 1;
+                      return IconButton(
+                        icon: Icon(
+                          starIndex <= selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          color: Colors.amber,
+                          size: 32,
+                        ),
+                        onPressed: () => setRatingState(() => selectedRating = starIndex),
+                      );
+                    }),
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    '$selectedRating dari 5 Bintang',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.primary),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: commentController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Ulasan / Catatan Kondisi',
+                    hintText: 'Contoh: Kondisi sangat terawat, packing rapi, dan respon penjual sangat ramah!',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti Saja'))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (commentController.text.trim().length < 3) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Komentar ulasan minimal 3 karakter.')));
+                            return;
+                          }
+                          Navigator.pop(ctx, true);
+                        },
+                        child: const Text('Kirim Ulasan ⭐'),
                       ),
-                      onPressed: () => setRatingState(() => selectedRating = starIndex),
-                    );
-                  }),
+                    ),
+                  ],
                 ),
-              ),
-              Center(
-                child: Text(
-                  '$selectedRating dari 5 Bintang',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.primary),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              TextField(
-                controller: commentController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Ulasan / Catatan Kondisi',
-                  hintText: 'Contoh: Kondisi sangat terawat, packing rapi, dan respon penjual sangat ramah!',
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-            Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti Saja'))),
-            const SizedBox(width: 8),
-            Expanded(child: ElevatedButton(
-              onPressed: () {
-                if (commentController.text.trim().length < 3) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Komentar ulasan minimal 3 karakter.')));
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Kirim Ulasan ⭐'),
-            )),
-          ]),
-        ))),
+        ),
       ),
     );
 
@@ -509,19 +513,6 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                   const Text('Bukti Pengemasan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => Navigator.pop(ctx)),
                 ],
-              ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () {
-                    final person = isBuyer ? asStringMapOrNull(order['seller']) : asStringMapOrNull(order['buyer']);
-                    final userId = person?['id']?.toString();
-                    if (userId != null) Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId)));
-                  },
-                  icon: const Icon(Icons.person_outline, size: 15),
-                  label: Text(isBuyer ? 'Profil penjual' : 'Profil pembeli', style: const TextStyle(fontSize: 11)),
-                ),
               ),
               const SizedBox(height: 8),
               ClipRRect(
@@ -676,16 +667,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
   }
 
   Future<void> _scanCodToken(Map<String, dynamic> order) async {
-    final controller = TextEditingController();
-    final token = await showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Pindai QR pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        const Text('Masukkan token yang terbaca dari QR seller.', style: TextStyle(fontSize: 11)),
-        TextField(controller: controller, decoration: const InputDecoration(labelText: 'Kode QR')),
-        ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Verifikasi pembayaran')),
-      ]),
-    )));
+    final token = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _CodQrScannerScreen()));
     if (token == null || token.isEmpty || !mounted) return;
     try {
       await context.read<WalletOrderProvider>().scanCodPayment(order['id'].toString(), token);
@@ -924,6 +906,20 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                     ),
                   ),
                 ],
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    final person = isBuyer ? asStringMapOrNull(order['seller']) : asStringMapOrNull(order['buyer']);
+                    final userId = person?['id']?.toString();
+                    if (userId != null) {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId)));
+                    }
+                  },
+                  icon: const Icon(Icons.person_outline, size: 15),
+                  label: Text(isBuyer ? 'Profil penjual' : 'Profil pembeli', style: const TextStyle(fontSize: 11)),
+                ),
               ),
 
               // Bundle & Save badge (FR-58)
@@ -1442,6 +1438,33 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           ),
         );
       },
+    );
+  }
+}
+
+class _CodQrScannerScreen extends StatefulWidget {
+  const _CodQrScannerScreen();
+
+  @override
+  State<_CodQrScannerScreen> createState() => _CodQrScannerScreenState();
+}
+
+class _CodQrScannerScreenState extends State<_CodQrScannerScreen> {
+  bool _handled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan QR COD')),
+      body: MobileScanner(
+        onDetect: (capture) {
+          if (_handled) return;
+          final value = capture.barcodes.isEmpty ? null : capture.barcodes.first.rawValue;
+          if (value == null || value.isEmpty) return;
+          _handled = true;
+          Navigator.pop(context, value);
+        },
+      ),
     );
   }
 }

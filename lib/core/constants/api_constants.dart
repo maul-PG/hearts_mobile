@@ -37,6 +37,7 @@ class ApiConstants {
   static const String authChangePassword = '/api/auth/change-password';
   static const String usersMe = '/api/users/me';
   static const String usersProfile = '/api/users/profile';
+  static const String userNotifications = '/api/users/notifications';
   static String publicProfile(String userId) => '/api/users/$userId/public-profile';
   static const String usersKycVerify = '/api/users/kyc/verify';
   static const String walletTopup = '/api/users/wallet/topup';

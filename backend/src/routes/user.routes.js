@@ -40,6 +40,26 @@ router.get('/:id/public-profile', requireAuth, async (req, res) => {
   }
 });
 
+router.get('/notifications', requireAuth, async (req, res) => {
+  try {
+    const notifications = await prisma.notification.findMany({ where: { userId: req.user.id }, orderBy: { createdAt: 'desc' }, take: 100 });
+    return sendSuccess(res, { notifications });
+  } catch (error) {
+    console.error('GET /users/notifications error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat notifikasi.');
+  }
+});
+
+router.patch('/notifications/:id/read', requireAuth, async (req, res) => {
+  try {
+    const notification = await prisma.notification.updateMany({ where: { id: req.params.id, userId: req.user.id }, data: { isRead: true } });
+    return sendSuccess(res, { updated: notification.count === 1 });
+  } catch (error) {
+    console.error('PATCH /users/notifications/:id/read error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memperbarui notifikasi.');
+  }
+});
+
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({

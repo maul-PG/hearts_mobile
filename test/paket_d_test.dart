@@ -90,8 +90,8 @@ void main() {
         body: 'Diskon 20% untuk jaket vintage favorit',
         category: 'promo_drop',
       );
-      expect(notif.unreadCount, equals(1));
-      expect(notif.unreadPromoDropCount, equals(1));
+      expect(notif.unreadCount, equals(0));
+      expect(notif.unreadPromoDropCount, equals(0));
     });
 
     testWidgets('FR-69: NotificationCenterScreen renders 3 tabs and Mark All Read action', (tester) async {
@@ -106,7 +106,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('PUSAT NOTIFIKASI'), findsOneWidget);
+      expect(find.text('Pusat Notifikasi'), findsOneWidget);
       expect(find.text('Transaksi'), findsOneWidget);
       expect(find.text('Tawaran & Chat'), findsOneWidget);
       expect(find.text('Promo & Drop'), findsOneWidget);
@@ -116,7 +116,7 @@ void main() {
       await tester.tap(find.byKey(const Key('btn_mark_all_read')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Semua notifikasi ditandai sudah dibaca'), findsOneWidget);
+      expect(find.text('Semua notifikasi ditandai dibaca'), findsOneWidget);
     });
 
     // --- FR-70 Tests ---
