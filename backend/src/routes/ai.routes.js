@@ -24,7 +24,7 @@ const stylistHistoryItemSchema = z.object({
 
 const stylistChatSchema = z.object({
   message: z.string().trim().min(1, 'Pesan chat wajib diisi').max(500, 'Pesan chat maksimal 500 karakter'),
-  history: z.array(stylistHistoryItemSchema).max(8, 'Riwayat chat maksimal 8 pesan').optional().default([]),
+  history: z.array(stylistHistoryItemSchema).max(12, 'Riwayat chat maksimal 12 pesan').optional().default([]),
   excludeProductIds: z.array(z.string().trim().min(1)).max(6, 'Maksimal 6 produk yang dikecualikan').optional().default([]),
 });
 

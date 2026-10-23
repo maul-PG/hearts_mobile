@@ -1,4 +1,27 @@
-require('dotenv').config();
+const dotenv = require('dotenv');
+
+// A stale OS-level GEMINI_API_KEY silently shadowed .env and every Gemini call
+// returned 401. In development the project .env is the source of truth; in
+// production the injected environment wins and shadowing is reported instead.
+const isProduction = process.env.NODE_ENV === 'production';
+const inheritedEnv = { ...process.env };
+const envResult = dotenv.config({ override: !isProduction });
+if (envResult.error) {
+  console.warn('[WARN] .env tidak terbaca:', envResult.error.message);
+}
+if (envResult.parsed) {
+  const shadowedKeys = Object.keys(envResult.parsed).filter(
+    (key) => inheritedEnv[key] !== undefined && inheritedEnv[key] !== envResult.parsed[key]
+  );
+  if (shadowedKeys.length > 0) {
+    console.warn(
+      isProduction
+        ? `[WARN] Environment platform menimpa .env untuk: ${shadowedKeys.join(', ')}.`
+        : `[WARN] Environment OS menimpa .env untuk: ${shadowedKeys.join(', ')}. Nilai dari .env dipakai.`
+    );
+  }
+}
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -19,6 +42,7 @@ const chatRoutes = require('./routes/chat.routes');
 const auctionRoutes = require('./routes/auction.routes');
 const adminRoutes = require('./routes/admin.routes');
 const { startAuctionScheduler, stopAuctionScheduler } = require('./jobs/auctionScheduler');
+const { checkStylistAiHealth } = require('./config/gemini');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -92,6 +116,16 @@ if (require.main === module) {
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[INFO] Hearts Collective API running on http://0.0.0.0:${PORT}`);
     startAuctionScheduler();
+
+    checkStylistAiHealth()
+      .then((health) => {
+        if (health.live) {
+          console.log(`[AI] stylist: LIVE (${health.model})`);
+        } else {
+          console.warn(`[AI] stylist: FALLBACK (${health.reason}) - model ${health.model}`);
+        }
+      })
+      .catch((error) => console.warn('[AI] stylist health check error:', error.message));
   });
 
   const shutdown = (signal) => {
