@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/hive_service.dart';
@@ -19,7 +20,8 @@ import 'feedback_edit_dialog.dart';
 /// Ambil daftar evaluasi terbaru dari server; fallback ke cache offline.
 Future<List<Map<String, dynamic>>> fetchPamFeedbacks(String userId) async {
   try {
-    final res = await ApiService.get(ApiConstants.pamFeedback) as Map<String, dynamic>?;
+    final res =
+        await ApiService.get(ApiConstants.pamFeedback) as Map<String, dynamic>?;
     if (res != null && res['feedbacks'] != null) {
       final serverList = (res['feedbacks'] as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -63,7 +65,11 @@ class PamFeedbackSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.primary),
+              const Icon(
+                Icons.rate_review_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -85,7 +91,9 @@ class PamFeedbackSummaryCard extends StatelessWidget {
               _Stat(
                 icon: Icons.star_rounded,
                 iconColor: const Color(0xFFFFB800),
-                value: feedbacks.isEmpty ? '—' : _averageRating.toStringAsFixed(1),
+                value: feedbacks.isEmpty
+                    ? '—'
+                    : _averageRating.toStringAsFixed(1),
                 label: 'Rating',
               ),
               const SizedBox(width: 20),
@@ -107,7 +115,11 @@ class PamFeedbackSummaryCard extends StatelessWidget {
           const SizedBox(height: 14),
           const Text(
             'Sampaikan saran dan kesan Anda untuk peningkatan kualitas layanan dan pengembangan platform Hearts Collective.',
-            style: TextStyle(fontSize: 11.5, color: AppColors.secondary, height: 1.4),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: AppColors.secondary,
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -154,7 +166,11 @@ class _Stat extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: AppColors.secondary, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.secondary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -196,18 +212,27 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
     final impression = _impressionController.text.trim();
     final suggestion = _suggestionController.text.trim();
 
-    if (name.isEmpty || nim.isEmpty || impression.isEmpty || suggestion.isEmpty) {
+    if (name.isEmpty ||
+        nim.isEmpty ||
+        impression.isEmpty ||
+        suggestion.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seluruh field form evaluasi wajib diisi.')),
+        const SnackBar(
+          content: Text('Seluruh field form evaluasi wajib diisi.'),
+        ),
       );
       return;
     }
 
-    final userId = context.read<AuthProvider>().currentUserId;
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('User tidak ditemukan. Silakan login ulang.')),
+        const SnackBar(
+          content: Text('User tidak ditemukan. Silakan login ulang.'),
+        ),
       );
       return;
     }
@@ -240,12 +265,9 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
     widget.onSaved?.call();
 
     // Attempt instant background sync to PostgreSQL (FR-39)
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
-    if (userId != null) {
-      SyncService.syncPamFeedbacks(userId).then((count) {
-        if (count > 0) fetchPamFeedbacks(userId);
-      });
-    }
+    SyncService.syncPamFeedbacks(userId).then((count) {
+      if (count > 0) fetchPamFeedbacks(userId);
+    });
   }
 
   @override
@@ -300,7 +322,10 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Text('Rating:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text(
+                'Rating:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(width: 10),
               ...List.generate(5, (index) {
                 final star = index + 1;
@@ -309,7 +334,9 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: Icon(
-                      star <= _rating ? Icons.star_rounded : Icons.star_border_rounded,
+                      star <= _rating
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
                       color: Colors.amber,
                       size: 26,
                     ),
@@ -332,7 +359,11 @@ class _PamFeedbackFormState extends State<PamFeedbackForm> {
 
 /// Daftar evaluasi tersimpan lengkap dengan aksi edit & hapus.
 class PamFeedbackHistoryList extends StatefulWidget {
-  const PamFeedbackHistoryList({super.key, required this.feedbacks, this.onChanged});
+  const PamFeedbackHistoryList({
+    super.key,
+    required this.feedbacks,
+    this.onChanged,
+  });
 
   final List<Map<String, dynamic>> feedbacks;
 
@@ -345,7 +376,10 @@ class PamFeedbackHistoryList extends StatefulWidget {
 
 class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
   void _editFeedback(Map<String, dynamic> feedback) {
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId == null) return;
     showDialog(
       context: context,
@@ -353,7 +387,9 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
         feedback: feedback,
         onSave: (updated) async {
           final list = HiveService.getOfflinePamFeedbacks(userId);
-          final idx = list.indexWhere((e) => e['clientId'] == updated['clientId']);
+          final idx = list.indexWhere(
+            (e) => e['clientId'] == updated['clientId'],
+          );
           if (idx != -1) {
             list[idx] = updated;
           } else {
@@ -361,14 +397,18 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
           }
           await HiveService.saveOfflinePamFeedbacks(userId, list);
           widget.onChanged?.call();
-          SyncService.syncPamFeedbacks(userId).then((_) => fetchPamFeedbacks(userId));
+          SyncService.syncPamFeedbacks(userId)
+              .then((_) => fetchPamFeedbacks(userId));
         },
       ),
     );
   }
 
   void _deleteFeedback(String clientId) async {
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId == null) return;
     final list = HiveService.getOfflinePamFeedbacks(userId);
     list.removeWhere((e) => e['clientId'] == clientId);
@@ -410,9 +450,12 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
         final String impression = fb['impressionText'] ?? '-';
         final String suggestion = fb['suggestionText'] ?? '-';
         final int rating = fb['rating'] ?? 5;
-        final DateTime? parsedDate =
-            fb['updatedAt'] != null ? DateTime.tryParse(fb['updatedAt'].toString()) : null;
-        final String date = parsedDate != null ? DateFormat('d MMM yyyy').format(parsedDate.toLocal()) : '';
+        final DateTime? parsedDate = fb['updatedAt'] != null
+            ? DateTime.tryParse(fb['updatedAt'].toString())
+            : null;
+        final String date = parsedDate != null
+            ? DateFormat('d MMM yyyy').format(parsedDate.toLocal())
+            : '';
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -435,13 +478,22 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
                         Flexible(
                           child: Text(
                             name,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text('($nim)', style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+                        Text(
+                          '($nim)',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondary,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -449,7 +501,9 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
                     children: List.generate(
                       5,
                       (sIdx) => Icon(
-                        sIdx < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                        sIdx < rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
                         color: Colors.amber,
                         size: 15,
                       ),
@@ -458,25 +512,58 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Kesan: "$impression"', style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.primary)),
+              Text(
+                'Kesan: "$impression"',
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppColors.primary,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text('Saran: "$suggestion"', style: const TextStyle(fontSize: 12, height: 1.35, color: AppColors.secondary)),
+              Text(
+                'Saran: "$suggestion"',
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppColors.secondary,
+                ),
+              ),
               const Divider(height: 16, color: AppColors.border),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(date, style: const TextStyle(fontSize: 10, color: AppColors.secondary)),
+                  Text(
+                    date,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.secondary,
+                    ),
+                  ),
                   Row(
                     children: [
                       TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
                         onPressed: () => _editFeedback(fb),
-                        child: const Text('Edit', style: TextStyle(fontSize: 11)),
+                        child: const Text(
+                          'Edit',
+                          style: TextStyle(fontSize: 11),
+                        ),
                       ),
                       TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
                         onPressed: () => _deleteFeedback(clientId),
-                        child: const Text('Hapus', style: TextStyle(fontSize: 11, color: AppColors.tertiary)),
+                        child: const Text(
+                          'Hapus',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.tertiary,
+                          ),
+                        ),
                       ),
                     ],
                   ),

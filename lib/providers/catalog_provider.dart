@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../core/constants/api_constants.dart';
 import '../core/constants/product_sizes.dart';
 import '../core/services/api_service.dart';
@@ -19,6 +21,7 @@ class CatalogProvider with ChangeNotifier {
   String _selectedCurrency = 'IDR';
   Map<String, dynamic> _fxRates = ApiConstants.defaultFxRates;
   Duration _serverTimeDiff = Duration.zero;
+  String? _currentUserId;
 
   // Filter & Search states
   String _selectedCategory = 'All';
@@ -39,7 +42,8 @@ class CatalogProvider with ChangeNotifier {
 
   // Pilihan ukuran per kategori untuk sheet filter dan form jual.
   List<ProductSizeGroup> _sizeGroups = kProductSizeGroups;
-  Map<String, List<String>> _sizeOptionsByCategory = kDefaultSizeOptionsByCategory;
+  Map<String, List<String>> _sizeOptionsByCategory =
+      kDefaultSizeOptionsByCategory;
   Map<String, String> _categorySizeGroup = kCategorySizeGroup;
 
   Timer? _debounceTimer;
@@ -70,7 +74,9 @@ class CatalogProvider with ChangeNotifier {
 
   /// True bila ada filter pencarian aktif (bukan nilai default).
   bool get hasSearchFilters =>
-      _searchCategory != 'All' || _searchSize != 'All' || _searchSort != 'latest';
+      _searchCategory != 'All' ||
+      _searchSize != 'All' ||
+      _searchSort != 'latest';
 
   /// Lokasi user tersedia (untuk urutan "Terdekat").
   bool get hasUserLocation => _userLat != null && _userLng != null;
@@ -86,9 +92,9 @@ class CatalogProvider with ChangeNotifier {
 
   /// Semua ukuran kanonik yang dikenal.
   List<String> get allSizes => [
-        for (final group in _sizeGroups)
-          for (final size in group.sizes) size,
-      ];
+    for (final group in _sizeGroups)
+      for (final size in group.sizes) size,
+  ];
 
   /// Opsi ukuran untuk kategori tertentu.
   List<String> sizeOptionsForCategory(String category) {
@@ -137,13 +143,15 @@ class CatalogProvider with ChangeNotifier {
   }
 
   void loadCurrencyForUser(String userId) {
+    _currentUserId = userId;
     _selectedCurrency = HiveService.getSelectedCurrency(userId);
     notifyListeners();
   }
 
   Future<void> loadMetaAndFxRates() async {
     try {
-      final data = await ApiService.get(ApiConstants.utilsMeta) as Map<String, dynamic>?;
+      final data =
+          await ApiService.get(ApiConstants.utilsMeta) as Map<String, dynamic>?;
       if (data != null) {
         if (data['fxRates'] != null) {
           _fxRates = Map<String, dynamic>.from(data['fxRates'] as Map);
@@ -157,7 +165,8 @@ class CatalogProvider with ChangeNotifier {
             ?.whereType<Map>()
             .map((raw) {
               final group = Map<String, dynamic>.from(raw);
-              final sizes = (group['sizes'] as List?)
+              final sizes =
+                  (group['sizes'] as List?)
                       ?.map((size) => size.toString())
                       .toList() ??
                   const <String>[];
@@ -176,7 +185,8 @@ class CatalogProvider with ChangeNotifier {
         final options = data['sizeOptionsByCategory'] as Map?;
         if (options != null) {
           _sizeOptionsByCategory = options.map((key, value) {
-            final sizes = (value as List?)?.map((size) => size.toString()).toList() ??
+            final sizes =
+                (value as List?)?.map((size) => size.toString()).toList() ??
                 const <String>[];
             return MapEntry(key.toString(), sizes);
           });
@@ -211,9 +221,15 @@ class CatalogProvider with ChangeNotifier {
         if (rates != null) {
           _fxRates = {
             'IDR': 1.0,
-            'USD': (rates['USD'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['USD']!,
-            'GBP': (rates['GBP'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['GBP']!,
-            'EUR': (rates['EUR'] as num?)?.toDouble() ?? ApiConstants.defaultFxRates['EUR']!,
+            'USD':
+                (rates['USD'] as num?)?.toDouble() ??
+                ApiConstants.defaultFxRates['USD']!,
+            'GBP':
+                (rates['GBP'] as num?)?.toDouble() ??
+                ApiConstants.defaultFxRates['GBP']!,
+            'EUR':
+                (rates['EUR'] as num?)?.toDouble() ??
+                ApiConstants.defaultFxRates['EUR']!,
           };
           await HiveService.saveFxRatesCache(_fxRates);
           notifyListeners();
@@ -261,14 +277,19 @@ class CatalogProvider with ChangeNotifier {
         _isUsingCachedCatalog = false;
 
         // Extract timed drops
-        _timedDropProducts = list.where((p) => p['isTimedDrop'] == true).toList();
+        _timedDropProducts = list
+            .where((p) => p['isTimedDrop'] == true)
+            .toList();
 
         // Offline Caching (FR-07): Cache first 20 products
         final cacheList = list.take(20).toList();
         await HiveService.saveCatalogCache(cacheList);
 
         // Price Drop Alert for Wishlist Holders (FR-56)
-        final wishlist = HiveService.getWishlist();
+        final userId = _currentUserId;
+        final wishlist = userId == null
+            ? <Map<String, dynamic>>[]
+            : HiveService.getWishlist(userId);
         if (wishlist.isNotEmpty) {
           bool updatedWishlist = false;
           for (final product in list) {
@@ -278,20 +299,23 @@ class CatalogProvider with ChangeNotifier {
 
             final idx = wishlist.indexWhere((w) => w['id'] == pid);
             if (idx != -1) {
-              final oldPrice = (wishlist[idx]['priceIdr'] as num?)?.toDouble() ?? 0.0;
+              final oldPrice =
+                  (wishlist[idx]['priceIdr'] as num?)?.toDouble() ?? 0.0;
               if (freshPrice < oldPrice) {
                 final diff = oldPrice - freshPrice;
                 await NotificationService.showInstantNotification(
                   title: '🔥 Penurunan Harga!',
-                  body: '${product['title']} turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
+                  body:
+                      '${product['title']} turun harga menjadi ${CurrencyConverter.format(freshPrice)} (Hemat ${CurrencyConverter.format(diff)})!',
                 );
-                wishlist[idx] = Map<String, dynamic>.from(wishlist[idx])..['priceIdr'] = freshPrice;
+                wishlist[idx] = Map<String, dynamic>.from(wishlist[idx])
+                  ..['priceIdr'] = freshPrice;
                 updatedWishlist = true;
               }
             }
           }
-          if (updatedWishlist) {
-            await HiveService.saveWishlist(wishlist);
+          if (updatedWishlist && userId != null) {
+            await HiveService.saveWishlist(userId, wishlist);
           }
         }
       }
@@ -300,7 +324,9 @@ class CatalogProvider with ChangeNotifier {
       final cached = HiveService.getCatalogCache();
       if (cached.isNotEmpty) {
         _products = cached;
-        _timedDropProducts = cached.where((p) => p['isTimedDrop'] == true).toList();
+        _timedDropProducts = cached
+            .where((p) => p['isTimedDrop'] == true)
+            .toList();
         _isUsingCachedCatalog = true;
       } else {
         _isUsingCachedCatalog = false;
@@ -331,7 +357,8 @@ class CatalogProvider with ChangeNotifier {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 400), () async {
       final q = query.trim();
-      final hasFilters = _searchCategory != 'All' ||
+      final hasFilters =
+          _searchCategory != 'All' ||
           _searchSize != 'All' ||
           _searchSort != 'latest';
 
@@ -424,7 +451,8 @@ class CatalogProvider with ChangeNotifier {
   void setCategory(String category) {
     if (_selectedCategory != category) {
       _selectedCategory = category;
-      if (_selectedSize != 'All' && !isValidSizeForCategory(category, _selectedSize)) {
+      if (_selectedSize != 'All' &&
+          !isValidSizeForCategory(category, _selectedSize)) {
         _selectedSize = 'All';
       }
       loadCatalog();

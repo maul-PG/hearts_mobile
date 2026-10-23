@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/services/hive_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -31,7 +32,10 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
 
   void _loadFeedbacks() {
     if (!mounted) return;
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId != null) {
       setState(() {
         _feedbacks = HiveService.getOfflinePamFeedbacks(userId);
@@ -40,7 +44,10 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
   }
 
   Future<void> _refresh() async {
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId != null) {
       final list = await fetchPamFeedbacks(userId);
       if (!mounted) return;
@@ -52,7 +59,10 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
 
   Future<void> _manualSync() async {
     setState(() => _isSyncing = true);
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId == null) {
       if (mounted) setState(() => _isSyncing = false);
       return;
@@ -65,20 +75,20 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               backgroundColor: AppColors.statusSuccess,
-              content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
+              content: Text(
+                'Sinkronisasi selesai! $synced entri berhasil diperbarui.',
+              ),
             ),
           );
         })
         .catchError((e) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Sinkronisasi gagal: $e')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Sinkronisasi gagal: $e')));
         })
         .whenComplete(() {
           if (mounted) setState(() => _isSyncing = false);
         });
-    }
   }
 
   @override
@@ -92,7 +102,11 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
             key: const Key('btn_pam_sync_tab'),
             tooltip: 'Sinkronkan Data',
             icon: _isSyncing
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.sync_rounded, size: 20),
             onPressed: _isSyncing ? null : _manualSync,
           ),
@@ -114,7 +128,9 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
               onPressed: () async {
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const PamFeedbackFormPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const PamFeedbackFormPage(),
+                  ),
                 );
                 _refresh();
               },
@@ -134,7 +150,10 @@ class _PamFeedbackTabState extends State<PamFeedbackTab> {
                 ),
                 TextButton(
                   onPressed: _refresh,
-                  child: const Text('Perbarui Data', style: TextStyle(fontSize: 11)),
+                  child: const Text(
+                    'Perbarui Data',
+                    style: TextStyle(fontSize: 11),
+                  ),
                 ),
               ],
             ),
@@ -159,9 +178,7 @@ class PamFeedbackFormPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const AppBarTitle('Formulir Evaluasi'),
-      ),
+      appBar: AppBar(title: const AppBarTitle('Formulir Evaluasi')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         child: Column(

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/services/hive_service.dart';
-import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_ui.dart';
 import 'pam_feedback_view.dart';
+import 'pam_feedback_tab.dart' show PamFeedbackFormPage;
 
 /// Halaman Saran & Kesan PAM (FR-39) — versi halaman penuh.
 ///
@@ -19,7 +21,6 @@ class PamFeedbackScreen extends StatefulWidget {
 
 class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
   List<Map<String, dynamic>> _feedbacks = [];
-  bool _isSyncing = false;
 
   @override
   void initState() {
@@ -29,7 +30,10 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
 
   void _loadFeedbacks() {
     if (!mounted) return;
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId != null) {
       setState(() {
         _feedbacks = HiveService.getOfflinePamFeedbacks(userId);
@@ -38,44 +42,16 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
   }
 
   Future<void> _refresh() async {
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
+    final userId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     if (userId != null) {
       final list = await fetchPamFeedbacks(userId);
       if (!mounted) return;
       setState(() {
         _feedbacks = list;
       });
-    }
-  }
-
-  Future<void> _manualSync() async {
-    setState(() => _isSyncing = true);
-    final userId = Provider.of<AuthProvider>(context, listen: false).currentUserId;
-    if (userId == null) {
-      if (mounted) setState(() => _isSyncing = false);
-      return;
-    }
-
-    await SyncService.syncPamFeedbacks(userId)
-        .then((synced) async {
-          await _refresh();
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: AppColors.statusSuccess,
-              content: Text('Sinkronisasi selesai! $synced entri berhasil diperbarui.'),
-            ),
-          );
-        })
-        .catchError((e) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Sinkronisasi gagal: $e')),
-          );
-        })
-        .whenComplete(() {
-          if (mounted) setState(() => _isSyncing = false);
-        });
     }
   }
 
@@ -104,7 +80,9 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
               onPressed: () async {
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const PamFeedbackFormPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const PamFeedbackFormPage(),
+                  ),
                 );
                 _refresh();
               },
@@ -124,7 +102,10 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
                 ),
                 TextButton(
                   onPressed: _refresh,
-                  child: const Text('Perbarui Data', style: TextStyle(fontSize: 11)),
+                  child: const Text(
+                    'Perbarui Data',
+                    style: TextStyle(fontSize: 11),
+                  ),
                 ),
               ],
             ),
@@ -137,12 +118,6 @@ class _PamFeedbackScreenState extends State<PamFeedbackScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _isSyncing
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: const LinearProgressIndicator(),
-            )
-          : null,
     );
   }
 }
