@@ -428,10 +428,10 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.92,
       ),
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
+       padding: EdgeInsets.only(
+         left: AppSpacing.md,
+         right: AppSpacing.md,
+         top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: const BoxDecoration(
@@ -528,7 +528,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+             const SizedBox(height: AppSpacing.lg),
 
             SegmentedButton<bool>(
               segments: const [
@@ -555,7 +555,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   )),
               const Text('Biaya layanan COD Rp5.000 termasuk dalam total. Batas temu 3 hari sejak checkout.', style: TextStyle(fontSize: 10, color: AppColors.secondary)),
             ],
-            const SizedBox(height: 14),
+             const SizedBox(height: AppSpacing.md),
 
             // 1. SECTION: Alamat Pengiriman (FR-48)
             if (!_isCod) const Text(
@@ -642,7 +642,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
+             const SizedBox(height: AppSpacing.lg),
 
             // 2. SECTION: Opsi Kurir Logistik (FR-49)
             if (!_isCod) const Text(
@@ -711,7 +711,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ),
               );
             }),
-            const SizedBox(height: 12),
+             const SizedBox(height: AppSpacing.md),
 
             // Voucher Input Field
             Row(
@@ -773,7 +773,7 @@ final activeVouchers = HiveService.getClaimedVouchers(
                 ],
               );
             }(),
-            const SizedBox(height: 16),
+             const SizedBox(height: AppSpacing.lg),
 
             // Payment Summary Box
             Container(

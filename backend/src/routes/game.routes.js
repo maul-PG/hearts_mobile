@@ -200,4 +200,18 @@ router.post('/claim-reward', requireAuth, validateBody(claimRewardSchema), async
   }
 });
 
+router.post('/style-reward', requireAuth, async (req, res) => {
+  try {
+    const todayWib = getTodayWib();
+    const existing = await prisma.gameReward.findFirst({ where: { userId: req.user.id, claimedDayWib: todayWib } });
+    if (existing) return sendSuccess(res, { reward: { id: existing.id, voucherCode: existing.voucherCode, discountAmount: Number(existing.discountAmount), claimedDayWib: existing.claimedDayWib, score: existing.score, rarityTier: 'STYLE' } });
+    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const reward = await prisma.gameReward.create({ data: { userId: req.user.id, score: Number(req.body.score) || 0, voucherCode: `STYLE-10K-${suffix}`, discountAmount: 10000, isClaimed: false, claimedDayWib: todayWib } });
+    return sendSuccess(res, { reward: { id: reward.id, voucherCode: reward.voucherCode, discountAmount: Number(reward.discountAmount), claimedDayWib: reward.claimedDayWib, score: reward.score, rarityTier: 'STYLE' } }, 201);
+  } catch (error) {
+    console.error('POST /game/style-reward error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyimpan reward Style Studio.');
+  }
+});
+
 module.exports = router;

@@ -226,6 +226,78 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> with SingleTickerProvider
     );
   }
 
+  void _showCodSpotList(List<Map<String, dynamic>> spots) {
+    final sorted = [...spots]..sort((a, b) {
+      final aDistance = LocationService.calculateDistanceKm(
+        _userPosition.latitude,
+        _userPosition.longitude,
+        (a['latitude'] as num).toDouble(),
+        (a['longitude'] as num).toDouble(),
+      );
+      final bDistance = LocationService.calculateDistanceKm(
+        _userPosition.latitude,
+        _userPosition.longitude,
+        (b['latitude'] as num).toDouble(),
+        (b['longitude'] as num).toDouble(),
+      );
+      return aDistance.compareTo(bDistance);
+    });
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.72,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Text('Daftar Safe COD Spot', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: Text('Lokasi diurutkan dari yang paling dekat dengan posisi Anda.', style: TextStyle(fontSize: 12, color: AppColors.secondary)),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  itemCount: sorted.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, index) {
+                    final spot = sorted[index];
+                    final distance = LocationService.calculateDistanceKm(
+                      _userPosition.latitude,
+                      _userPosition.longitude,
+                      (spot['latitude'] as num).toDouble(),
+                      (spot['longitude'] as num).toDouble(),
+                    );
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      tileColor: AppColors.surface,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md), side: const BorderSide(color: AppColors.border)),
+                      leading: const Icon(Icons.shield_rounded, color: AppColors.statusSuccess),
+                      title: Text(spot['name']?.toString() ?? '-', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      subtitle: Text('${spot['city'] ?? ''}\n${spot['address'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                      trailing: Text('${distance.toStringAsFixed(1)} km', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showCodSpotSheet(spot, distance);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogProvider>();
@@ -483,6 +555,19 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> with SingleTickerProvider
             child: _isLoadingLocation
                 ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.neutral))
                 : const Icon(Icons.my_location_rounded, size: 18),
+          ),
+        ),
+
+        Positioned(
+          bottom: 78,
+          right: 16,
+          child: FloatingActionButton.small(
+            heroTag: 'safe_cod_list',
+            backgroundColor: AppColors.neutral,
+            foregroundColor: AppColors.primary,
+            tooltip: 'Daftar Safe COD Spot',
+            onPressed: () => _showCodSpotList(geoCodSpots),
+            child: const Icon(Icons.list_alt_rounded, size: 18),
           ),
         ),
 

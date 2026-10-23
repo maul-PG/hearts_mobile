@@ -748,7 +748,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.88,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
       decoration: const BoxDecoration(
         color: AppColors.neutral,
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
@@ -804,7 +804,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
 
     return ListView.separated(
       itemCount: orders.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
+       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         final order = orders[index];
         final String orderId = order['id'] ?? '';
@@ -844,7 +844,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         }
 
         return Container(
-          padding: const EdgeInsets.all(12),
+           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.md),

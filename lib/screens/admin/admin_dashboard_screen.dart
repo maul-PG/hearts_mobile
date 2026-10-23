@@ -112,7 +112,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   Widget _buildSafeCodTab() => RefreshIndicator(
         onRefresh: _loadSafeCodSpots,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+       child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
           Align(alignment: Alignment.centerRight, child: IconButton(tooltip: 'Tambah Safe COD Spot', onPressed: _addSafeCodSpot, icon: const Icon(Icons.add_location_alt_outlined))),
           for (final spot in _safeCodSpots)
             Card(
@@ -167,7 +167,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final held = admin.escrowOrders.fold<double>(0, (sum, order) => sum + ((order['netPaidIdr'] as num?)?.toDouble() ?? 0));
     return RefreshIndicator(
       onRefresh: admin.loadEscrow,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
+       child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
         Row(children: [
           Expanded(child: Text('Dana tertahan: ${CurrencyConverter.format(held)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
           IconButton(tooltip: 'Ekspor CSV', onPressed: () async {

@@ -60,6 +60,7 @@ class ApiConstants {
   static const String aiVisualSearch = '/api/ai/visual-search';
   static const String gameStart = '/api/game/start';
   static const String gameClaim = '/api/game/claim-reward';
+  static const String styleReward = '/api/game/style-reward';
   static const String gameStatus = '/api/game/status';
   static const String utilsMeta = '/api/utils/meta';
   static const String pamFeedback = '/api/pam-feedback';

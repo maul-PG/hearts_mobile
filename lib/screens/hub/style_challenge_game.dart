@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/services/hive_service.dart';
+import '../../core/constants/api_constants.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +67,11 @@ class _StyleChallengeGameState extends State<StyleChallengeGame> {
     });
     final userId = context.read<AuthProvider>().currentUserId;
     if (userId != null) {
-      await HiveService.saveClaimedVoucher(userId, {'voucherCode': 'STYLE-${DateTime.now().millisecondsSinceEpoch}', 'discountAmount': 10000, 'isClaimed': false, 'rarityTier': 'STYLE', 'badge': 'Style Studio'});
+      final response = await ApiService.post(ApiConstants.styleReward, body: {'score': _score}) as Map<String, dynamic>?;
+      final reward = response?['reward'];
+      if (reward is Map) {
+        await HiveService.saveClaimedVoucher(userId, {...Map<String, dynamic>.from(reward), 'badge': 'Style Studio'});
+      }
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Skor bertambah. Voucher dan item kosmetik dibuka.')));
