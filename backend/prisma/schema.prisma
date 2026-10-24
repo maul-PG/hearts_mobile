@@ -32,7 +32,6 @@ model User {
   vacationMessage    String?             @map("vacation_message")
   role               String              @default("USER") @db.VarChar(10) // USER | ADMIN
   buyerRiskFlag      Boolean             @default(false) @map("buyer_risk_flag")
-  deviceToken        String?             @unique @map("device_token") @db.VarChar(255)
   createdAt          DateTime            @default(now()) @map("created_at")
 
   sessions           UserSession[]

@@ -25,10 +25,6 @@ const withdrawSchema = z.object({
   accountHolderName: z.string().min(1, 'Nama pemilik rekening wajib diisi'),
 });
 
-const deviceTokenSchema = z.object({
-  token: z.string().trim().min(10, 'Token perangkat tidak valid').max(255),
-});
-
 // 4. GET /api/users/me
 router.get('/:id/public-profile', requireAuth, async (req, res) => {
   try {
@@ -63,39 +59,6 @@ router.patch('/notifications/:id/read', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('PATCH /users/notifications/:id/read error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memperbarui notifikasi.');
-  }
-});
-
-router.post('/device-token', requireAuth, validateBody(deviceTokenSchema), async (req, res) => {
-  try {
-    const { token } = req.body;
-    await prisma.$transaction([
-      prisma.user.updateMany({
-        where: { deviceToken: token, NOT: { id: req.user.id } },
-        data: { deviceToken: null },
-      }),
-      prisma.user.update({
-        where: { id: req.user.id },
-        data: { deviceToken: token },
-      }),
-    ]);
-    return sendSuccess(res, { registered: true });
-  } catch (error) {
-    console.error('POST /users/device-token error:', error);
-    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyimpan token perangkat.');
-  }
-});
-
-router.delete('/device-token', requireAuth, async (req, res) => {
-  try {
-    await prisma.user.updateMany({
-      where: { id: req.user.id, deviceToken: { not: null } },
-      data: { deviceToken: null },
-    });
-    return sendSuccess(res, { registered: false });
-  } catch (error) {
-    console.error('DELETE /users/device-token error:', error);
-    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menghapus token perangkat.');
   }
 });
 
