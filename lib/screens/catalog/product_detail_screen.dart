@@ -16,6 +16,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../widgets/countdown_text.dart';
 import '../chat/chat_screen.dart';
+import '../profile/public_profile_screen.dart';
 import 'auction_detail_screen.dart';
 import 'checkout_sheet.dart';
 
@@ -564,7 +565,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       const SizedBox(height: 14),
                       const Divider(height: 1, color: AppColors.border),
                       const SizedBox(height: 12),
-                      Row(
+                                     InkWell(
+                                       onTap: seller?['id'] == null
+                                           ? null
+                                           : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: seller!['id'].toString()))),
+                                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           _buildSubCurrency('IDR', CurrencyConverter.format(priceIdr, currency: 'IDR', fxRates: fxRates)),
@@ -572,7 +577,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           _buildSubCurrency('GBP', CurrencyConverter.format(priceIdr, currency: 'GBP', fxRates: fxRates)),
                           _buildSubCurrency('EUR', CurrencyConverter.format(priceIdr, currency: 'EUR', fxRates: fxRates)),
                         ],
-                      ),
+                                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -1109,7 +1114,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                               child: Icon(Icons.person, size: 12, color: AppColors.neutral),
                                             ),
                                             const SizedBox(width: 6),
-                                            Text('@$reviewerName', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                             InkWell(
+                                               onTap: reviewer?['id'] == null
+                                                   ? null
+                                                   : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: reviewer!['id'].toString()))),
+                                               child: Text('@$reviewerName', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                             ),
                                           ],
                                         ),
                                         Row(

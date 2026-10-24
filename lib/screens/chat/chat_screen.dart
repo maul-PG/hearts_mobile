@@ -353,39 +353,47 @@ class _ChatScreenState extends State<ChatScreen> {
       backgroundColor: AppColors.neutral,
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: AppColors.surface,
-              backgroundImage: otherAvatar != null && otherAvatar.isNotEmpty
-                  ? CachedNetworkImageProvider(ApiConstants.resolveImageUrl(otherAvatar))
-                  : null,
-              child: otherAvatar == null || otherAvatar.isEmpty
-                  ? Text(
-                      otherUsername.isNotEmpty ? otherUsername[0].toUpperCase() : 'U',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '@$otherUsername',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const Text(
-                    'Online • Hearts C2C Chat',
-                    style: TextStyle(fontSize: 10, color: AppColors.statusSuccess),
-                  ),
-                ],
+        title: InkWell(
+          onTap: () {
+            final otherUserId = otherUser?['id']?.toString();
+            if (otherUserId != null) {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: otherUserId)));
+            }
+          },
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AppColors.surface,
+                backgroundImage: otherAvatar != null && otherAvatar.isNotEmpty
+                    ? CachedNetworkImageProvider(ApiConstants.resolveImageUrl(otherAvatar))
+                    : null,
+                child: otherAvatar == null || otherAvatar.isEmpty
+                    ? Text(
+                        otherUsername.isNotEmpty ? otherUsername[0].toUpperCase() : 'U',
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary),
+                      )
+                    : null,
               ),
-            ),
-          ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '@$otherUsername',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const Text(
+                      'Online • Hearts C2C Chat',
+                      style: TextStyle(fontSize: 10, color: AppColors.statusSuccess),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: Column(

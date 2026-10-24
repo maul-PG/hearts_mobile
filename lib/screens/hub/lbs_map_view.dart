@@ -445,6 +445,12 @@ class _Subtab1LbsMapState extends State<Subtab1LbsMap> with SingleTickerProvider
                     height: 44,
                     child: GestureDetector(
                       onTap: () => _showProductMarkerSheet(p, dist),
+                      onLongPress: () {
+                        final sellerId = p['sellerId']?.toString();
+                        if (sellerId != null) {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: sellerId)));
+                        }
+                      },
                       child: Container(
                         decoration: BoxDecoration(
                           color: AppColors.tertiary,
