@@ -553,7 +553,10 @@ router.post('/:id/cod/report-no-show', requireAuth, async (req, res) => {
     if (order.sellerId !== req.user.id || order.fulfillmentMethod !== 'COD' || !['PAID_IN_ESCROW', 'COD_PAID'].includes(order.status)) {
       throw new ApiError(409, 'INVALID_NO_SHOW_REPORT', 'Laporan tidak dapat diajukan untuk pesanan ini.');
     }
-    const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'DISPUTED', buyerNoShow: true, disputeReason: 'Seller melaporkan buyer tidak hadir di Safe COD Spot.', disputedAt: new Date() } });
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: order.buyerId }, data: { buyerRiskFlag: true } });
+      return tx.order.update({ where: { id: order.id }, data: { status: 'DISPUTED', buyerNoShow: true, disputeReason: 'Seller melaporkan buyer tidak hadir di Safe COD Spot.', disputedAt: new Date() } });
+    });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, buyerNoShow: true }, message: 'Laporan diteruskan ke admin. Dana tetap ditahan hingga ditinjau.' });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);

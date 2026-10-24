@@ -21,6 +21,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _auctionFilter = 'ALL';
+  String _escrowType = 'ALL';
 
   @override
   void initState() {
@@ -166,7 +167,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final admin = context.watch<AdminProvider>();
     final held = admin.escrowOrders.fold<double>(0, (sum, order) => sum + ((order['netPaidIdr'] as num?)?.toDouble() ?? 0));
     return RefreshIndicator(
-      onRefresh: admin.loadEscrow,
+      onRefresh: () => admin.loadEscrow(type: _escrowType),
        child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
         Row(children: [
           Expanded(child: Text('Dana tertahan: ${CurrencyConverter.format(held)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
@@ -177,7 +178,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           }, icon: const Icon(Icons.download_outlined)),
         ]),
         const SizedBox(height: 8),
-        Wrap(spacing: 6, children: ['ALL', 'DELIVERY', 'COD'].map((type) => ChoiceChip(label: Text(type), selected: false, onSelected: (_) => admin.loadEscrow(type: type))).toList()),
+        Wrap(spacing: 6, children: ['ALL', 'DELIVERY', 'COD'].map((type) => ChoiceChip(label: Text(type), selected: _escrowType == type, onSelected: (_) {
+          setState(() => _escrowType = type);
+          admin.loadEscrow(type: type);
+        })).toList()),
         const SizedBox(height: 10),
         for (final order in admin.escrowOrders)
           ListTile(
@@ -635,6 +639,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final role = user['role']?.toString() ?? 'USER';
     final isKyc = user['isKycVerified'] == true;
     final isBlacklisted = user['isAuctionBlacklisted'] == true;
+    final hasBuyerRisk = user['buyerRiskFlag'] == true;
     final defaultCount = (user['auctionDefaultCount'] as num?)?.toInt() ?? 0;
 
     return Container(
@@ -668,7 +673,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (isBlacklisted) ...[
+                    if (isBlacklisted || hasBuyerRisk) ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -680,7 +685,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: const Text(
-                          'BLACKLIST',
+                          hasBuyerRisk && !isBlacklisted ? 'COD RISK' : 'BLACKLIST',
                           style: TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w800,

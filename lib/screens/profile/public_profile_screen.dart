@@ -48,6 +48,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ])),
                 if (profile['isKycVerified'] == true) const Icon(Icons.verified, color: Colors.blue),
                 if (profile['isAuctionBlacklisted'] == true) const Tooltip(message: 'Akun memiliki peringatan transaksi', child: Icon(Icons.favorite, color: Colors.red)),
+                if (profile['buyerRiskFlag'] == true) const Tooltip(message: 'Buyer memiliki riwayat laporan tidak hadir COD', child: Icon(Icons.warning_amber_rounded, color: Colors.orange)),
               ]),
               if (profile['bio'] != null && profile['bio'].toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 16), child: Text(profile['bio'].toString())),
               const SizedBox(height: 18),

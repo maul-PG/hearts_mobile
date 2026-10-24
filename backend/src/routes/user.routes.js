@@ -29,7 +29,7 @@ router.get('/:id/public-profile', requireAuth, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.params.id },
-      select: { id: true, fullName: true, username: true, avatarUrl: true, bio: true, isKycVerified: true, isAuctionBlacklisted: true, createdAt: true, addresses: { where: { isPrimary: true }, select: { regencyName: true, provinceName: true }, take: 1 }, _count: { select: { products: true, ordersSold: true, reviewsReceived: true } }, reviewsReceived: { take: 20, orderBy: { createdAt: 'desc' }, select: { rating: true, comment: true, createdAt: true, reviewer: { select: { username: true, avatarUrl: true } } } } },
+      select: { id: true, fullName: true, username: true, avatarUrl: true, bio: true, isKycVerified: true, isAuctionBlacklisted: true, buyerRiskFlag: true, createdAt: true, addresses: { where: { isPrimary: true }, select: { regencyName: true, provinceName: true }, take: 1 }, _count: { select: { products: true, ordersSold: true, reviewsReceived: true } }, reviewsReceived: { take: 20, orderBy: { createdAt: 'desc' }, select: { rating: true, comment: true, createdAt: true, reviewer: { select: { username: true, avatarUrl: true } } } } },
     });
     if (!user) return sendError(res, 404, 'USER_NOT_FOUND', 'Profil tidak ditemukan.');
     const aggregate = await prisma.review.aggregate({ where: { sellerId: user.id }, _avg: { rating: true } });

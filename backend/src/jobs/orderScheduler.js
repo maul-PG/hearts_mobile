@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { createNotification } = require('../utils/notification.util');
 
 const ORDER_SWEEP_MS = 60 * 1000;
 let timer = null;
@@ -24,6 +25,8 @@ async function refundExpiredOrder(order) {
         description: `Auto-refund timeout order #${order.id.slice(0, 8)}`,
       },
     });
+    await createNotification(tx, { userId: order.buyerId, title: 'Dana dikembalikan otomatis', body: `Order ${order.id.slice(0, 8)} melewati batas waktu dan dana dikembalikan.`, metadata: { orderId: order.id } });
+    await createNotification(tx, { userId: order.sellerId, title: 'Order timeout', body: `Order ${order.id.slice(0, 8)} dibatalkan karena melewati batas waktu.`, metadata: { orderId: order.id } });
     await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
     const conversation = await tx.chatConversation.findUnique({
       where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } },
@@ -57,6 +60,8 @@ async function releaseDeliveredOrder(order) {
         description: `Auto-release setelah bukti penerimaan #${order.id.slice(0, 8)}`,
       },
     });
+    await createNotification(tx, { userId: order.buyerId, title: 'Escrow otomatis selesai', body: `Dana order ${order.id.slice(0, 8)} dicairkan setelah 48 jam.`, metadata: { orderId: order.id } });
+    await createNotification(tx, { userId: order.sellerId, title: 'Dana penjualan cair', body: `Dana order ${order.id.slice(0, 8)} masuk ke saldo seller.`, metadata: { orderId: order.id } });
     await tx.product.update({ where: { id: order.productId }, data: { status: 'SOLD' } });
     return true;
   });

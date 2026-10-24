@@ -10,6 +10,7 @@ const {
   forceCloseAuction,
   syncAuctionStates,
 } = require('../services/auction.service');
+const { createNotification } = require('../utils/notification.util');
 
 const router = express.Router();
 
@@ -142,6 +143,8 @@ router.post('/orders/:id/resolve', async (req, res) => {
         await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Admin refund sengketa #${order.id.slice(0, 8)}` } });
         await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', disputeResolution: resolution } });
         await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+        await createNotification(tx, { userId: order.buyerId, title: 'Dispute selesai: refund', body: 'Dana dispute dikembalikan ke saldo buyer.', metadata: { orderId: order.id } });
+        await createNotification(tx, { userId: order.sellerId, title: 'Dispute selesai', body: 'Admin memutuskan refund buyer untuk order ini.', metadata: { orderId: order.id } });
         return { status: 'CANCELLED' };
       }
       const held = Number(order.netPaidIdr);
@@ -155,6 +158,8 @@ router.post('/orders/:id/resolve', async (req, res) => {
       if (buyerRefund > 0) await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: buyerRefund, balanceAfter: buyerBalance, description: `Sisa refund no-show COD #${order.id.slice(0, 8)}` } });
       await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', disputeResolution: `NO_SHOW_COMPENSATION:${compensation}` } });
       await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+      await createNotification(tx, { userId: order.sellerId, title: 'Kompensasi dispute cair', body: `Kompensasi ${compensation.toLocaleString('id-ID')} masuk ke saldo seller.`, metadata: { orderId: order.id } });
+      await createNotification(tx, { userId: order.buyerId, title: 'Dispute selesai', body: `Sisa dana ${buyerRefund.toLocaleString('id-ID')} dikembalikan ke saldo buyer.`, metadata: { orderId: order.id } });
       return { status: 'CANCELLED', compensationIdr: compensation, refundedIdr: buyerRefund };
     });
     return sendSuccess(res, { orderId: order.id, resolution, ...settled });
@@ -469,6 +474,7 @@ router.get('/users', async (req, res) => {
         auctionDefaultCount: true,
         auctionBlacklistedAt: true,
         auctionBlacklistReason: true,
+        buyerRiskFlag: true,
         createdAt: true,
       },
     });
