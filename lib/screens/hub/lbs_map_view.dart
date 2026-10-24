@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/catalog_provider.dart';
 import '../catalog/product_detail_screen.dart';
+import '../profile/public_profile_screen.dart';
 
 class Subtab1LbsMap extends StatefulWidget {
   const Subtab1LbsMap({super.key});

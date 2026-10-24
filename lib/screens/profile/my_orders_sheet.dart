@@ -622,17 +622,22 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
   }
 
   Future<void> _scanCodQr(Map<String, dynamic> order) async {
-    final controller = TextEditingController();
-    final token = await showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Pindai QR pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        const Text('Demo: masukkan token dari QR seller. Token sekali pakai, berlaku 5 menit.', style: TextStyle(fontSize: 11)),
-        TextField(controller: controller, decoration: const InputDecoration(labelText: 'Token QR'), autocorrect: false),
-        ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Verifikasi pembayaran')),
-      ]),
-    )));
-    if (token == null || !mounted) return;
+    final scanned = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _CodQrScannerScreen()));
+    if (!mounted) return;
+    var token = scanned;
+    if (token == null || token.isEmpty) {
+      final controller = TextEditingController();
+      token = await showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Pindai QR pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const Text('Kamera tidak tersedia? Masukkan token dari QR seller secara manual. Token sekali pakai, berlaku 5 menit.', style: TextStyle(fontSize: 11)),
+          TextField(controller: controller, decoration: const InputDecoration(labelText: 'Token QR'), autocorrect: false),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Verifikasi pembayaran')),
+        ]),
+      )));
+    }
+    if (token == null || token.isEmpty || !mounted) return;
     try {
       await context.read<WalletOrderProvider>().scanCodPayment(order['id'].toString(), token);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dana hold ditandai dibayar. Seller dapat menyerahkan barang.')));
@@ -661,17 +666,6 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
       await context.read<WalletOrderProvider>().uploadDeliveredProof(order['id'].toString(), file);
       await NotificationService.showInstantNotification(title: 'Bukti penerimaan tersimpan', body: 'Dana tetap di escrow selama masa komplain 48 jam.');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti penerimaan tersimpan. Masa komplain 48 jam dimulai.')));
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
-    }
-  }
-
-  Future<void> _scanCodToken(Map<String, dynamic> order) async {
-    final token = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _CodQrScannerScreen()));
-    if (token == null || token.isEmpty || !mounted) return;
-    try {
-      await context.read<WalletOrderProvider>().scanCodPayment(order['id'].toString(), token);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dana hold ditandai dibayar untuk COD.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }

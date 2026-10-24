@@ -684,9 +684,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                           color: AppColors.error.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
-                        child: const Text(
+                        child: Text(
                           hasBuyerRisk && !isBlacklisted ? 'COD RISK' : 'BLACKLIST',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w800,
                             color: AppColors.error,

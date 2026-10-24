@@ -565,19 +565,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       const SizedBox(height: 14),
                       const Divider(height: 1, color: AppColors.border),
                       const SizedBox(height: 12),
-                                     InkWell(
-                                       onTap: seller?['id'] == null
-                                           ? null
-                                           : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: seller!['id'].toString()))),
-                                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _buildSubCurrency('IDR', CurrencyConverter.format(priceIdr, currency: 'IDR', fxRates: fxRates)),
-                          _buildSubCurrency('USD', CurrencyConverter.format(priceIdr, currency: 'USD', fxRates: fxRates)),
-                          _buildSubCurrency('GBP', CurrencyConverter.format(priceIdr, currency: 'GBP', fxRates: fxRates)),
-                          _buildSubCurrency('EUR', CurrencyConverter.format(priceIdr, currency: 'EUR', fxRates: fxRates)),
-                        ],
-                                       ),
+                      InkWell(
+                        onTap: seller?['id'] == null
+                            ? null
+                            : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: seller!['id'].toString()))),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _buildSubCurrency('IDR', CurrencyConverter.format(priceIdr, currency: 'IDR', fxRates: fxRates)),
+                            _buildSubCurrency('USD', CurrencyConverter.format(priceIdr, currency: 'USD', fxRates: fxRates)),
+                            _buildSubCurrency('GBP', CurrencyConverter.format(priceIdr, currency: 'GBP', fxRates: fxRates)),
+                            _buildSubCurrency('EUR', CurrencyConverter.format(priceIdr, currency: 'EUR', fxRates: fxRates)),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 20),

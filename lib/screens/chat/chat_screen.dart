@@ -11,6 +11,7 @@ import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../catalog/checkout_sheet.dart';
 import '../catalog/product_detail_screen.dart';
+import '../profile/public_profile_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final Map<String, dynamic> conversation;
