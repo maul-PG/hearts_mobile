@@ -42,6 +42,7 @@ class NotificationService {
     required String body,
     int id = 0,
     String category = 'transaksi',
+    bool addToInbox = true,
   }) async {
     const AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
@@ -59,7 +60,9 @@ class NotificationService {
     );
 
     await _notificationsPlugin.show(id, title, body, platformDetails);
-    await onNotification?.call(title, body, category);
+    if (addToInbox) {
+      await onNotification?.call(title, body, category);
+    }
   }
 
   static Future<void> scheduleDropNotification({

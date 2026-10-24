@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/services/hive_service.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
+import '../core/services/notification_service.dart';
 
 class NotificationItem {
   final String id;
@@ -41,8 +44,11 @@ class NotificationItem {
       title: map['title']?.toString() ?? '',
       body: map['body']?.toString() ?? '',
       category: map['category']?.toString() ?? 'transaksi',
-      timestamp: map['timestamp'] != null
-          ? DateTime.tryParse(map['timestamp'].toString()) ?? DateTime.now()
+      timestamp: map['timestamp'] != null || map['createdAt'] != null
+          ? DateTime.tryParse(
+                  (map['timestamp'] ?? map['createdAt']).toString(),
+                ) ??
+                DateTime.now()
           : DateTime.now(),
       isRead: map['isRead'] == true,
       metadata: map['metadata'] != null
@@ -55,6 +61,9 @@ class NotificationItem {
 class NotificationProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
   String? _currentUserId;
+  Timer? _pollTimer;
+  final Set<String> _knownIds = {};
+  bool _hasSynced = false;
 
   List<NotificationItem> get notifications => List.unmodifiable(_notifications);
 
@@ -87,7 +96,16 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Load notifications for a specific user
   void loadForUser(String? userId) {
+    _knownIds.clear();
+    _hasSynced = false;
     _loadNotifications(userId);
+    _pollTimer?.cancel();
+    if (userId != null) {
+      _pollTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => syncFromServer(),
+      );
+    }
   }
 
   void _loadNotifications(String? userId) {
@@ -113,6 +131,10 @@ class NotificationProvider extends ChangeNotifier {
 
   void clearForUser(String userId) {
     if (_currentUserId != userId) return;
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _knownIds.clear();
+    _hasSynced = false;
     _currentUserId = null;
     _notifications = [];
     notifyListeners();
@@ -216,6 +238,10 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   void clearActiveUser() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _knownIds.clear();
+    _hasSynced = false;
     _currentUserId = null;
     _notifications = [];
     notifyListeners();
@@ -280,14 +306,44 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> syncFromServer() async {
+    if (_currentUserId == null) return;
     try {
       final payload = await ApiService.get(ApiConstants.userNotifications) as Map<String, dynamic>?;
       final list = payload?['notifications'];
       if (list is! List) return;
-      _notifications = list.map((item) => NotificationItem.fromMap(Map<String, dynamic>.from(item as Map))).toList();
+      final items = list
+          .map((item) => NotificationItem.fromMap(Map<String, dynamic>.from(item as Map)))
+          .toList();
+      final freshUnread = items
+          .where((item) => !item.isRead && !_knownIds.contains(item.id))
+          .toList();
+
+      _notifications = items;
+      for (final item in items) {
+        _knownIds.add(item.id);
+      }
       await _persist();
       notifyListeners();
+
+      if (_hasSynced) {
+        for (final item in freshUnread.take(3).toList().reversed) {
+          await NotificationService.showInstantNotification(
+            id: item.id.hashCode & 0x7fffffff,
+            title: item.title,
+            body: item.body,
+            category: item.category,
+            addToInbox: false,
+          );
+        }
+      }
+      _hasSynced = true;
     } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _persist() async {
