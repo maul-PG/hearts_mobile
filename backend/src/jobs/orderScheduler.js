@@ -5,6 +5,45 @@ const ORDER_SWEEP_MS = 60 * 1000;
 let timer = null;
 let running = false;
 
+const TRACKING_STAGES = [
+  { status: 'IN_TRANSIT', afterMs: 6 * 60 * 60 * 1000, location: 'Transit hub regional' },
+  { status: 'OUT_FOR_DELIVERY', afterMs: 24 * 60 * 60 * 1000, location: 'Kota tujuan' },
+];
+
+async function advanceTrackingEvents(order, now) {
+  if (!order.shippedAt) return;
+  const shippedAt = new Date(order.shippedAt);
+  const events = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+  const existing = new Set(events.map((event) => event?.status));
+  const due = TRACKING_STAGES.filter(
+    (stage) => !existing.has(stage.status) && now.getTime() >= shippedAt.getTime() + stage.afterMs,
+  );
+  if (due.length === 0) return;
+
+  const nextEvents = [
+    ...events,
+    ...due.map((stage) => ({
+      status: stage.status,
+      location: stage.location,
+      occurredAt: new Date(shippedAt.getTime() + stage.afterMs).toISOString(),
+    })),
+  ];
+  const updated = await prisma.order.updateMany({
+    where: { id: order.id, status: 'SHIPPED' },
+    data: { trackingEvents: nextEvents },
+  });
+  if (updated.count !== 1) return;
+
+  if (due.some((stage) => stage.status === 'OUT_FOR_DELIVERY')) {
+    await createNotification(prisma, {
+      userId: order.buyerId,
+      title: 'Paket sedang diantar',
+      body: `Order #${order.id.slice(0, 8)} keluar dari hub dan menuju alamat tujuan.`,
+      metadata: { orderId: order.id },
+    });
+  }
+}
+
 async function refundExpiredOrder(order) {
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.order.updateMany({
@@ -87,6 +126,12 @@ async function sweepOrders(now = new Date()) {
       where: { status: 'DELIVERED_PENDING_CONFIRMATION', deliveredAt: { lte: autoReleaseBefore } },
     });
     for (const order of delivered) await releaseDeliveredOrder(order);
+
+    const shipped = await prisma.order.findMany({
+      where: { status: 'SHIPPED', fulfillmentMethod: 'DELIVERY', shippedAt: { not: null } },
+      take: 200,
+    });
+    for (const order of shipped) await advanceTrackingEvents(order, now);
   } catch (error) {
     console.error('Order scheduler sweep error:', error);
   } finally {

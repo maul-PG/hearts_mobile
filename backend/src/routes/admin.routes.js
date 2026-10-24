@@ -11,6 +11,7 @@ const {
   syncAuctionStates,
 } = require('../services/auction.service');
 const { createNotification } = require('../utils/notification.util');
+const { RISK_WINDOW_DAYS, riskWindowStart } = require('../utils/buyerRisk.util');
 
 const router = express.Router();
 
@@ -51,7 +52,16 @@ const updateUserSchema = z.object({
   isKycVerified: z.boolean().optional(),
   isAuctionBlacklisted: z.boolean().optional(),
   auctionBlacklistReason: z.string().max(255).optional().nullable(),
+  buyerRiskFlag: z.boolean().optional(),
 });
+
+const openingHoursSchema = z.string().max(150).refine((value) => {
+  const match = value.match(/(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})/);
+  if (!match) return false;
+  const [startHour, startMinute, endHour, endMinute] = match.slice(1).map(Number);
+  if (startHour > 23 || startMinute > 59 || endHour > 23 || endMinute > 59) return false;
+  return endHour * 60 + endMinute > startHour * 60 + startMinute;
+}, 'Format jam harus HH:MM-HH:MM dan jam selesai lebih lambat dari jam mulai');
 
 const safeCodSpotSchema = z.object({
   name: z.string().trim().min(3).max(150),
@@ -60,7 +70,7 @@ const safeCodSpotSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   city: z.string().trim().min(2).max(100),
-  openingHours: z.string().max(150).optional(),
+  openingHours: openingHoursSchema.optional(),
   notes: z.string().max(255).optional(),
 });
 const resolveOrderSchema = z.object({ resolution: z.enum(['REFUND_BUYER', 'RELEASE_SELLER']), compensationIdr: z.number().min(0).optional().default(0) });
@@ -77,7 +87,13 @@ router.get('/safe-cod-spots', async (_req, res) => {
 
 router.post('/safe-cod-spots', validateBody(safeCodSpotSchema), async (req, res) => {
   try {
-    const spot = await prisma.safeCodSpot.create({ data: req.body });
+    const spot = await prisma.$transaction(async (tx) => {
+      const created = await tx.safeCodSpot.create({ data: req.body });
+      await tx.safeCodSpotAudit.create({
+        data: { spotId: created.id, actorId: req.user.id, action: 'CREATE', changes: { after: req.body } },
+      });
+      return created;
+    });
     return sendSuccess(res, { spot }, 201);
   } catch (error) {
     console.error('POST /admin/safe-cod-spots error:', error);
@@ -85,9 +101,42 @@ router.post('/safe-cod-spots', validateBody(safeCodSpotSchema), async (req, res)
   }
 });
 
+router.get('/safe-cod-spots/:id/audits', async (req, res) => {
+  try {
+    const audits = await prisma.safeCodSpotAudit.findMany({
+      where: { spotId: req.params.id },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: { actor: { select: { username: true, fullName: true } } },
+    });
+    return sendSuccess(res, { audits });
+  } catch (error) {
+    console.error('GET /admin/safe-cod-spots/:id/audits error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat riwayat lokasi Safe COD.');
+  }
+});
+
 router.patch('/safe-cod-spots/:id', validateBody(safeCodSpotSchema.partial()), async (req, res) => {
   try {
-    const spot = await prisma.safeCodSpot.update({ where: { id: req.params.id }, data: req.body });
+    const existing = await prisma.safeCodSpot.findUnique({ where: { id: req.params.id } });
+    if (!existing) return sendError(res, 404, 'SAFE_COD_SPOT_NOT_FOUND', 'Lokasi Safe COD tidak ditemukan.');
+
+    const spot = await prisma.$transaction(async (tx) => {
+      const updated = await tx.safeCodSpot.update({ where: { id: req.params.id }, data: req.body });
+      const changed = {};
+      for (const key of Object.keys(req.body)) {
+        if (JSON.stringify(existing[key]) !== JSON.stringify(req.body[key])) {
+          changed[key] = { from: existing[key] ?? null, to: req.body[key] ?? null };
+        }
+      }
+      if (Object.keys(changed).length > 0) {
+        const action = Object.keys(req.body).length === 1 && req.body.isActive !== undefined ? 'TOGGLE' : 'UPDATE';
+        await tx.safeCodSpotAudit.create({
+          data: { spotId: updated.id, actorId: req.user.id, action, changes: changed },
+        });
+      }
+      return updated;
+    });
     return sendSuccess(res, { spot });
   } catch (error) {
     if (error.code === 'P2025') return sendError(res, 404, 'SAFE_COD_SPOT_NOT_FOUND', 'Lokasi Safe COD tidak ditemukan.');
@@ -116,13 +165,23 @@ router.get('/escrow', async (req, res) => {
   }
 });
 
-router.get('/escrow.csv', async (_req, res) => {
+router.get('/escrow.csv', async (req, res) => {
   try {
-    const orders = await prisma.order.findMany({ where: { status: { in: ['PAID_IN_ESCROW', 'SHIPPED', 'DISPUTED', 'COD_PAID', 'COD_PROOF_UPLOADED'] } }, orderBy: { createdAt: 'desc' }, include: { product: true, buyer: true, seller: true } });
-    const csv = ['order_id,type,status,buyer,seller,amount_idr,created_at', ...orders.map((o) => [o.id, o.fulfillmentMethod, o.status, o.buyer.username, o.seller.username, Number(o.netPaidIdr), o.createdAt.toISOString()].map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))].join('\n');
+    const where = { status: { in: ['PAID_IN_ESCROW', 'SHIPPED', 'DISPUTED', 'COD_PAID', 'COD_PROOF_UPLOADED'] } };
+    if (req.query.from || req.query.to) {
+      where.createdAt = {};
+      if (req.query.from) where.createdAt.gte = new Date(String(req.query.from));
+      if (req.query.to) where.createdAt.lte = new Date(String(req.query.to));
+    }
+    if (req.query.type === 'COD') where.fulfillmentMethod = 'COD';
+    if (req.query.type === 'DELIVERY') where.fulfillmentMethod = 'DELIVERY';
+    if (req.query.status) where.status = String(req.query.status).toUpperCase();
+
+    const orders = await prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, include: { product: true, buyer: true, seller: true } });
+    const csv = ['order_id,type,status,buyer,seller,amount_idr,discount_idr,shipping_idr,service_fee_idr,net_paid_idr,created_at', ...orders.map((o) => [o.id, o.fulfillmentMethod, o.status, o.buyer.username, o.seller.username, Number(o.amountIdr), Number(o.discountIdr), Number(o.shippingCostIdr), Number(o.serviceFeeIdr), Number(o.netPaidIdr), o.createdAt.toISOString()].map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))].join('\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="hearts-escrow.csv"');
-    return sendSuccess(res, { csv });
+    return res.send(csv);
   } catch (error) {
     console.error('GET /admin/escrow.csv error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal mengekspor escrow.');
@@ -479,8 +538,35 @@ router.get('/users', async (req, res) => {
       },
     });
 
+    const riskRows = users.length === 0
+      ? []
+      : await prisma.order.groupBy({
+          by: ['buyerId'],
+          where: {
+            buyerId: { in: users.map((user) => user.id) },
+            buyerNoShow: true,
+            disputedAt: { gte: riskWindowStart() },
+          },
+          _count: { _all: true },
+          _max: { disputedAt: true },
+        });
+    const riskByUser = new Map(riskRows.map((row) => [row.buyerId, row]));
+
     return sendSuccess(res, {
-      users: users.map((user) => ({ ...user, walletBalance: Number(user.walletBalance) })),
+      users: users.map((user) => {
+        const risk = riskByUser.get(user.id);
+        const noShowCount = risk?._count?._all ?? 0;
+        return {
+          ...user,
+          walletBalance: Number(user.walletBalance),
+          buyerRisk: {
+            windowDays: RISK_WINDOW_DAYS,
+            noShowCount,
+            lastNoShowAt: risk?._max?.disputedAt ?? null,
+            active: noShowCount > 0,
+          },
+        };
+      }),
     });
   } catch (error) {
     console.error('GET /admin/users error:', error);
@@ -491,7 +577,7 @@ router.get('/users', async (req, res) => {
 // PATCH /api/admin/users/:id
 router.patch('/users/:id', validateBody(updateUserSchema), async (req, res) => {
   try {
-    const { role, isKycVerified, isAuctionBlacklisted, auctionBlacklistReason } = req.body;
+    const { role, isKycVerified, isAuctionBlacklisted, auctionBlacklistReason, buyerRiskFlag } = req.body;
 
     if (req.params.id === req.user.id && role === 'USER') {
       return sendError(res, 400, 'CANNOT_DEMOTE_SELF', 'Admin tidak dapat menurunkan role dirinya sendiri.');
@@ -518,6 +604,7 @@ router.patch('/users/:id', validateBody(updateUserSchema), async (req, res) => {
       data: {
         ...(role !== undefined ? { role } : {}),
         ...(isKycVerified !== undefined ? { isKycVerified } : {}),
+        ...(buyerRiskFlag !== undefined ? { buyerRiskFlag } : {}),
         ...blacklistData,
       },
       select: {
@@ -532,6 +619,7 @@ router.patch('/users/:id', validateBody(updateUserSchema), async (req, res) => {
         auctionDefaultCount: true,
         auctionBlacklistedAt: true,
         auctionBlacklistReason: true,
+        buyerRiskFlag: true,
       },
     });
 

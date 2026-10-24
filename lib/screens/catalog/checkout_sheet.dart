@@ -307,8 +307,9 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     final double effectivePrice = widget.agreedPriceIdr != null && widget.agreedPriceIdr! > 0
         ? widget.agreedPriceIdr!
         : originalPrice;
-    final double shippingCost = _selectedCourier.cost;
-    final double netPaidIdr = effectivePrice - _discountIdr + shippingCost + (_isCod ? 5000 : 0);
+    final double shippingCost = _isCod ? 0.0 : _selectedCourier.cost;
+    const double codServiceFee = 5000.0;
+    final double netPaidIdr = effectivePrice - _discountIdr + shippingCost + (_isCod ? codServiceFee : 0);
     final double currentBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final double availableBalance =
         currentBalance + (widget.heldAmountIdr ?? 0.0);
@@ -357,7 +358,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
           voucherCode: voucherCode.isNotEmpty ? voucherCode : null,
           currencyUsed: catalog.selectedCurrency,
           shippingAddressId: _isCod ? null : _selectedAddress!['id'] as String?,
-          courierName: '${_selectedCourier.name} (${_selectedCourier.estimate})',
+          courierName: _isCod ? null : '${_selectedCourier.name} (${_selectedCourier.estimate})',
           shippingCostIdr: shippingCost,
           offerId: widget.offerId,
           fulfillmentMethod: _isCod ? 'COD' : 'DELIVERY',
@@ -418,7 +419,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     final double negotiatedDiscountIdr = (hasAgreedOffer && originalPriceIdr > negotiatedPriceIdr)
         ? (originalPriceIdr - negotiatedPriceIdr)
         : 0.0;
-    final double shippingCost = _selectedCourier.cost;
+    final double shippingCost = _isCod ? 0.0 : _selectedCourier.cost;
     final double netPaidIdr = negotiatedPriceIdr - _discountIdr + shippingCost + (_isCod ? 5000 : 0);
     final double walletBalance = (auth.currentUser?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final double heldAmount = widget.heldAmountIdr ?? 0.0;
@@ -813,27 +814,46 @@ final activeVouchers = HiveService.getClaimedVouchers(
                     ),
                   ],
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text('Ongkos Kirim (${_selectedCourier.name})', style: const TextStyle(fontSize: 12, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          shippingCost == 0 ? 'Gratis (Rp 0)' : CurrencyConverter.format(shippingCost, currency: currency, fxRates: fxRates),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: shippingCost == 0 ? AppColors.statusSuccess : AppColors.primary,
+                  if (_isCod)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text('Biaya Layanan COD (tanpa ongkir)', style: TextStyle(fontSize: 12, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            CurrencyConverter.format(5000, currency: currency, fxRates: fxRates),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text('Ongkos Kirim (${_selectedCourier.name})', style: const TextStyle(fontSize: 12, color: AppColors.secondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            shippingCost == 0 ? 'Gratis (Rp 0)' : CurrencyConverter.format(shippingCost, currency: currency, fxRates: fxRates),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: shippingCost == 0 ? AppColors.statusSuccess : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   if (_discountIdr > 0) ...[
                     const SizedBox(height: 4),
                     Row(

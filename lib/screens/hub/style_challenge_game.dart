@@ -26,6 +26,29 @@ class _StyleChallengeGameState extends State<StyleChallengeGame> {
   int _score = 0;
   int _round = 1;
   bool _claimed = false;
+  bool _submitting = false;
+  bool _dailyExhausted = false;
+  String? _sessionId;
+
+  @override
+  void initState() {
+    super.initState();
+    _startSession();
+  }
+
+  Future<void> _startSession() async {
+    if (_sessionId != null || _dailyExhausted) return;
+    try {
+      final response = await ApiService.post(ApiConstants.gameStart) as Map<String, dynamic>?;
+      final sessionId = response?['gameSessionId']?.toString();
+      if (mounted && sessionId != null) setState(() => _sessionId = sessionId);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'DAILY_TICKET_EXHAUSTED' || e.code == 'DAILY_VOUCHER_LIMIT_REACHED') {
+        setState(() => _dailyExhausted = true);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,31 +77,80 @@ class _StyleChallengeGameState extends State<StyleChallengeGame> {
         for (final item in look.$2)
           ListTile(dense: true, leading: const Icon(Icons.checkroom_outlined), title: Text(item), trailing: const Icon(Icons.check_circle, color: AppColors.statusSuccess)),
         const SizedBox(height: 12),
-        ElevatedButton.icon(onPressed: _submitLook, icon: const Icon(Icons.auto_awesome), label: const Text('Kirim look')),
+        ElevatedButton.icon(
+          onPressed: _submitting ? null : _submitLook,
+          icon: _submitting
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.auto_awesome),
+          label: Text(_submitting ? 'Mengirim...' : 'Kirim look'),
+        ),
         if (_claimed) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Tantangan selesai. Reward kosmetik tersimpan di koleksi game.', textAlign: TextAlign.center)),
+        if (_dailyExhausted) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Tiket harian Style Studio hari ini sudah dipakai. Main lagi besok ya!', textAlign: TextAlign.center)),
       ]),
     );
   }
 
   Future<void> _submitLook() async {
+    if (_submitting) return;
+    final userId = context.read<AuthProvider>().currentUserId;
     setState(() {
       _score += 70 + _random.nextInt(31);
       _claimed = true;
+      _submitting = true;
     });
-    final userId = context.read<AuthProvider>().currentUserId;
-    if (userId != null) {
-      final response = await ApiService.post(ApiConstants.styleReward, body: {'score': _score}) as Map<String, dynamic>?;
+
+    if (userId == null) {
+      if (mounted) setState(() => _submitting = false);
+      return;
+    }
+
+    if (_sessionId == null) await _startSession();
+    if (_sessionId == null) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_dailyExhausted
+              ? 'Tiket harian Style Studio hari ini sudah dipakai. Main lagi besok ya!'
+              : 'Sesi game belum tersedia. Coba lagi sebentar lagi.'),
+        ));
+      }
+      return;
+    }
+
+    try {
+      final response = await ApiService.post(
+        ApiConstants.styleReward,
+        body: {'score': _score, 'gameSessionId': _sessionId},
+      ) as Map<String, dynamic>?;
       final reward = response?['reward'];
       if (reward is Map) {
         await HiveService.saveClaimedVoucher(userId, {...Map<String, dynamic>.from(reward), 'badge': 'Style Studio'});
       }
+      _sessionId = null;
+      if (!mounted) return;
+      setState(() => _dailyExhausted = true);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Skor bertambah. Voucher dan item kosmetik dibuka.')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'INVALID_GAME_DURATION') {
+        _sessionId = null;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Main sebentar lagi sebelum klaim, ya.'),
+        ));
+      } else if (e.code == 'DAILY_TICKET_EXHAUSTED' || e.code == 'DAILY_VOUCHER_LIMIT_REACHED') {
+        setState(() => _dailyExhausted = true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _round++;
+          _look = (_look + 1 + _random.nextInt(_looks.length - 1)) % _looks.length;
+          _claimed = false;
+        });
+      }
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Skor bertambah. Voucher dan item kosmetik dibuka.')));
-    setState(() {
-      _round++;
-      _look = (_look + 1 + _random.nextInt(_looks.length - 1)) % _looks.length;
-      _claimed = false;
-    });
   }
 }

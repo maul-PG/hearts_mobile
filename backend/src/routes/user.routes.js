@@ -7,6 +7,7 @@ const { upload, uploadKyc } = require('../middlewares/upload.middleware');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { verifyKycAi } = require('../config/gemini');
 const { CLOUDINARY_FOLDER, uploadBuffer } = require('../config/cloudinary');
+const { getBuyerRiskSummary } = require('../utils/buyerRisk.util');
 
 const router = express.Router();
 
@@ -24,6 +25,10 @@ const withdrawSchema = z.object({
   accountHolderName: z.string().min(1, 'Nama pemilik rekening wajib diisi'),
 });
 
+const deviceTokenSchema = z.object({
+  token: z.string().trim().min(10, 'Token perangkat tidak valid').max(255),
+});
+
 // 4. GET /api/users/me
 router.get('/:id/public-profile', requireAuth, async (req, res) => {
   try {
@@ -33,7 +38,8 @@ router.get('/:id/public-profile', requireAuth, async (req, res) => {
     });
     if (!user) return sendError(res, 404, 'USER_NOT_FOUND', 'Profil tidak ditemukan.');
     const aggregate = await prisma.review.aggregate({ where: { sellerId: user.id }, _avg: { rating: true } });
-    return sendSuccess(res, { profile: { ...user, city: user.addresses[0]?.regencyName ?? null, province: user.addresses[0]?.provinceName ?? null, rating: aggregate._avg.rating ? Number(aggregate._avg.rating.toFixed(1)) : null, reviewCount: user._count.reviewsReceived, productCount: user._count.products, completedSales: user._count.ordersSold, addresses: undefined } });
+    const buyerRisk = await getBuyerRiskSummary(prisma, user.id);
+    return sendSuccess(res, { profile: { ...user, buyerRisk, city: user.addresses[0]?.regencyName ?? null, province: user.addresses[0]?.provinceName ?? null, rating: aggregate._avg.rating ? Number(aggregate._avg.rating.toFixed(1)) : null, reviewCount: user._count.reviewsReceived, productCount: user._count.products, completedSales: user._count.ordersSold, addresses: undefined } });
   } catch (error) {
     console.error('GET /users/:id/public-profile error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat profil publik.');
@@ -57,6 +63,39 @@ router.patch('/notifications/:id/read', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('PATCH /users/notifications/:id/read error:', error);
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memperbarui notifikasi.');
+  }
+});
+
+router.post('/device-token', requireAuth, validateBody(deviceTokenSchema), async (req, res) => {
+  try {
+    const { token } = req.body;
+    await prisma.$transaction([
+      prisma.user.updateMany({
+        where: { deviceToken: token, NOT: { id: req.user.id } },
+        data: { deviceToken: null },
+      }),
+      prisma.user.update({
+        where: { id: req.user.id },
+        data: { deviceToken: token },
+      }),
+    ]);
+    return sendSuccess(res, { registered: true });
+  } catch (error) {
+    console.error('POST /users/device-token error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menyimpan token perangkat.');
+  }
+});
+
+router.delete('/device-token', requireAuth, async (req, res) => {
+  try {
+    await prisma.user.updateMany({
+      where: { id: req.user.id, deviceToken: { not: null } },
+      data: { deviceToken: null },
+    });
+    return sendSuccess(res, { registered: false });
+  } catch (error) {
+    console.error('DELETE /users/device-token error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal menghapus token perangkat.');
   }
 });
 

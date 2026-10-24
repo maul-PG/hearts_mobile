@@ -222,7 +222,8 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
 
       // 5. Balance check (including shipping cost)
       const amountIdr = Number(product.priceIdr);
-      const shippingCost = Number(shippingCostIdr || 0);
+      // COD happens at a Safe COD Spot: no courier shipping is charged, only the COD service fee.
+      const shippingCost = fulfillmentMethod === 'COD' ? 0 : Number(shippingCostIdr || 0);
       const serviceFee = fulfillmentMethod === 'COD' ? 5000 : 0;
       const netPaidIdr = Math.max(0, amountIdr - totalDiscountIdr) + shippingCost + serviceFee;
 
@@ -264,7 +265,11 @@ router.post('/checkout', requireAuth, validateBody(checkoutSchema), async (req, 
         },
       });
 
-      const shippingLabel = shippingCost > 0 ? ` + Ongkir Rp${shippingCost.toLocaleString('id-ID')}` : ' (Gratis Ongkir)';
+      const shippingLabel = fulfillmentMethod === 'COD'
+        ? ' + Biaya layanan COD Rp5.000'
+        : shippingCost > 0
+          ? ` + Ongkir Rp${shippingCost.toLocaleString('id-ID')}`
+          : ' (Gratis Ongkir)';
       await tx.walletTransaction.create({
         data: {
           userId: req.user.id,
@@ -365,8 +370,6 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
       const trackingEvents = [
         ...priorEvents,
         { status: 'PICKED_UP', location: 'Titik pickup seller', occurredAt: shippedAt.toISOString() },
-        { status: 'IN_TRANSIT', location: 'Transit hub regional', occurredAt: new Date(shippedAt.getTime() + 6 * 60 * 60 * 1000).toISOString() },
-        { status: 'OUT_FOR_DELIVERY', location: 'Kota tujuan', occurredAt: new Date(shippedAt.getTime() + 24 * 60 * 60 * 1000).toISOString() },
       ];
       const updatedOrder = await tx.order.update({
         where: { id },
@@ -377,6 +380,13 @@ router.post('/:id/ship', requireAuth, upload.single('packingProof'), async (req,
           shippedAt,
           trackingEvents,
         },
+      });
+
+      await createNotification(tx, {
+        userId: order.buyerId,
+        title: 'Pesanan dikirim',
+        body: `Seller mengirim pesanan dengan resi ${updatedOrder.trackingNumber}. Lacak status pengiriman di detail pesanan.`,
+        metadata: { orderId: order.id, trackingNumber: updatedOrder.trackingNumber },
       });
 
       return {
@@ -458,6 +468,12 @@ router.post('/:id/cod/scan', requireAuth, async (req, res) => {
       if (claimed.count !== 1) throw new ApiError(409, 'COD_QR_ALREADY_USED', 'QR pembayaran sudah digunakan.');
       return { heldAmountIdr: Number(order.netPaidIdr) };
     });
+    await createNotification(prisma, {
+      userId: order.sellerId,
+      title: 'Pembayaran COD diterima',
+      body: `Buyer memindai QR untuk order #${order.id.slice(0, 8)}. Lanjutkan serah terima dan unggah bukti COD.`,
+      metadata: { orderId: order.id },
+    });
     return sendSuccess(res, { order: { id: order.id, status: 'COD_PAID' }, amountIdr: Number(order.netPaidIdr), heldAmountIdr: updated.heldAmountIdr });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -474,6 +490,12 @@ router.post('/:id/cod/confirm-payment', requireAuth, async (req, res) => {
       throw new ApiError(409, 'INVALID_COD_STATUS', 'QR COD tidak aktif atau bukan milik penjual ini.');
     }
     const updated = await prisma.order.update({ where: { id: order.id }, data: { codPaymentToken: crypto.randomBytes(24).toString('hex'), codQrDisplayedAt: new Date() } });
+    await createNotification(prisma, {
+      userId: order.buyerId,
+      title: 'QR COD siap dipindai',
+      body: `Seller menampilkan QR pembayaran untuk order #${order.id.slice(0, 8)}. QR berlaku 5 menit.`,
+      metadata: { orderId: order.id },
+    });
     return sendSuccess(res, { orderId: updated.id, paymentToken: updated.codPaymentToken, amountIdr: Number(updated.netPaidIdr), expiresAt: updated.codDeadlineAt, mode: 'IN_APP_DEMO' });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -493,6 +515,12 @@ router.post('/:id/cod/qr-scan', requireAuth, async (req, res) => {
     assertOrderTransition(order.status, 'COD_PAID');
     const changed = await prisma.order.updateMany({ where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: token }, data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null } });
     if (changed.count !== 1) throw new ApiError(409, 'COD_QR_ALREADY_USED', 'QR sudah digunakan.');
+    await createNotification(prisma, {
+      userId: order.sellerId,
+      title: 'Pembayaran COD diterima',
+      body: `Buyer memindai QR untuk order #${order.id.slice(0, 8)}. Lanjutkan serah terima dan unggah bukti COD.`,
+      metadata: { orderId: order.id },
+    });
     return sendSuccess(res, { orderId: order.id, status: 'COD_PAID', amountIdr: Number(order.netPaidIdr) });
   } catch (error) {
     if (error instanceof z.ZodError) return sendError(res, 400, 'VALIDATION_ERROR', 'Token QR tidak valid.');
@@ -513,6 +541,12 @@ router.post('/:id/cod/proof', requireAuth, upload.single('proof'), async (req, r
     if (order.codMeetupStatus !== 'ACCEPTED' || !order.codSpotId) throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
     assertOrderTransition(order.status, 'COD_PROOF_UPLOADED');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { status: 'COD_PROOF_UPLOADED', codProofUrl: proofUrl } });
+    await createNotification(prisma, {
+      userId: order.sellerId,
+      title: 'Bukti COD diunggah',
+      body: `Buyer mengunggah bukti serah terima order #${order.id.slice(0, 8)}. Konfirmasi untuk mencairkan dana.`,
+      metadata: { orderId: order.id },
+    });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, codProofUrl: updated.codProofUrl } });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -536,6 +570,12 @@ router.post('/:id/cod/confirm', requireAuth, async (req, res) => {
       const balance = Number(seller.walletBalance) + Number(order.netPaidIdr);
       await tx.user.update({ where: { id: order.sellerId }, data: { walletBalance: balance } });
       await tx.walletTransaction.create({ data: { userId: order.sellerId, orderId: order.id, type: 'ESCROW_RELEASE', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Pencairan COD pesanan #${order.id.slice(0, 8)}` } });
+      await createNotification(tx, {
+        userId: order.buyerId,
+        title: 'COD selesai',
+        body: `Transaksi COD order #${order.id.slice(0, 8)} selesai. Dana diteruskan ke seller.`,
+        metadata: { orderId: order.id },
+      });
       return { order: { id: order.id, status: 'COMPLETED' }, walletBalance: balance };
     });
     return sendSuccess(res, result);
@@ -555,6 +595,12 @@ router.post('/:id/cod/report-no-show', requireAuth, async (req, res) => {
     }
     const updated = await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: order.buyerId }, data: { buyerRiskFlag: true } });
+      await createNotification(tx, {
+        userId: order.buyerId,
+        title: 'Laporan buyer tidak hadir',
+        body: `Seller melaporkan ketidakhadiran pada COD order #${order.id.slice(0, 8)}. Dana ditahan hingga admin meninjau.`,
+        metadata: { orderId: order.id },
+      });
       return tx.order.update({ where: { id: order.id }, data: { status: 'DISPUTED', buyerNoShow: true, disputeReason: 'Seller melaporkan buyer tidak hadir di Safe COD Spot.', disputedAt: new Date() } });
     });
     return sendSuccess(res, { order: { id: updated.id, status: updated.status, buyerNoShow: true }, message: 'Laporan diteruskan ke admin. Dana tetap ditahan hingga ditinjau.' });
@@ -578,6 +624,12 @@ router.post('/:id/cod/meetup', requireAuth, async (req, res) => {
     if (!spot) throw new ApiError(400, 'INVALID_COD_SPOT', 'Safe COD Spot tidak aktif.');
     const previousEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
     const updated = await prisma.order.update({ where: { id: order.id }, data: { codSpotId, codMeetupAt: scheduledAt, codMeetupStatus: 'PROPOSED', trackingEvents: [...previousEvents, { status: 'MEETUP_PROPOSED', scheduledAt: scheduledAt.toISOString(), proposerId: req.user.id }] } });
+    await createNotification(prisma, {
+      userId: order.buyerId === req.user.id ? order.sellerId : order.buyerId,
+      title: 'Usulan jadwal COD',
+      body: `Ada usulan COD di ${spot.name}. Setujui atau usulkan waktu lain lewat chat.`,
+      metadata: { orderId: order.id },
+    });
     const conversation = await prisma.chatConversation.findUnique({ where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } } });
     if (conversation) {
       const content = `SYSTEM • Usulan COD: ${spot.name}, ${scheduledAt.toISOString()}. Pihak lain, setujui atau usulkan waktu baru lewat chat. Batas checkout tetap ${order.codDeadlineAt?.toISOString()}.`;
@@ -603,6 +655,12 @@ router.post('/:id/cod/meetup/accept', requireAuth, async (req, res) => {
     const proposer = proposal?.proposerId;
     if (proposer === req.user.id) throw new ApiError(403, 'CANNOT_ACCEPT_OWN_PROPOSAL', 'Pihak yang mengusulkan tidak dapat menyetujui usulnya sendiri.');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { codMeetupStatus: 'ACCEPTED' } });
+    await createNotification(prisma, {
+      userId: order.buyerId === req.user.id ? order.sellerId : order.buyerId,
+      title: 'Jadwal COD disetujui',
+      body: `Jadwal temu COD order #${order.id.slice(0, 8)} disetujui. Bertemu di ${order.codSpot?.name ?? 'Safe COD Spot'}.`,
+      metadata: { orderId: order.id },
+    });
     return sendSuccess(res, { orderId: updated.id, meetupAt: updated.codMeetupAt, codSpot: order.codSpot, status: updated.codMeetupStatus });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);
@@ -623,6 +681,12 @@ router.post('/:id/cod/cancel', requireAuth, async (req, res) => {
       await tx.walletTransaction.create({ data: { userId: buyer.id, orderId: order.id, type: 'ESCROW_REFUND', amountIdr: Number(order.netPaidIdr), balanceAfter: balance, description: `Refund pembatalan COD #${order.id.slice(0, 8)}` } });
       await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', codPaymentToken: null } });
       await tx.product.update({ where: { id: order.productId }, data: { status: 'AVAILABLE' } });
+      await createNotification(tx, {
+        userId: order.sellerId,
+        title: 'COD dibatalkan buyer',
+        body: `Buyer membatalkan COD order #${order.id.slice(0, 8)}. Produk kembali tersedia.`,
+        metadata: { orderId: order.id },
+      });
       return { orderId: order.id, status: 'CANCELLED', refundedAmountIdr: Number(order.netPaidIdr), walletBalance: balance };
     });
     return sendSuccess(res, result);
@@ -705,6 +769,13 @@ router.post('/:id/complete', requireAuth, async (req, res) => {
           balanceAfter: sellerNewBalance,
           description: `Pencairan dana penjualan pesanan #${order.id.slice(0, 8)}`,
         },
+      });
+
+      await createNotification(tx, {
+        userId: order.sellerId,
+        title: 'Pesanan selesai, dana cair',
+        body: `Buyer mengonfirmasi penerimaan order #${order.id.slice(0, 8)}. Rp${releaseAmount.toLocaleString('id-ID')} masuk ke saldo seller.`,
+        metadata: { orderId: order.id },
       });
 
       // Append Ownership Block in BlockchainLedger
@@ -847,6 +918,13 @@ router.post('/:id/cancel', requireAuth, async (req, res) => {
           data: { isClaimed: false },
         });
       }
+
+      await createNotification(tx, {
+        userId: order.buyerId === req.user.id ? order.sellerId : order.buyerId,
+        title: 'Pesanan dibatalkan',
+        body: `Order #${order.id.slice(0, 8)} dibatalkan. Dana Rp${refundAmount.toLocaleString('id-ID')} dikembalikan ke buyer.`,
+        metadata: { orderId: order.id },
+      });
 
       return {
         order: {
@@ -1084,6 +1162,13 @@ router.post('/:id/dispute', requireAuth, async (req, res) => {
           disputeReason: reason.trim(),
           disputedAt,
         },
+      });
+
+      await createNotification(tx, {
+        userId: order.sellerId,
+        title: 'Sengketa diajukan buyer',
+        body: `Buyer mengajukan komplain untuk order #${order.id.slice(0, 8)}. Dana escrow dibekukan sampai mediasi selesai.`,
+        metadata: { orderId: order.id },
       });
 
       return {

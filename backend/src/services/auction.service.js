@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { ApiError } = require('../utils/response.util');
+const { createNotification } = require('../utils/notification.util');
 
 const configuredPaymentWindow = Number(process.env.AUCTION_PAYMENT_WINDOW_MS);
 const PAYMENT_WINDOW_MS =
@@ -243,7 +244,7 @@ async function finalizeAuction(tx, auction, now) {
     data: { status: 'IN_ESCROW' },
   });
 
-  return tx.auction.update({
+  const updated = await tx.auction.update({
     where: { id: auction.id },
     data: {
       status: 'PENDING_PAYMENT',
@@ -256,6 +257,21 @@ async function finalizeAuction(tx, auction, now) {
       finalizedAt: now,
     },
   });
+
+  await createNotification(tx, {
+    userId: topBid.bidderId,
+    title: 'Kamu memenangkan lelang!',
+    body: `Lelang #${auctionShortId(auction.id)} dimenangkan dengan Rp${Number(topBid.amountIdr).toLocaleString('id-ID')}. Selesaikan pembayaran dalam 24 jam.`,
+    metadata: { auctionId: auction.id, productId: auction.productId },
+  });
+  await createNotification(tx, {
+    userId: auction.requestedById,
+    title: 'Lelang selesai',
+    body: `Lelang #${auctionShortId(auction.id)} berakhir dengan penawaran tertinggi Rp${Number(topBid.amountIdr).toLocaleString('id-ID')}.`,
+    metadata: { auctionId: auction.id, productId: auction.productId },
+  });
+
+  return updated;
 }
 
 async function expirePendingPayment(tx, auction, now) {
@@ -289,7 +305,7 @@ async function expirePendingPayment(tx, auction, now) {
     data: { status: 'AVAILABLE' },
   });
 
-  return tx.auction.update({
+  const updated = await tx.auction.update({
     where: { id: auction.id },
     data: {
       status: 'EXPIRED',
@@ -298,6 +314,17 @@ async function expirePendingPayment(tx, auction, now) {
       finalizedAt: now,
     },
   });
+
+  if (winnerId) {
+    await createNotification(tx, {
+      userId: winnerId,
+      title: 'Pembayaran lelang hangus',
+      body: `Batas pembayaran lelang #${shortId} terlewat. Akun lelang kamu dibatasi sementara.`,
+      metadata: { auctionId: auction.id },
+    });
+  }
+
+  return updated;
 }
 
 async function applyTimeState(tx, auction, now = new Date()) {

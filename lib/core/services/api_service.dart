@@ -111,6 +111,40 @@ class ApiService {
     }
   }
 
+  static Future<String> getRaw(String endpoint, {Map<String, String>? queryParams}) async {
+    try {
+      Uri uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+      if (queryParams != null && queryParams.isNotEmpty) {
+        uri = uri.replace(queryParameters: queryParams);
+      }
+
+      final headers = await _headers();
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(_timeoutDuration);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.body;
+      }
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: 'RAW_REQUEST_FAILED',
+        message: 'Gagal mengunduh data (${response.statusCode}).',
+      );
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: 408,
+        code: 'CONNECTION_TIMEOUT',
+        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
+      );
+    } on SocketException catch (e) {
+      throw ApiException(
+        statusCode: 503,
+        code: 'SERVER_UNREACHABLE',
+        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+      );
+    }
+  }
+
   static Future<dynamic> post(String endpoint, {dynamic body}) async {
     try {
       final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');

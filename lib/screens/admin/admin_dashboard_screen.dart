@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -7,6 +12,7 @@ import '../../core/utils/currency_converter.dart';
 import '../../core/utils/time_converter.dart';
 import '../../providers/admin_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../profile/public_profile_screen.dart';
 import 'admin_auction_form_sheet.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -22,6 +28,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   final TextEditingController _searchController = TextEditingController();
   String _auctionFilter = 'ALL';
   String _escrowType = 'ALL';
+  DateTime? _escrowFrom;
+  DateTime? _escrowTo;
 
   @override
   void initState() {
@@ -113,17 +121,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   Widget _buildSafeCodTab() => RefreshIndicator(
         onRefresh: _loadSafeCodSpots,
-       child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
-          Align(alignment: Alignment.centerRight, child: IconButton(tooltip: 'Tambah Safe COD Spot', onPressed: _addSafeCodSpot, icon: const Icon(Icons.add_location_alt_outlined))),
+        child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
+          Align(alignment: Alignment.centerRight, child: IconButton(tooltip: 'Tambah Safe COD Spot', onPressed: () => _showSafeCodSpotForm(), icon: const Icon(Icons.add_location_alt_outlined))),
           for (final spot in _safeCodSpots)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(spot['name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    Expanded(child: Text(spot['name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    IconButton(tooltip: 'Edit lokasi', onPressed: () => _showSafeCodSpotForm(spot: spot), icon: const Icon(Icons.edit_outlined, size: 18)),
+                    IconButton(tooltip: 'Riwayat perubahan', onPressed: () => _showSafeCodAudits(spot), icon: const Icon(Icons.history, size: 18)),
+                  ]),
                   Text('${spot['city']} · ${spot['address']}'),
+                  if (spot['openingHours'] != null) Text('Jam: ${spot['openingHours']}', style: const TextStyle(fontSize: 12)),
+                  if (spot['notes'] != null && spot['notes'].toString().isNotEmpty) Text('Catatan: ${spot['notes']}', style: const TextStyle(fontSize: 12, color: AppColors.secondary)),
                   SelectableText(spot['mapsUrl']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
                   Text('Pin ${spot['latitude']}, ${spot['longitude']}'),
+                  const SizedBox(height: 6),
+                  SizedBox(height: 140, child: _spotMapPreview(spot)),
                   SwitchListTile(title: const Text('Aktif'), contentPadding: EdgeInsets.zero, value: spot['isActive'] == true, onChanged: (active) async {
                     await context.read<AdminProvider>().updateSafeCodSpot(spot['id'].toString(), {'isActive': active});
                     await _loadSafeCodSpots();
@@ -134,30 +150,117 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         ]),
       );
 
-  Future<void> _addSafeCodSpot() async {
-    final name = TextEditingController();
-    final address = TextEditingController();
-    final mapsUrl = TextEditingController();
-    final city = TextEditingController(text: 'Yogyakarta');
-    final lat = TextEditingController();
-    final lng = TextEditingController();
+  Widget _spotMapPreview(Map<String, dynamic> spot) {
+    final lat = _asDouble(spot['latitude']);
+    final lng = _asDouble(spot['longitude']);
+    if (lat == 0 && lng == 0) return const Center(child: Text('Koordinat belum diisi.', style: TextStyle(fontSize: 12)));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: FlutterMap(
+        options: MapOptions(
+          initialCenter: LatLng(lat, lng),
+          initialZoom: 15,
+          interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'id.heartscollective.app',
+          ),
+          MarkerLayer(markers: [
+            Marker(
+              point: LatLng(lat, lng),
+              width: 40,
+              height: 40,
+              child: const Icon(Icons.location_on, color: AppColors.error, size: 36),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSafeCodSpotForm({Map<String, dynamic>? spot}) async {
+    final isEdit = spot != null;
+    final name = TextEditingController(text: spot?['name']?.toString() ?? '');
+    final address = TextEditingController(text: spot?['address']?.toString() ?? '');
+    final mapsUrl = TextEditingController(text: spot?['mapsUrl']?.toString() ?? '');
+    final city = TextEditingController(text: spot?['city']?.toString() ?? 'Yogyakarta');
+    final lat = TextEditingController(text: spot?['latitude']?.toString() ?? '');
+    final lng = TextEditingController(text: spot?['longitude']?.toString() ?? '');
+    final hours = TextEditingController(text: spot?['openingHours']?.toString() ?? 'Setiap hari 08:00-21:00');
+    final notes = TextEditingController(text: spot?['notes']?.toString() ?? '');
     final result = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(
       padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Safe COD Spot Baru', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        Text(isEdit ? 'Edit Safe COD Spot' : 'Safe COD Spot Baru', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'Nama tempat')),
         TextField(controller: address, decoration: const InputDecoration(labelText: 'Alamat')),
         TextField(controller: mapsUrl, decoration: const InputDecoration(labelText: 'Link Google Maps')),
         TextField(controller: city, decoration: const InputDecoration(labelText: 'Kota')),
         Row(children: [Expanded(child: TextField(controller: lat, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Latitude'))), const SizedBox(width: 8), Expanded(child: TextField(controller: lng, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Longitude')))]),
+        TextField(controller: hours, decoration: const InputDecoration(labelText: 'Jam operasional', hintText: 'Setiap hari 08:00-21:00')),
+        TextField(controller: notes, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
         const SizedBox(height: 10),
-        ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan lokasi')),
+        ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(isEdit ? 'Simpan perubahan' : 'Simpan lokasi')),
       ])),
     )));
     if (result != true || !mounted) return;
+
+    final latValue = double.tryParse(lat.text.trim());
+    final lngValue = double.tryParse(lng.text.trim());
+    if (latValue == null || lngValue == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Latitude dan longitude harus berupa angka.')));
+      return;
+    }
+
+    final payload = <String, dynamic>{
+      'name': name.text.trim(),
+      'address': address.text.trim(),
+      'mapsUrl': mapsUrl.text.trim(),
+      'city': city.text.trim(),
+      'latitude': latValue,
+      'longitude': lngValue,
+      if (hours.text.trim().isNotEmpty) 'openingHours': hours.text.trim(),
+      if (notes.text.trim().isNotEmpty) 'notes': notes.text.trim(),
+    };
+
     try {
-      await context.read<AdminProvider>().addSafeCodSpot({'name': name.text.trim(), 'address': address.text.trim(), 'mapsUrl': mapsUrl.text.trim(), 'city': city.text.trim(), 'latitude': double.parse(lat.text), 'longitude': double.parse(lng.text)});
+      if (isEdit) {
+        await context.read<AdminProvider>().updateSafeCodSpot(spot['id'].toString(), payload);
+      } else {
+        await context.read<AdminProvider>().addSafeCodSpot(payload);
+      }
       await _loadSafeCodSpots();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _showSafeCodAudits(Map<String, dynamic> spot) async {
+    try {
+      final audits = await context.read<AdminProvider>().loadSafeCodAudits(spot['id'].toString());
+      if (!mounted) return;
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: ListView(shrinkWrap: true, children: [
+              Text('Riwayat ${spot['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (audits.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Belum ada riwayat perubahan.')),
+              for (final audit in audits)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${audit['action']} · ${audit['actor']?['username'] ?? '-'}'),
+                  subtitle: Text('${audit['createdAt']}\n${audit['changes']}'),
+                ),
+            ]),
+          ),
+        ),
+      );
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
@@ -167,29 +270,152 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final admin = context.watch<AdminProvider>();
     final held = admin.escrowOrders.fold<double>(0, (sum, order) => sum + ((order['netPaidIdr'] as num?)?.toDouble() ?? 0));
     return RefreshIndicator(
-      onRefresh: () => admin.loadEscrow(type: _escrowType),
-       child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
+      onRefresh: () => admin.loadEscrow(type: _escrowType, from: _escrowFromParam, to: _escrowToParam),
+      child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
         Row(children: [
           Expanded(child: Text('Dana tertahan: ${CurrencyConverter.format(held)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-          IconButton(tooltip: 'Ekspor CSV', onPressed: () async {
-            final csv = await admin.exportEscrowCsv();
-            if (csv != null && mounted) await Clipboard.setData(ClipboardData(text: csv));
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(csv == null ? 'Ekspor gagal.' : 'CSV escrow disalin.')));
-          }, icon: const Icon(Icons.download_outlined)),
+          IconButton(tooltip: 'Unduh CSV', onPressed: _downloadEscrowCsv, icon: const Icon(Icons.download_outlined)),
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, children: ['ALL', 'DELIVERY', 'COD'].map((type) => ChoiceChip(label: Text(type), selected: _escrowType == type, onSelected: (_) {
           setState(() => _escrowType = type);
-          admin.loadEscrow(type: type);
+          admin.loadEscrow(type: type, from: _escrowFromParam, to: _escrowToParam);
         })).toList()),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => _pickEscrowDate(isFrom: true),
+            icon: const Icon(Icons.calendar_today_outlined, size: 14),
+            label: Text(_escrowFrom == null ? 'Dari tanggal' : _formatDate(_escrowFrom!), style: const TextStyle(fontSize: 11)),
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(
+            onPressed: () => _pickEscrowDate(isFrom: false),
+            icon: const Icon(Icons.calendar_today_outlined, size: 14),
+            label: Text(_escrowTo == null ? 'Sampai tanggal' : _formatDate(_escrowTo!), style: const TextStyle(fontSize: 11)),
+          )),
+          if (_escrowFrom != null || _escrowTo != null)
+            IconButton(
+              tooltip: 'Reset tanggal',
+              onPressed: () {
+                setState(() {
+                  _escrowFrom = null;
+                  _escrowTo = null;
+                });
+                admin.loadEscrow(type: _escrowType);
+              },
+              icon: const Icon(Icons.clear, size: 18),
+            ),
+        ]),
         const SizedBox(height: 10),
         for (final order in admin.escrowOrders)
           ListTile(
             contentPadding: EdgeInsets.zero,
+            onTap: () => _showEscrowDetail(order),
             title: Text('${order['product']?['title'] ?? '-'} · ${order['status']}', maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text('${order['fulfillmentMethod']} · ${order['buyer']?['username']} → ${order['seller']?['username']} · ${order['createdAt']}'),
             trailing: Text(CurrencyConverter.format((order['netPaidIdr'] as num?)?.toDouble() ?? 0), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
           ),
+      ]),
+    );
+  }
+
+  String? get _escrowFromParam => _escrowFrom == null ? null : _escrowFrom!.toIso8601String().split('T').first;
+
+  String? get _escrowToParam => _escrowTo == null ? null : '${_escrowTo!.toIso8601String().split('T').first}T23:59:59';
+
+  String _formatDate(DateTime value) => '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  double _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  Future<void> _pickEscrowDate({required bool isFrom}) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (isFrom ? _escrowFrom : _escrowTo) ?? now,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isFrom) {
+        _escrowFrom = picked;
+      } else {
+        _escrowTo = picked;
+      }
+    });
+    await context.read<AdminProvider>().loadEscrow(type: _escrowType, from: _escrowFromParam, to: _escrowToParam);
+  }
+
+  Future<void> _downloadEscrowCsv() async {
+    try {
+      final admin = context.read<AdminProvider>();
+      final csv = await admin.exportEscrowCsv(type: _escrowType, from: _escrowFromParam, to: _escrowToParam);
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/hearts-escrow-${DateTime.now().millisecondsSinceEpoch}.csv');
+      await file.writeAsString(csv);
+      await Clipboard.setData(ClipboardData(text: csv));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV disimpan: ${file.path}')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ekspor gagal: $e')));
+    }
+  }
+
+  void _showEscrowDetail(Map<String, dynamic> order) {
+    final transactions = context
+        .read<AdminProvider>()
+        .escrowTransactions
+        .where((trx) => trx['orderId']?.toString() == order['id']?.toString())
+        .toList();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: ListView(shrinkWrap: true, children: [
+            Text(order['product']?['title']?.toString() ?? 'Detail Escrow', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            _detailRow('Order', order['id']?.toString() ?? '-'),
+            _detailRow('Status', order['status']?.toString() ?? '-'),
+            _detailRow('Metode', order['fulfillmentMethod']?.toString() ?? '-'),
+            _detailRow('Buyer', order['buyer']?['username']?.toString() ?? '-'),
+            _detailRow('Seller', order['seller']?['username']?.toString() ?? '-'),
+            if (order['codSpot'] != null) _detailRow('Safe COD Spot', order['codSpot']?['name']?.toString() ?? '-'),
+            const Divider(height: 20),
+            _detailRow('Harga', CurrencyConverter.format(_asDouble(order['amountIdr']))),
+            _detailRow('Diskon', CurrencyConverter.format(_asDouble(order['discountIdr']))),
+            _detailRow('Ongkir', CurrencyConverter.format(_asDouble(order['shippingCostIdr']))),
+            _detailRow('Biaya layanan', CurrencyConverter.format(_asDouble(order['serviceFeeIdr']))),
+            _detailRow('Net ditahan', CurrencyConverter.format(_asDouble(order['netPaidIdr']))),
+            const Divider(height: 20),
+            const Text('Ledger dompet', style: TextStyle(fontWeight: FontWeight.w700)),
+            if (transactions.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('Belum ada transaksi dompet.', style: TextStyle(fontSize: 12, color: AppColors.secondary))),
+            for (final trx in transactions)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${trx['type']} · ${CurrencyConverter.format(_asDouble(trx['amountIdr']))}'),
+                subtitle: Text('${trx['description'] ?? ''}\nSaldo setelah: ${CurrencyConverter.format(_asDouble(trx['balanceAfter']))}'),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.secondary))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
       ]),
     );
   }
@@ -639,7 +865,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     final role = user['role']?.toString() ?? 'USER';
     final isKyc = user['isKycVerified'] == true;
     final isBlacklisted = user['isAuctionBlacklisted'] == true;
-    final hasBuyerRisk = user['buyerRiskFlag'] == true;
+    final risk = user['buyerRisk'];
+    final riskNoShowCount = risk is Map ? (risk['noShowCount'] as num?)?.toInt() ?? 0 : 0;
+    final hasBuyerRisk = user['buyerRiskFlag'] == true || (risk is Map && risk['active'] == true);
     final defaultCount = (user['auctionDefaultCount'] as num?)?.toInt() ?? 0;
 
     return Container(
@@ -685,7 +913,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                           borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
-                          hasBuyerRisk && !isBlacklisted ? 'COD RISK' : 'BLACKLIST',
+                          hasBuyerRisk && !isBlacklisted
+                              ? (riskNoShowCount > 0 ? 'COD RISK ($riskNoShowCount)' : 'COD RISK')
+                              : 'BLACKLIST',
                           style: const TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w800,
@@ -735,6 +965,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                 await _toggleBlacklist(user, isBlacklisted);
                 return;
               }
+              if (value == 'TOGGLE_BUYER_RISK') {
+                await context.read<AdminProvider>().updateUser(
+                  user['id'].toString(),
+                  buyerRiskFlag: !hasBuyerRisk,
+                );
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      hasBuyerRisk
+                          ? 'Flag risiko buyer dihapus.'
+                          : 'Buyer ditandai berisiko COD.',
+                    ),
+                  ),
+                );
+                return;
+              }
               await context.read<AdminProvider>().updateUser(
                 user['id'].toString(),
                 role: value,
@@ -756,6 +1003,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                       : 'Blacklist dari Lelang',
                   style: TextStyle(
                     color: isBlacklisted ? AppColors.primary : AppColors.error,
+                  ),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'TOGGLE_BUYER_RISK',
+                child: Text(
+                  hasBuyerRisk
+                      ? 'Hapus Flag Risiko COD'
+                      : 'Tandai Risiko COD',
+                  style: TextStyle(
+                    color: hasBuyerRisk ? AppColors.primary : AppColors.error,
                   ),
                 ),
               ),
@@ -874,6 +1132,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         color: AppColors.secondary,
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(Icons.person_outline, size: 14),
+                        label: Text('Buyer: ${dispute['buyer']?['username'] ?? '-'}', style: const TextStyle(fontSize: 10)),
+                        onPressed: dispute['buyer']?['id'] == null
+                            ? null
+                            : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: dispute['buyer']['id'].toString()))),
+                      ),
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: const Icon(Icons.storefront_outlined, size: 14),
+                        label: Text('Seller: ${dispute['seller']?['username'] ?? '-'}', style: const TextStyle(fontSize: 10)),
+                        onPressed: dispute['seller']?['id'] == null
+                            ? null
+                            : () => Navigator.push(context, MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: dispute['seller']['id'].toString()))),
+                      ),
+                    ]),
                     if (dispute['buyerNoShow'] == true || dispute['fulfillmentMethod'] == 'COD') ...[
                       const SizedBox(height: 8),
                       Row(children: [

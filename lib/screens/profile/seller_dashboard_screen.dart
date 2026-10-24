@@ -8,9 +8,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../providers/auction_provider.dart';
 import '../../providers/catalog_provider.dart';
+import '../../providers/wallet_order_provider.dart';
 import '../catalog/product_detail_screen.dart';
 import 'auction_request_sheet.dart';
 import 'my_auctions_screen.dart';
+import 'public_profile_screen.dart';
 
 class SellerDashboardScreen extends StatefulWidget {
   const SellerDashboardScreen({super.key});
@@ -36,6 +38,20 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
       }
     });
     _loadProducts();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSellerOrders());
+  }
+
+  Future<void> _loadSellerOrders() async {
+    try {
+      await context.read<WalletOrderProvider>().loadOrders();
+    } catch (_) {}
+  }
+
+  Map<String, dynamic>? _orderForProduct(WalletOrderProvider wallet, Map<String, dynamic> product) {
+    for (final order in wallet.sellerOrders) {
+      if (order['productId']?.toString() == product['id']?.toString()) return order;
+    }
+    return null;
   }
 
   @override
@@ -156,6 +172,8 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
 
   Widget _productTile(Map<String, dynamic> product) {
     final catalog = context.watch<CatalogProvider>();
+    final wallet = context.watch<WalletOrderProvider>();
+    final buyerId = _orderForProduct(wallet, product)?['buyer']?['id']?.toString();
     final status = product['status']?.toString() ?? '-';
     final price = (product['priceIdr'] as num?)?.toDouble() ?? 0;
     final statusColor = switch (status) {
@@ -262,6 +280,20 @@ class _SellerDashboardScreenState extends State<SellerDashboardScreen>
                 ),
               ),
             ),
+            if (buyerId != null)
+              IconButton(
+                tooltip: 'Lihat profil pembeli',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PublicProfileScreen(userId: buyerId),
+                  ),
+                ),
+                icon: const Icon(
+                  Icons.person_search_outlined,
+                  color: AppColors.secondary,
+                ),
+              ),
             if (status == 'AVAILABLE')
               IconButton(
                 tooltip: 'Jadikan lelang',
