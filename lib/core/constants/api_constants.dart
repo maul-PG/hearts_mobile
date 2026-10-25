@@ -62,6 +62,7 @@ class ApiConstants {
   static const String gameClaim = '/api/game/claim-reward';
   static const String styleReward = '/api/game/style-reward';
   static const String gameStatus = '/api/game/status';
+  static const String gameVouchers = '/api/game/vouchers';
   static const String utilsMeta = '/api/utils/meta';
   static const String pamFeedback = '/api/pam-feedback';
   static const String pamFeedbackSync = '/api/pam-feedback/sync';

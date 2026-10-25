@@ -53,6 +53,41 @@ router.get('/status', requireAuth, async (req, res) => {
   }
 });
 
+// 20b. GET /api/game/vouchers (unclaimed vouchers for checkout)
+router.get('/vouchers', requireAuth, async (req, res) => {
+  try {
+    const rewards = await prisma.gameReward.findMany({
+      where: { userId: req.user.id, isClaimed: false },
+      orderBy: { playedAt: 'desc' },
+      take: 50,
+    });
+
+    return sendSuccess(res, {
+      vouchers: rewards.map((reward) => {
+        const code = reward.voucherCode;
+        const tier = code.startsWith('GRAIL')
+          ? 'GRAIL'
+          : code.startsWith('RARE')
+            ? 'RARE'
+            : code.startsWith('STYLE')
+              ? 'STYLE'
+              : 'COMMON';
+        return {
+          id: reward.id,
+          voucherCode: code,
+          discountAmount: Number(reward.discountAmount),
+          rarityTier: tier,
+          score: reward.score,
+          playedAt: reward.playedAt,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error('GET /game/vouchers error:', error);
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Gagal memuat voucher.');
+  }
+});
+
 // 21. POST /api/game/start
 router.post('/start', requireAuth, async (req, res) => {
   try {

@@ -867,7 +867,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
+                        InkWell(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          onTap: () {
+                            final sellerId = seller?['id']?.toString();
+                            if (sellerId == null || sellerId.isEmpty) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PublicProfileScreen(userId: sellerId),
+                              ),
+                            );
+                          },
+                          child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: AppColors.neutral,
@@ -936,31 +948,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              InkWell(
-                                key: const Key('btn_ask_seller_card'),
-                                onTap: _openChatWithSeller,
-                                borderRadius: BorderRadius.circular(AppRadius.sm),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(AppRadius.full),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.chat_bubble_outline_rounded, size: 13, color: AppColors.primary),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        'Tanya',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.secondary),
                             ],
+                          ),
                           ),
                         ),
 

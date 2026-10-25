@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,7 @@ import '../../core/services/hive_service.dart';
 import '../../core/services/sync_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
+import '../profile/public_profile_screen.dart';
 import 'feedback_edit_dialog.dart';
 
 /// Komponen bersama untuk fitur Saran & Kesan PAM (FR-39).
@@ -442,22 +444,50 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
       );
     }
 
+    final currentUserId = Provider.of<AuthProvider>(
+      context,
+      listen: false,
+    ).currentUserId;
     return Column(
       children: feedbacks.map((fb) {
         final String clientId = fb['clientId'] ?? '';
-        final String name = fb['studentName'] ?? '-';
-        final String nim = fb['studentNim'] ?? '-';
+        final Map<String, dynamic> user = fb['user'] is Map
+            ? Map<String, dynamic>.from(fb['user'] as Map)
+            : <String, dynamic>{};
+        final String userId =
+            user['id']?.toString() ?? fb['userId']?.toString() ?? '';
+        final String name =
+            user['fullName']?.toString() ?? fb['studentName']?.toString() ?? '-';
+        final String username = user['username']?.toString() ?? '';
+        final String? avatar = user['avatarUrl']?.toString();
+        final String nim = fb['studentNim']?.toString() ?? '';
         final String impression = fb['impressionText'] ?? '-';
         final String suggestion = fb['suggestionText'] ?? '-';
         final int rating = fb['rating'] ?? 5;
+        final bool isOwn = userId.isEmpty || userId == currentUserId;
         final DateTime? parsedDate = fb['updatedAt'] != null
             ? DateTime.tryParse(fb['updatedAt'].toString())
             : null;
         final String date = parsedDate != null
             ? DateFormat('d MMM yyyy').format(parsedDate.toLocal())
             : '';
+        final String subtitle = username.isNotEmpty
+            ? '@$username${nim.isEmpty ? '' : ' · $nim'}'
+            : nim;
 
-        return Container(
+        return InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: userId.isEmpty
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PublicProfileScreen(userId: userId),
+                    ),
+                  );
+                },
+          child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -469,31 +499,49 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            name,
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: AppColors.border,
+                    backgroundImage: avatar != null && avatar.isNotEmpty
+                        ? CachedNetworkImageProvider(
+                            ApiConstants.resolveImageUrl(avatar),
+                          )
+                        : null,
+                    child: avatar == null || avatar.isEmpty
+                        ? Text(
+                            name.isNotEmpty ? name[0].toUpperCase() : '?',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.secondary,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '($nim)',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.secondary,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -505,7 +553,7 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
                         color: Colors.amber,
-                        size: 15,
+                        size: 14,
                       ),
                     ),
                   ),
@@ -540,36 +588,38 @@ class _PamFeedbackHistoryListState extends State<PamFeedbackHistoryList> {
                       color: AppColors.secondary,
                     ),
                   ),
-                  Row(
-                    children: [
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => _editFeedback(fb),
-                        child: const Text(
-                          'Edit',
-                          style: TextStyle(fontSize: 11),
-                        ),
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => _deleteFeedback(clientId),
-                        child: const Text(
-                          'Hapus',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.tertiary,
+                  if (isOwn)
+                    Row(
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => _editFeedback(fb),
+                          child: const Text(
+                            'Edit',
+                            style: TextStyle(fontSize: 11),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => _deleteFeedback(clientId),
+                          child: const Text(
+                            'Hapus',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.tertiary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ],
+          ),
           ),
         );
       }).toList(),

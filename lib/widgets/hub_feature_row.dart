@@ -23,14 +23,13 @@ class HubFeatureRow extends StatelessWidget {
     _HubFeature(
       icon: HubIconKind.gem,
       title: 'Style Game',
-      builder: _buildThriftCatch,
+      builder: _buildStyleGame,
     ),
     _HubFeature(
       icon: HubIconKind.hanger,
       title: 'AI Stylist',
       builder: _buildAiStylist,
     ),
-    _HubFeature(icon: HubIconKind.hanger, title: 'Style Game', builder: _buildStyleGame),
     _HubFeature(
       icon: HubIconKind.gem,
       title: 'Mystery Vault',

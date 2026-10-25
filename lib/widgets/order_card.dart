@@ -10,7 +10,6 @@ import '../core/utils/currency_converter.dart';
 import '../core/utils/map_utils.dart';
 import '../providers/wallet_order_provider.dart';
 import '../screens/catalog/product_detail_screen.dart';
-import '../screens/profile/public_profile_screen.dart';
 import '../screens/profile/relist_dialog.dart';
 
 class OrderCard extends StatelessWidget {
@@ -129,7 +128,19 @@ class OrderCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            onTap: () {
+              final productId = product['id']?.toString();
+              if (productId == null || productId.isEmpty) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProductDetailScreen(product: product),
+                ),
+              );
+            },
+            child: Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -179,29 +190,6 @@ class OrderCard extends StatelessWidget {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () {
-                final person = isBuyer
-                    ? asStringMapOrNull(order['seller'])
-                    : asStringMapOrNull(order['buyer']);
-                final userId = person?['id']?.toString();
-                if (userId != null) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PublicProfileScreen(userId: userId),
-                    ),
-                  );
-                }
-              },
-              icon: const Icon(Icons.person_outline, size: 15),
-              label: Text(
-                isBuyer ? 'Profil penjual' : 'Profil pembeli',
-                style: const TextStyle(fontSize: 11),
-              ),
-            ),
           ),
 
           // Bundle & Save badge (FR-58)
@@ -511,12 +499,17 @@ class OrderCard extends StatelessWidget {
                   },
                   child: const Text('Setujui usulan titik & waktu'),
                 ),
-              if (order['codMeetupStatus'] == 'ACCEPTED')
-                ElevatedButton.icon(
-                  onPressed: onUploadCodProof,
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Foto barang + buyer dari kamera'),
-                ),
+              const SizedBox(height: 6),
+              ElevatedButton.icon(
+                onPressed: onScanCodQr,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Pindai QR pembayaran seller'),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Minta seller menampilkan QR, lalu pindai untuk membayar di tempat.',
+                style: TextStyle(fontSize: 10, color: AppColors.secondary),
+              ),
               const SizedBox(height: 6),
               OutlinedButton(
                 onPressed: () => onCancel(isCod: true),
@@ -757,12 +750,6 @@ class OrderCard extends StatelessWidget {
                 icon: const Icon(Icons.qr_code_2),
                 label: const Text('Tampilkan QR pembayaran'),
               ),
-            if (isCod && status == 'PAID_IN_ESCROW')
-              ElevatedButton.icon(
-                onPressed: onScanCodQr,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Pindai QR seller'),
-              ),
             if (isCod && status == 'COD_PAID')
               const Text(
                 'Pembayaran dikonfirmasi buyer. Serahkan barang, lalu tunggu foto bukti buyer.',
@@ -831,31 +818,81 @@ class OrderCard extends StatelessWidget {
                 label: const Text('Terima pesanan'),
               ),
             if (isCod && status == 'PAID_IN_ESCROW')
-              TextButton.icon(
-                onPressed: () async {
-                  try {
-                    await context
-                        .read<WalletOrderProvider>()
-                        .reportCodNoShow(orderId);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Laporan dikirim ke admin. Dana tetap ditahan sampai ditinjau.',
+              Align(
+                alignment: Alignment.centerRight,
+                child: PopupMenuButton<String>(
+                  tooltip: 'Opsi lain',
+                  onSelected: (value) async {
+                    if (value != 'no_show') return;
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Laporkan buyer tidak hadir?'),
+                        content: const Text(
+                          'Laporan akan ditinjau admin. Dana tetap ditahan di escrow sampai keputusan keluar.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            child: const Text('Batal'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Laporkan'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    try {
+                      await context
+                          .read<WalletOrderProvider>()
+                          .reportCodNoShow(orderId);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Laporan dikirim ke admin. Dana tetap ditahan sampai ditinjau.',
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(error.toString())),
+                        );
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem<String>(
+                      value: 'no_show',
+                      child: Text('Laporkan buyer tidak hadir'),
+                    ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.more_horiz,
+                          size: 18,
+                          color: AppColors.secondary,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Opsi lain',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondary,
                           ),
                         ),
-                      );
-                    }
-                  } catch (error) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(error.toString())),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.report_gmailerrorred_outlined),
-                label: const Text('Laporkan buyer tidak hadir'),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             if (!isCod &&
                 status == 'PAID_IN_ESCROW' &&

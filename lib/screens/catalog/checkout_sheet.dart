@@ -58,6 +58,12 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   bool _isCheckingOut = false;
   String? _errorMessage;
 
+  // Voucher state (server-sourced, FR-33)
+  List<Map<String, dynamic>> _vouchers = [];
+  Map<String, dynamic>? _selectedVoucher;
+  bool _isLoadingVouchers = true;
+  String? _voucherError;
+
   // Address State (FR-48)
   List<Map<String, dynamic>> _userAddresses = [];
   Map<String, dynamic>? _selectedAddress;
@@ -106,6 +112,43 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     _selectedCourier = _courierOptions.first;
     _loadAddresses();
     _loadCodSpots();
+    _loadVouchers();
+  }
+
+  Future<void> _loadVouchers() async {
+    try {
+      final data = await ApiService.get(ApiConstants.gameVouchers) as Map<String, dynamic>?;
+      final vouchers = data?['vouchers'];
+      if (vouchers is! List) return;
+      if (!mounted) return;
+      setState(() {
+        _vouchers = vouchers
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _isLoadingVouchers = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingVouchers = false;
+        _voucherError = 'Daftar voucher tidak dapat dimuat. Periksa koneksi Anda.';
+      });
+    }
+  }
+
+  String _voucherTierLabel(Map<String, dynamic> voucher) {
+    final tier = voucher['rarityTier']?.toString().toUpperCase();
+    if (tier == 'GRAIL') return 'GRAIL';
+    if (tier == 'RARE') return 'RARE';
+    if (tier == 'STYLE') return 'STYLE';
+    return 'COMMON';
+  }
+
+  void _selectVoucher(Map<String, dynamic> voucher) {
+    final code = voucher['voucherCode']?.toString() ?? '';
+    _voucherController.text = code;
+    _applyVoucherPreview();
   }
 
   Future<void> _loadCodSpots() async {
@@ -263,26 +306,44 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   }
 
   void _applyVoucherPreview() {
+    if (_isLoadingVouchers) {
+      setState(() => _voucherError = 'Memuat daftar voucher, coba lagi sebentar.');
+      return;
+    }
     final code = _voucherController.text.trim();
     if (code.isEmpty) {
       setState(() {
         _discountIdr = 0.0;
-        _errorMessage = null;
+        _selectedVoucher = null;
+        _voucherError = null;
       });
       return;
     }
 
+    final match = _vouchers.where(
+      (v) => (v['voucherCode']?.toString() ?? '').toUpperCase() == code.toUpperCase(),
+    );
+    if (match.isEmpty) {
+      setState(() {
+        _discountIdr = 0.0;
+        _selectedVoucher = null;
+        _voucherError = 'Kode voucher tidak ditemukan atau sudah dipakai.';
+      });
+      return;
+    }
+
+    final voucher = match.first;
     final double originalPrice = (widget.product['priceIdr'] as num?)?.toDouble() ?? 0.0;
     final double basePrice = widget.agreedPriceIdr != null && widget.agreedPriceIdr! > 0
         ? widget.agreedPriceIdr!
         : originalPrice;
-    double amount = 15000.0;
-    if (code.toUpperCase().contains('25K')) amount = 25000.0;
-    if (code.toUpperCase().contains('50K')) amount = 50000.0;
+    final double amount = (voucher['discountAmount'] as num?)?.toDouble() ?? 0.0;
 
     setState(() {
+      _selectedVoucher = voucher;
+      _voucherController.text = voucher['voucherCode']?.toString() ?? code;
       _discountIdr = amount > basePrice * 0.25 ? basePrice * 0.25 : amount;
-      _errorMessage = null;
+      _voucherError = null;
     });
   }
 
@@ -374,6 +435,14 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
 
       // Refresh catalog status
       await catalog.loadCatalog();
+
+      final appliedVoucher = _selectedVoucher;
+      if (appliedVoucher != null) {
+        await HiveService.markVoucherUsed(
+          auth.currentUserId ?? '',
+          appliedVoucher['voucherCode']?.toString() ?? '',
+        );
+      }
 
       // Instant Notification (FR-36)
       await NotificationService.showInstantNotification(
@@ -721,9 +790,18 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   child: TextField(
                     controller: _voucherController,
                     textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) {
+                      if (_selectedVoucher != null || _voucherError != null) {
+                        setState(() {
+                          _selectedVoucher = null;
+                          _discountIdr = 0.0;
+                          _voucherError = null;
+                        });
+                      }
+                    },
                     decoration: const InputDecoration(
                       labelText: 'Kode Voucher Mini-Game',
-                      hintText: 'Contoh: THRIFT-15K-XXXX',
+                      hintText: 'Pilih voucher di bawah atau ketik kodenya',
                       prefixIcon: Icon(Icons.confirmation_number_outlined, size: 18),
                     ),
                   ),
@@ -739,41 +817,89 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ),
               ],
             ),
-            () {
-final activeVouchers = HiveService.getClaimedVouchers(
-                      context.read<AuthProvider>().currentUserId ?? '',
-                    )
-                    .where((v) => v['isClaimed'] != true)
-                    .toList();
-              if (activeVouchers.isEmpty) return const SizedBox.shrink();
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-                  const Text('Pilih voucher hasil mini-game Anda:', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: activeVouchers.map((v) {
-                      final String code = v['voucherCode'] ?? '';
-                      final double disc = (v['discountAmount'] as num?)?.toDouble() ?? 15000.0;
-                      return ActionChip(
-                        backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.statusSuccess),
-                        avatar: const Icon(Icons.confirmation_number_outlined, size: 14, color: AppColors.statusSuccess),
-                        label: Text('$code (-${CurrencyConverter.format(disc)})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                        onPressed: () {
-                          _voucherController.text = code;
-                          _applyVoucherPreview();
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ],
-              );
-            }(),
+            if (_isLoadingVouchers)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Memuat voucher...',
+                  style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                ),
+              )
+            else if (_vouchers.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Voucher mini-game Anda (${_vouchers.length})',
+                style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: _vouchers.map((v) {
+                  final String code = v['voucherCode']?.toString() ?? '';
+                  final double disc = (v['discountAmount'] as num?)?.toDouble() ?? 0.0;
+                  final bool isSelected =
+                      _selectedVoucher?['voucherCode'] == code;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: () => _selectVoucher(v),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.statusSuccess.withValues(alpha: 0.12)
+                            : AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(
+                          color: isSelected ? AppColors.statusSuccess : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isSelected
+                                ? Icons.check_circle_rounded
+                                : Icons.confirmation_number_outlined,
+                            size: 14,
+                            color: AppColors.statusSuccess,
+                          ),
+                          const SizedBox(width: 6),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${_voucherTierLabel(v)} · ${CurrencyConverter.format(disc)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                code,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: AppColors.secondary,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+            if (_voucherError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _voucherError!,
+                style: const TextStyle(fontSize: 11, color: AppColors.statusError),
+              ),
+            ],
              const SizedBox(height: AppSpacing.lg),
 
             // Payment Summary Box
