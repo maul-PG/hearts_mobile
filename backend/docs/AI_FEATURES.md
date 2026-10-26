@@ -105,14 +105,18 @@ sebelum evaluasi; tabel di atas hanya analisis sensitivitas.
    cosine similarity **brute force** terhadap seluruh index.
 3. Kandidat teratas dihidrasi ulang dari database (judul, harga, kondisi) dan
    difilter `status = AVAILABLE`.
+4. Setelah pencarian katalog berhasil, Gemini Vision menganalisis foto untuk
+   menghasilkan ringkasan outfit, item terdeteksi, warna, style tags, dan keyword
+   marketplace. Analisis ini bersifat best-effort: kalau gagal, response tetap
+   berisi hasil pencarian katalog dengan `analysis: null`.
 
 Dengan katalog ratusan item, brute force lebih cepat dan lebih sederhana
 daripada menambah vector database. Tidak ada training model.
 
 ### Protokol evaluasi
 
-- Index: 131 produk. Query: 30 produk yang di-hold-out (diambil merata dari
-  katalog).
+- Index saat evaluasi: 131 produk. Query: 30 produk yang di-hold-out (diambil
+  merata dari katalog).
 - Foto query dibuat dari foto produk itu sendiri lewat transformasi Cloudinary,
   sehingga tidak ada gambar identik:
   - **mild**: `w_320,h_320,c_fill,g_center,a_8,e_brightness:-8,q_auto`
@@ -149,6 +153,9 @@ Interpretasi:
   barang yang sama. Untuk itu dibutuhkan query foto eksternal dan label manual.
 - Evaluasi hanya mengukur ranking (apakah barang benar muncul di atas), belum
   mengukur precision saat barang benar-benar tidak ada di katalog.
+- Analisis outfit memakai Gemini Vision dan tidak memengaruhi ranking. Jika
+  model timeout, quota habis, atau mengembalikan JSON tidak valid, field
+  `analysis` bernilai `null` dan pencarian katalog tetap berjalan.
 
 ---
 
@@ -160,7 +167,7 @@ cd backend
 npm run ai:index-embeddings     # bangun/refresh index visual (incremental)
 npm run ai:eval-pricing         # tabel akurasi harga (butuh DB)
 npm run ai:eval-visual-search   # tabel akurasi visual search (butuh index)
-npm run ai:verify               # 27 assertion endpoint harga + visual search
+npm run ai:verify               # 29 assertion endpoint harga + visual search
 ```
 
 Semua skrip memuat `.env` lewat `src/config/env.js`, jadi nilai
@@ -169,6 +176,12 @@ environment OS yang menimpanya.
 
 Index embedding di-cache di memori proses, jadi **restart server** setelah
 menjalankan `ai:index-embeddings` agar index baru terpakai.
+
+Untuk Render, index di-commit ke repo supaya tidak perlu build step tambahan.
+Setelah katalog berubah (seed, produk baru, atau foto produk diganti), jalankan
+ulang `npm run ai:index-embeddings`, lalu commit
+`backend/data/product-embeddings.json` dan push. Script ini incremental: hanya
+produk baru atau yang `imageUrl`-nya berubah yang di-embed ulang.
 
 ---
 
@@ -220,10 +233,25 @@ Auth: Bearer. `multipart/form-data` dengan field `image` (maks 5MB, JPG/PNG/WEBP
   "matches": [
     { "id": "...", "title": "...", "priceIdr": 9031000, "similarity": 0.94 }
   ],
-  "indexSize": 131,
+  "analysis": {
+    "isFashion": true,
+    "outfitSummary": "Look kasual dengan jaket denim cropped dan wide-leg jeans.",
+    "items": [
+      {
+        "itemType": "Cropped denim jacket",
+        "category": "Outerwear",
+        "colors": ["Biru"],
+        "styleTags": ["Casual", "Y2K"]
+      }
+    ],
+    "searchKeywords": ["jaket denim cropped", "wide leg jeans", "outfit casual"]
+  },
+  "indexSize": 120,
   "model": "gemini-embedding-2"
 }
 ```
 
-Error yang mungkin: `IMAGE_REQUIRED` (400), `NO_VISUAL_MATCH` (404),
-`INDEX_MISSING` (503, index belum dibangun), `AI_RATE_LIMIT` (429).
+`analysis` bisa bernilai `null` jika Gemini Vision gagal atau quota habis;
+field `matches` tetap valid. Error yang mungkin: `IMAGE_REQUIRED` (400),
+`NO_VISUAL_MATCH` (404), `INDEX_MISSING` (503, index belum dibangun),
+`AI_RATE_LIMIT` (429).

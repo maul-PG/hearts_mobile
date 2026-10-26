@@ -4,7 +4,7 @@ const prisma = require('../config/prisma');
 const { sendSuccess, sendError } = require('../utils/response.util');
 const { requireAuth } = require('../middlewares/auth.middleware');
 const { aiLimiter, visualSearchLimiter } = require('../middlewares/rateLimit.middleware');
-const { generateListingAi, stylistChatAi } = require('../config/gemini');
+const { analyzeOutfitImage, generateListingAi, stylistChatAi } = require('../config/gemini');
 const { validateBody } = require('../middlewares/validate.middleware');
 const { uploadSearch } = require('../middlewares/upload.middleware');
 const { buildPriceEstimate, deriveStyleTags } = require('../services/pricing.service');
@@ -186,9 +186,10 @@ router.post(
         return sendError(res, 400, 'IMAGE_REQUIRED', 'Unggah foto produk yang ingin dicari.');
       }
 
+      const mimeType = req.file.mimetype || 'image/jpeg';
       const result = await searchProductsByImage({
         buffer: req.file.buffer,
-        mimeType: req.file.mimetype || 'image/jpeg',
+        mimeType,
         limit: req.body?.limit,
       });
 
@@ -201,7 +202,12 @@ router.post(
         );
       }
 
-      return sendSuccess(res, result);
+      const analysis = await analyzeOutfitImage({
+        imageBuffer: req.file.buffer,
+        mimeType,
+      });
+
+      return sendSuccess(res, { ...result, analysis });
     } catch (error) {
       console.error('POST /ai/visual-search error:', error);
       if (/GEMINI_NOT_CONFIGURED/.test(error.message)) {

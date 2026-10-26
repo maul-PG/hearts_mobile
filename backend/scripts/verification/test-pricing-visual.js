@@ -256,6 +256,20 @@ async function runTests() {
         position === 0 || search.data.matches[position - 1].similarity >= match.similarity
     );
     assert(sortedDescending, 'Matches are ordered by descending similarity');
+
+    assert(
+      Object.prototype.hasOwnProperty.call(search.data, 'analysis'),
+      'Visual search response includes an analysis field'
+    );
+    const analysis = search.data.analysis;
+    assert(
+      analysis === null ||
+        (typeof analysis === 'object' &&
+          typeof analysis.outfitSummary === 'string' &&
+          Array.isArray(analysis.items) &&
+          Array.isArray(analysis.searchKeywords)),
+      'Visual analysis has the expected shape when present'
+    );
   } catch (error) {
     console.error('Fatal test error:', error);
     process.exitCode = 1;

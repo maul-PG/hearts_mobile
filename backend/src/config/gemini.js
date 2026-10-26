@@ -37,6 +37,38 @@ const STYLIST_RESPONSE_SCHEMA = {
   required: ['intent', 'reply', 'recommendedProductIds'],
 };
 
+const VISUAL_ANALYSIS_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    isFashion: { type: Type.BOOLEAN },
+    outfitSummary: { type: Type.STRING },
+    items: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          itemType: { type: Type.STRING },
+          category: { type: Type.STRING },
+          colors: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          styleTags: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+        },
+        required: ['itemType', 'category', 'colors', 'styleTags'],
+      },
+    },
+    searchKeywords: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: ['isFashion', 'outfitSummary', 'items', 'searchKeywords'],
+};
+
 let aiInstance = null;
 if (isKeyConfigured) {
   try {
@@ -364,6 +396,123 @@ ${focusDigest || '(tidak ada kandidat yang menonjol)'}`;
   }
 }
 
+function normalizeVisualAnalysis(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+
+  const cleanText = (value, maxLength) => {
+    if (typeof value !== 'string') return '';
+    return value.trim().slice(0, maxLength);
+  };
+
+  const cleanList = (value, maxItems, maxLength) => {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    const result = [];
+
+    for (const entry of value) {
+      if (typeof entry !== 'string') continue;
+      const text = entry.trim().slice(0, maxLength);
+      const key = text.toLowerCase();
+      if (!text || seen.has(key)) continue;
+      seen.add(key);
+      result.push(text);
+      if (result.length >= maxItems) break;
+    }
+
+    return result;
+  };
+
+  const items = (Array.isArray(parsed.items) ? parsed.items : [])
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .map((item) => ({
+      itemType: cleanText(item.itemType, 80),
+      category: cleanText(item.category, 40),
+      colors: cleanList(item.colors, 4, 30),
+      styleTags: cleanList(item.styleTags, 5, 30),
+    }))
+    .filter((item) => item.itemType && item.category)
+    .slice(0, 3);
+
+  const outfitSummary = cleanText(parsed.outfitSummary, 400);
+  if (!outfitSummary && items.length === 0) return null;
+
+  let searchKeywords = cleanList(parsed.searchKeywords, 5, 60);
+  if (searchKeywords.length === 0 && items.length > 0) {
+    searchKeywords = items
+      .map((item) => [item.colors[0], item.itemType].filter(Boolean).join(' ').trim())
+      .filter(Boolean)
+      .slice(0, 3);
+  }
+
+  return {
+    isFashion: parsed.isFashion !== false,
+    outfitSummary,
+    items,
+    searchKeywords,
+  };
+}
+
+/**
+ * Vision analysis for the visual-search result card.
+ *
+ * This is intentionally best-effort: a failed analysis must never break the
+ * catalog search, so every failure returns null and the caller keeps the
+ * existing matches response.
+ */
+async function analyzeOutfitImage({ imageBuffer, mimeType = 'image/jpeg' }) {
+  if (!aiInstance || !imageBuffer) return null;
+
+  try {
+    const prompt = `Anda adalah vision analyst untuk marketplace preloved fashion 'Hearts Collective'.
+Analisis foto ini dan identifikasi item fashion yang terlihat.
+
+Aturan:
+1. Fokus pada maksimal 3 item fashion paling dominan. Jika foto menampilkan outfit lengkap, pecah menjadi item utama.
+2. Jangan menebak merek, harga, atau bahan yang tidak terbaca.
+3. category wajib salah satu dari: Tops, Pants, Outerwear, Footwear, Dresses, Bags, Accessories, Archive, Other.
+4. colors dan styleTags: 1-3 kata per entri.
+5. outfitSummary: 1-2 kalimat Bahasa Indonesia yang deskriptif.
+6. searchKeywords: 3-5 frasa pendek Bahasa Indonesia untuk mencari item serupa di Shopee/Tokopedia.
+7. Jika foto bukan fashion, isFashion=false, items=[], searchKeywords=[], dan outfitSummary jelaskan singkat.
+
+Balas HANYA JSON valid sesuai schema.`;
+
+    const apiCall = aiInstance.models.generateContent({
+      model: modelName,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: imageBuffer.toString('base64'),
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: VISUAL_ANALYSIS_SCHEMA,
+        temperature: 0.4,
+        maxOutputTokens: 500,
+      },
+    });
+
+    const response = await withTimeout(apiCall, 8000);
+    const text = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return null;
+
+    const cleanedText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    return normalizeVisualAnalysis(JSON.parse(cleanedText));
+  } catch (error) {
+    console.warn('[WARN] Gemini analyzeOutfitImage fallback triggered:', error.message);
+    return null;
+  }
+}
+
 function getKycFallback({ originalname = 'ktp.jpg' } = {}) {
   const randomNik = `3171${Math.floor(100000000000 + Math.random() * 900000000000)}`;
   return {
@@ -479,6 +628,7 @@ function embedText(text) {
 }
 
 module.exports = {
+  analyzeOutfitImage,
   checkStylistAiHealth,
   embedImageBuffer,
   embedText,

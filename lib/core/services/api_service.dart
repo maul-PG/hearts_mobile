@@ -233,6 +233,7 @@ class ApiService {
     File? file,
     List<File>? files,
     String filesFieldName = 'images',
+    Duration timeout = const Duration(seconds: 35),
   }) async {
     try {
       final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
@@ -257,7 +258,7 @@ class ApiService {
         }
       }
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 35));
+      final streamedResponse = await request.send().timeout(timeout);
       final response = await http.Response.fromStream(streamedResponse);
       return _handleResponse(response);
     } on TimeoutException {
