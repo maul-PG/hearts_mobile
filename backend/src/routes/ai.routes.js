@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const { z } = require('zod');
 const prisma = require('../config/prisma');
 const { sendSuccess, sendError } = require('../utils/response.util');
@@ -21,6 +22,25 @@ const PRICING_CATALOG_SELECT = {
   priceIdr: true,
   styleTags: true,
 };
+
+const IMAGE_MIME_BY_EXTENSION = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+// Dart's http package sends multipart files as application/octet-stream unless
+// the caller overrides contentType. Infer the real image MIME from the filename
+// so Gemini Vision accepts the upload.
+function resolveImageMime(file) {
+  if (file.mimetype && file.mimetype !== 'application/octet-stream') {
+    return file.mimetype;
+  }
+
+  const extension = path.extname(file.originalname || '').toLowerCase();
+  return IMAGE_MIME_BY_EXTENSION[extension] || 'image/jpeg';
+}
 
 // The global handler reports a 2MB ceiling for every upload; visual search
 // accepts 5MB, so its size error is translated here.
@@ -186,7 +206,7 @@ router.post(
         return sendError(res, 400, 'IMAGE_REQUIRED', 'Unggah foto produk yang ingin dicari.');
       }
 
-      const mimeType = req.file.mimetype || 'image/jpeg';
+      const mimeType = resolveImageMime(req.file);
       const result = await searchProductsByImage({
         buffer: req.file.buffer,
         mimeType,
