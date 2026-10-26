@@ -87,7 +87,8 @@ For every non-trivial task, follow this exact loop:
   - **Backend Dev Server:** `cd backend && npm run dev`
   - **Backend Database Migration & Seeder:** `cd backend && npx prisma migrate dev && node prisma/seed.js`
   - **Backend E2E Verification Suite:** `cd backend && node scripts/verification/test-milestone2.js`
-  - **AI Feature Verification:** `cd backend && npm run ai:verify`
+  - **AI Feature Verification (offline, no DB):** `cd backend && npm run ai:verify`
+  - **AI Feature Integration Verification (needs DB):** `cd backend && npm run ai:verify:integration`
   - **Visual Search Index Build:** `cd backend && npm run ai:index-embeddings`
   - **AI Accuracy Reports:** `cd backend && npm run ai:eval-pricing` and `npm run ai:eval-visual-search`
   - **Android USB Reverse (Physical Device):** `adb reverse tcp:3000 tcp:3000`

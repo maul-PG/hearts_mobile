@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_compress_util.dart';
+import '../../core/utils/marketplace_links.dart';
 import '../../widgets/preloved_product_grid.dart';
 
 /// Pencarian visual: foto barang -> produk paling mirip di katalog.
@@ -239,6 +241,38 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
                     .map((keyword) => Chip(label: Text(keyword)))
                     .toList(),
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _openMarketplace(keywords, shopee: true),
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 15),
+                    label: const Text('Shopee', style: TextStyle(fontSize: 12)),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openMarketplace(keywords, shopee: false),
+                    icon: const Icon(Icons.storefront_outlined, size: 15),
+                    label: const Text(
+                      'Tokopedia',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               TextButton.icon(
                 onPressed: () => _copyKeywords(keywords),
@@ -308,13 +342,36 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     );
   }
 
-  Future<void> _copyKeywords(List<String> keywords) async {
+  Future<void> _openMarketplace(
+    List<String> keywords, {
+    required bool shopee,
+  }) async {
+    final keyword = keywords.first;
+    final uri = shopee ? shopeeSearchUri(keyword) : tokopediaSearchUri(keyword);
+
+    var launched = false;
+    try {
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      launched = false;
+    }
+    if (launched) return;
+
+    await _copyKeywords(
+      keywords,
+      message: 'Marketplace tidak bisa dibuka. Kata kunci disalin, tempel manual di aplikasi.',
+    );
+  }
+
+  Future<void> _copyKeywords(List<String> keywords, {String? message}) async {
     await Clipboard.setData(ClipboardData(text: keywords.join(', ')));
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kata kunci disalin. Tempel di Shopee atau Tokopedia.'),
+      SnackBar(
+        content: Text(
+          message ?? 'Kata kunci disalin. Tempel di Shopee atau Tokopedia.',
+        ),
       ),
     );
   }

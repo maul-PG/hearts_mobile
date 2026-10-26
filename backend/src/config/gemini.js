@@ -633,6 +633,7 @@ module.exports = {
   embedImageBuffer,
   embedText,
   generateListingAi,
+  normalizeVisualAnalysis,
   stylistChatAi,
   verifyKycAi,
 };

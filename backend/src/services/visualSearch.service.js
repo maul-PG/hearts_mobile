@@ -142,6 +142,48 @@ async function searchProductsByImage({ buffer, mimeType, limit }) {
   return { matches, indexSize: index.items.length, model: index.model };
 }
 
+function compareIndexToCatalog(indexItems, products) {
+  const indexedById = new Map(indexItems.map((item) => [item.id, item]));
+  const availableIds = new Set(products.map((product) => product.id));
+  let missing = 0;
+  let stale = 0;
+
+  for (const product of products) {
+    const indexed = indexedById.get(product.id);
+    if (!indexed) {
+      missing += 1;
+    } else if (indexed.imageUrl !== product.imageUrl) {
+      stale += 1;
+    }
+  }
+
+  const orphaned = indexItems.filter((item) => !availableIds.has(item.id)).length;
+
+  return {
+    missing,
+    stale,
+    orphaned,
+    isFresh: missing === 0 && stale === 0,
+  };
+}
+
+async function checkVisualIndexFreshness() {
+  const index = await loadIndex();
+  const products = await prisma.product.findMany({
+    where: { status: 'AVAILABLE' },
+    select: { id: true, imageUrl: true },
+  });
+  const comparison = compareIndexToCatalog(index.items, products);
+
+  return {
+    ready: true,
+    indexItems: index.items.length,
+    availableProducts: products.length,
+    ...comparison,
+    generatedAt: index.generatedAt,
+  };
+}
+
 async function getIndexStatus() {
   try {
     const index = await loadIndex();
@@ -159,6 +201,8 @@ async function getIndexStatus() {
 
 module.exports = {
   INDEX_PATH,
+  checkVisualIndexFreshness,
+  compareIndexToCatalog,
   decodeVector,
   encodeVector,
   getIndexStatus,

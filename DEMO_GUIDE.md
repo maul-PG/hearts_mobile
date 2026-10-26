@@ -60,7 +60,8 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000
 - Dari Home atau Search, tekan ikon **Cari dengan Foto**.
 - Ambil foto produk lewat **Kamera** atau **Galeri**.
 - Tunjukkan hasil pencarian katalog Hearts Collective, lalu kartu **Analisis AI** berisi ringkasan outfit, item terdeteksi, warna, dan style tags.
-- Tekan **"Salin kata kunci"** untuk memakai keyword tersebut di Shopee/Tokopedia.
+- Tekan tombol **Shopee** atau **Tokopedia** untuk langsung membuka pencarian marketplace memakai keyword pertama.
+- Kalau aplikasi marketplace tidak tersedia, tekan **"Salin kata kunci"** untuk menempel keyword secara manual.
 
 ### Langkah 5: Sensor Gyroscope Parallax 3D & Stiker Hologram (FR-24)
 - Buka halaman **Detail Produk**.

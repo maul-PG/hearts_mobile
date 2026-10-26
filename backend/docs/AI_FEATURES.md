@@ -167,7 +167,9 @@ cd backend
 npm run ai:index-embeddings     # bangun/refresh index visual (incremental)
 npm run ai:eval-pricing         # tabel akurasi harga (butuh DB)
 npm run ai:eval-visual-search   # tabel akurasi visual search (butuh index)
-npm run ai:verify               # 29 assertion endpoint harga + visual search
+npm run ai:verify               # contract test offline (tanpa DB/Gemini)
+npm run ai:verify:integration   # 29 assertion endpoint harga + visual search (butuh DB)
+npm run ai:verify:all           # offline + integration
 ```
 
 Semua skrip memuat `.env` lewat `src/config/env.js`, jadi nilai
@@ -182,6 +184,11 @@ Setelah katalog berubah (seed, produk baru, atau foto produk diganti), jalankan
 ulang `npm run ai:index-embeddings`, lalu commit
 `backend/data/product-embeddings.json` dan push. Script ini incremental: hanya
 produk baru atau yang `imageUrl`-nya berubah yang di-embed ulang.
+
+Saat startup, server membandingkan index dengan produk `AVAILABLE` dan menulis
+log `visual index fresh` atau `visual index stale` berisi jumlah `missing`,
+`changed`, dan `orphaned`. Jika statusnya stale, jalankan ulang
+`npm run ai:index-embeddings` lalu restart server.
 
 ---
 

@@ -16,7 +16,10 @@
     "ai:index-embeddings": "node scripts/index-product-embeddings.js",
     "ai:eval-pricing": "node scripts/evaluation/eval-pricing.js",
     "ai:eval-visual-search": "node scripts/evaluation/eval-visual-search.js",
-    "ai:verify": "node scripts/verification/test-pricing-visual.js"
+    "ai:verify": "npm run ai:verify:offline",
+    "ai:verify:offline": "node test/aiContract.test.js",
+    "ai:verify:integration": "node scripts/verification/test-pricing-visual.js",
+    "ai:verify:all": "npm run ai:verify:offline && npm run ai:verify:integration"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

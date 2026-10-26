@@ -23,9 +23,12 @@ const adminRoutes = require('./routes/admin.routes');
 const { startAuctionScheduler, stopAuctionScheduler } = require('./jobs/auctionScheduler');
 const { startOrderScheduler, stopOrderScheduler } = require('./jobs/orderScheduler');
 const { checkStylistAiHealth } = require('./config/gemini');
+const { checkVisualIndexFreshness } = require('./services/visualSearch.service');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+app.set('trust proxy', 1);
 
 // Security & Parsing Middlewares
 app.use(helmet({
@@ -107,6 +110,22 @@ if (require.main === module) {
         }
       })
       .catch((error) => console.warn('[AI] stylist health check error:', error.message));
+
+    checkVisualIndexFreshness()
+      .then((status) => {
+        if (!status.isFresh) {
+          console.warn(
+            `[AI] visual index stale: available=${status.availableProducts}, indexed=${status.indexItems}, missing=${status.missing}, changed=${status.stale}, orphaned=${status.orphaned}. Run npm run ai:index-embeddings.`
+          );
+        } else if (status.orphaned > 0) {
+          console.log(
+            `[AI] visual index fresh: ${status.indexItems} items (${status.orphaned} orphaned entries)`
+          );
+        } else {
+          console.log(`[AI] visual index fresh: ${status.indexItems} items (generatedAt ${status.generatedAt})`);
+        }
+      })
+      .catch((error) => console.warn('[AI] visual index freshness check skipped:', error.message));
   });
 
   const shutdown = (signal) => {
