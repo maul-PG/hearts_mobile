@@ -276,213 +276,146 @@ class _HubIconPainter extends CustomPainter {
     canvas.drawPath(tag, stroke);
   }
 
-  /// Pesawat kertas origami ramping 24x24 — moncong ↗ (20,4), outline tunggal + lipatan tengah + jejak halus.
+  /// Pesawat kertas origami 24x24 mengarah serong kanan-atas
   void _paintPaperPlane(Canvas canvas, Paint stroke, Paint fill) {
-    // Main outline: nose → right wing → tail → left wing → nose
-    final plane = Path()
-      ..moveTo(20, 4)      // nose
-      ..lineTo(16, 12)     // right wing tip
-      ..lineTo(12, 16)     // tail center
-      ..lineTo(8, 12)      // left wing tip
-      ..close();           // back to nose
-    canvas.drawPath(plane, stroke);
-
-    // Subtle face fill (top facet)
-    final topFacet = Path()
-      ..moveTo(12, 6)
-      ..lineTo(18, 10)
-      ..lineTo(12, 14)
-      ..lineTo(6, 10)
+    // Sayap kanan & moncong
+    final rightWing = Path()
+      ..moveTo(21.0, 3.0)
+      ..lineTo(3.0, 10.5)
+      ..lineTo(10.5, 13.5)
       ..close();
-    canvas.drawPath(topFacet, fill..color = color.withValues(alpha: 0.12));
+    canvas.drawPath(rightWing, fill..color = color.withValues(alpha: 0.12));
+    canvas.drawPath(rightWing, stroke);
 
-    // Center crease line
-    canvas.drawLine(const Offset(12, 5), const Offset(12, 15), stroke);
+    // Sayap kiri & lipatan bawah
+    final leftWing = Path()
+      ..moveTo(21.0, 3.0)
+      ..lineTo(10.5, 13.5)
+      ..lineTo(13.5, 21.0)
+      ..close();
+    canvas.drawPath(leftWing, stroke);
 
-    // Wing fold lines
-    canvas.drawLine(const Offset(12, 9), const Offset(16, 12), stroke);
-    canvas.drawLine(const Offset(12, 9), const Offset(8, 12), stroke);
+    // Garis lipatan tengah
+    canvas.drawLine(const Offset(21.0, 3.0), const Offset(10.5, 13.5), stroke);
 
-    // Tiny motion trail from tail (short curve inside canvas)
+    // Jejak terbang halus (trail)
     final trail = Path()
-      ..moveTo(5, 18)
-      ..quadraticBezierTo(6, 20, 8, 20);
-    canvas.drawPath(trail, Paint()
-      ..color = color.withValues(alpha: 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round);
+      ..moveTo(4.0, 16.5)
+      ..quadraticBezierTo(5.5, 19.5, 8.5, 20.0);
+    canvas.drawPath(
+      trail,
+      Paint()
+        ..color = color.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
-  /// Arcade joystick isometrik 24x24 — base pipih y=16..20, shaft miring ke knob (13,8) r=3.5 + hilite.
+  /// Arcade Joystick retro 24x24: base dudukan, tuas shaft miring, bola knob, & aksen tombol
   void _paintJoystick(Canvas canvas, Paint stroke, Paint fill) {
-    // Base top face (isometric, y=12..16)
-    final baseTop = Path()
-      ..moveTo(8, 12)
-      ..lineTo(16, 10)
-      ..lineTo(18, 13)
-      ..lineTo(10, 15)
-      ..close();
-    canvas.drawPath(baseTop, fill..color = color.withValues(alpha: 0.12));
-    canvas.drawPath(baseTop, stroke);
+    // Base platform elips/persegi melengkung di bawah
+    final baseRect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(4.5, 14.5, 15.0, 6.0),
+      const Radius.circular(3.0),
+    );
+    canvas.drawRRect(baseRect, fill..color = color.withValues(alpha: 0.12));
+    canvas.drawRRect(baseRect, stroke);
 
-    // Base front face (y=16..20)
-    final baseFront = Path()
-      ..moveTo(8, 16)
-      ..lineTo(10, 19)
-      ..lineTo(18, 19)
-      ..lineTo(16, 16)
-      ..close();
-    canvas.drawPath(baseFront, stroke);
+    // Titik tombol kecil di base kanan
+    canvas.drawCircle(const Offset(15.5, 17.5), 1.0, stroke);
 
-    // Base right face
-    final baseRight = Path()
-      ..moveTo(16, 10)
-      ..lineTo(18, 13)
-      ..lineTo(18, 19)
-      ..lineTo(16, 16)
-      ..close();
-    canvas.drawPath(baseRight, stroke);
-
-    // Shaft (angled from base center to knob)
-    final shaftTop = Offset(12, 14);
-    final shaftBottom = Offset(13, 8);
-    canvas.drawLine(shaftTop, shaftBottom, Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round);
-
-    // Knob sphere
-    final knobCenter = Offset(13, 8);
-    final knobRadius = 3.5;
-    canvas.drawCircle(knobCenter, knobRadius, stroke);
-
-    // Equator line
+    // Tuas / shaft miring halus
     canvas.drawLine(
-      Offset(knobCenter.dx - knobRadius * 0.7, knobCenter.dy),
-      Offset(knobCenter.dx + knobRadius * 0.7, knobCenter.dy),
-      stroke,
+      const Offset(10.5, 14.5),
+      const Offset(12.0, 9.0),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
     );
 
-    // Specular highlight (small arc top-left)
-    final highlightPaint = Paint()
-      ..color = color.withValues(alpha: 0.9)
-      ..style = PaintingStyle.fill;
+    // Bola / knob kepala joystick
+    canvas.drawCircle(const Offset(12.0, 6.5), 3.5, stroke);
     canvas.drawCircle(
-      Offset(knobCenter.dx - 1.2, knobCenter.dy - 1.2),
-      0.9,
-      highlightPaint,
+      const Offset(12.0, 6.5),
+      3.5,
+      fill..color = color.withValues(alpha: 0.15),
+    );
+    // Highlight kecil pada bola
+    canvas.drawCircle(
+      const Offset(11.0, 5.5),
+      0.8,
+      fill..color = color.withValues(alpha: 0.9),
     );
   }
 
-  /// Kaos streetwear boxy 24x24 — leher y=5, bahu x=4/20, hem y=20, jahitan samping + 1 sparkle dada kiri (15,10) r=2.2.
+  /// Kaos boxy streetwear 24x24 dengan kerah crewneck, lengan pendek jelas, dan sparkle
   void _paintTeeSparkle(Canvas canvas, Paint stroke, Paint fill) {
-    // Front outline (boxy tee)
+    // Siluet Kaos Lengkap (bahu, lengan kiri/kanan, badan, keliman bawah)
     final tee = Path()
-      ..moveTo(4, 5)      // left shoulder
-      ..lineTo(20, 5)     // right shoulder
-      ..lineTo(21, 20)    // right hem
-      ..lineTo(3, 20)     // left hem
+      ..moveTo(9.0, 5.0)
+      ..quadraticBezierTo(12.0, 7.0, 15.0, 5.0) // Kerah leher (crewneck)
+      ..lineTo(19.5, 7.0)                       // Bahu kanan
+      ..lineTo(21.5, 10.5)                      // Ujung lengan kanan luar
+      ..lineTo(18.5, 12.0)                      // Ujung lengan kanan bawah
+      ..lineTo(17.5, 10.5)                      // Ketiak kanan
+      ..lineTo(17.5, 20.0)                      // Pinggul kanan ke bawah
+      ..lineTo(6.5, 20.0)                       // Keliman bawah
+      ..lineTo(6.5, 10.5)                       // Ketiak kiri
+      ..lineTo(5.5, 12.0)                       // Ujung lengan kiri bawah
+      ..lineTo(2.5, 10.5)                       // Ujung lengan kiri luar
+      ..lineTo(4.5, 7.0)                        // Bahu kiri
       ..close();
+
     canvas.drawPath(tee, fill..color = color.withValues(alpha: 0.12));
     canvas.drawPath(tee, stroke);
 
-    // Neckline
-    final neck = Path()
-      ..moveTo(9, 5)
-      ..quadraticBezierTo(12, 3, 15, 5);
-    canvas.drawPath(neck, stroke);
-
-    // Side seam (right edge for volume)
-    canvas.drawLine(const Offset(20, 5), const Offset(21, 20), stroke);
-
-    // Sleeves (dropped shoulder hints)
-    canvas.drawLine(const Offset(4, 9), const Offset(2, 12), stroke);
-    canvas.drawLine(const Offset(20, 9), const Offset(22, 12), stroke);
-
-    // Single 4-point sparkle at left chest
-    final sparkleColor = color.withValues(alpha: 0.95);
-    final c = const Offset(15, 10);
-    final r = 2.2;
+    // Bintang sparkle AI di dada kiri
+    final sc = const Offset(14.0, 12.5);
+    final double sr = 2.2;
     final sparkle = Path()
-      ..moveTo(c.dx, c.dy - r)
-      ..quadraticBezierTo(c.dx + r * 0.25, c.dy - r * 0.25, c.dx + r, c.dy)
-      ..quadraticBezierTo(c.dx + r * 0.25, c.dy + r * 0.25, c.dx, c.dy + r)
-      ..quadraticBezierTo(c.dx - r * 0.25, c.dy + r * 0.25, c.dx - r, c.dy)
-      ..quadraticBezierTo(c.dx - r * 0.25, c.dy - r * 0.25, c.dx, c.dy - r)
+      ..moveTo(sc.dx, sc.dy - sr)
+      ..quadraticBezierTo(sc.dx + sr * 0.2, sc.dy - sr * 0.2, sc.dx + sr, sc.dy)
+      ..quadraticBezierTo(sc.dx + sr * 0.2, sc.dy + sr * 0.2, sc.dx, sc.dy + sr)
+      ..quadraticBezierTo(sc.dx - sr * 0.2, sc.dy + sr * 0.2, sc.dx - sr, sc.dy)
+      ..quadraticBezierTo(sc.dx - sr * 0.2, sc.dy - sr * 0.2, sc.dx, sc.dy - sr)
       ..close();
-    canvas.drawPath(sparkle, Paint()..color = sparkleColor..style = PaintingStyle.fill);
+    canvas.drawPath(sparkle, Paint()..color = color..style = PaintingStyle.fill);
   }
 
-  /// Trunk/koper vintage isometrik 24x24 — top face (6,6)-(18,3)-(20,8)-(8,11), front down to y=19, strap x=12, padlock (12,13).
+  /// Peti / Trunk koper luxury vintage 24x24 dengan handle, lis pembagi, dan gembok
   void _paintVintageTrunk(Canvas canvas, Paint stroke, Paint fill) {
-    // Top face
-    final top = Path()
-      ..moveTo(6, 6)
-      ..lineTo(18, 3)
-      ..lineTo(20, 8)
-      ..lineTo(8, 11)
-      ..close();
-    canvas.drawPath(top, fill..color = color.withValues(alpha: 0.12));
-    canvas.drawPath(top, stroke);
+    // Bodi utama koper
+    final trunk = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(4.0, 7.5, 16.0, 12.5),
+      const Radius.circular(2.5),
+    );
+    canvas.drawRRect(trunk, fill..color = color.withValues(alpha: 0.12));
+    canvas.drawRRect(trunk, stroke);
 
-    // Front face
-    final front = Path()
-      ..moveTo(6, 6)
-      ..lineTo(8, 11)
-      ..lineTo(8, 19)
-      ..lineTo(6, 14)
-      ..close();
-    canvas.drawPath(front, stroke);
+    // Handle koper di atas
+    final handle = Path()
+      ..moveTo(9.5, 7.5)
+      ..lineTo(9.5, 5.0)
+      ..lineTo(14.5, 5.0)
+      ..lineTo(14.5, 7.5);
+    canvas.drawPath(handle, stroke);
 
-    // Right side face
-    final right = Path()
-      ..moveTo(18, 3)
-      ..lineTo(20, 8)
-      ..lineTo(20, 16)
-      ..lineTo(18, 11)
-      ..close();
-    canvas.drawPath(right, stroke);
+    // Garis bukaan horizontal tengah
+    canvas.drawLine(const Offset(4.0, 13.5), const Offset(20.0, 13.5), stroke);
 
-    // Front vertical edges
-    canvas.drawLine(const Offset(6, 6), const Offset(6, 14), stroke);
-    canvas.drawLine(const Offset(18, 3), const Offset(18, 11), stroke);
+    // Tali strap kulit vertikal kiri & kanan
+    canvas.drawLine(const Offset(8.0, 7.5), const Offset(8.0, 20.0), stroke);
+    canvas.drawLine(const Offset(16.0, 7.5), const Offset(16.0, 20.0), stroke);
 
-    // Center vertical strap
-    canvas.drawLine(const Offset(12, 7), const Offset(12, 17), Paint()
-      ..color = color.withValues(alpha: 0.5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round);
-
-    // Padlock at (12, 13)
-    final lockX = 12.0;
-    final lockY = 13.0;
-    final lockBody = Path()
-      ..moveTo(lockX - 2, lockY - 1)
-      ..lineTo(lockX + 2, lockY - 1)
-      ..lineTo(lockX + 2, lockY + 2)
-      ..quadraticBezierTo(lockX + 2, lockY + 3, lockX + 1.5, lockY + 3)
-      ..lineTo(lockX - 1.5, lockY + 3)
-      ..quadraticBezierTo(lockX - 2, lockY + 3, lockX - 2, lockY + 2)
-      ..close();
-    canvas.drawPath(lockBody, fill..color = color.withValues(alpha: 0.12));
-    canvas.drawPath(lockBody, stroke);
-
-    // Shackle (U-shape)
-    final shackle = Path()
-      ..moveTo(lockX - 0.8, lockY - 1)
-      ..lineTo(lockX - 0.8, lockY - 2.5)
-      ..quadraticBezierTo(lockX - 0.8, lockY - 3, lockX, lockY - 3)
-      ..quadraticBezierTo(lockX + 0.8, lockY - 3, lockX + 0.8, lockY - 2.5)
-      ..lineTo(lockX + 0.8, lockY - 1);
-    canvas.drawPath(shackle, Paint()
-      ..color = color.withValues(alpha: 0.85)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round);
+    // Plat gembok / hasp di tengah
+    final lockRect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(10.5, 12.0, 3.0, 3.5),
+      const Radius.circular(1.0),
+    );
+    canvas.drawRRect(lockRect, Paint()..color = color..style = PaintingStyle.fill);
   }
 
   /// Bintang empat arah kecil.

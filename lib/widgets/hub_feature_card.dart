@@ -59,8 +59,9 @@ class HubFeatureCard extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 10.2,
                 fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
                 color: AppColors.primary,
               ),
               maxLines: 1,
