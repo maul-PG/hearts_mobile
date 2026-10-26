@@ -501,7 +501,7 @@ Balas HANYA JSON valid sesuai schema.`;
       },
     });
 
-    const response = await withTimeout(apiCall, 30000);
+    const response = await withTimeout(apiCall, 45000);
     const text = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) return null;
 
