@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../screens/hub/dress_up_game.dart';
 import '../screens/hub/hub_feature_pages.dart';
-import '../screens/hub/style_challenge_game.dart';
 import 'hub_feature_card.dart';
 import 'hub_icons.dart';
 
@@ -22,7 +22,7 @@ class HubFeatureRow extends StatelessWidget {
     ),
     _HubFeature(
       icon: HubIconKind.gem,
-      title: 'Style Game',
+      title: 'Dress-Up',
       builder: _buildStyleGame,
     ),
     _HubFeature(
@@ -39,7 +39,7 @@ class HubFeatureRow extends StatelessWidget {
 
   static Widget _buildLbsMap(BuildContext context) => const LbsMapPage();
   static Widget _buildAiStylist(BuildContext context) => const AiStylistPage();
-  static Widget _buildStyleGame(BuildContext context) => const StyleChallengeGame();
+  static Widget _buildStyleGame(BuildContext context) => const DressUpGame();
   static Widget _buildThriftCatch(BuildContext context) => const ThriftCatchPage();
 
   @override
