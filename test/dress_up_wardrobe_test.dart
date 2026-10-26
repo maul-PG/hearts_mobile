@@ -115,5 +115,27 @@ void main() {
     // Misc blush
     expect(File('assets/images/dress_up/misc/blush.png').existsSync(), isTrue);
     expect(File('assets/images/dress_up/misc/blush_2.png').existsSync(), isTrue);
+
+    // Thumbnails: tops (30), bottoms (18), hair (75), eyes (30)
+    for (int c = 1; c <= 5; c++) {
+      for (int s = 1; s <= 6; s++) {
+        expect(File(KeriAvatarState.topThumbnail(c, s)).existsSync(), isTrue);
+      }
+    }
+    for (int c = 1; c <= 3; c++) {
+      for (int s = 1; s <= 6; s++) {
+        expect(File(KeriAvatarState.bottomThumbnail(c, s)).existsSync(), isTrue);
+      }
+    }
+    for (int c = 1; c <= 5; c++) {
+      for (int clr = 1; clr <= 15; clr++) {
+        expect(File(KeriAvatarState.hairThumbnail(c, clr)).existsSync(), isTrue);
+      }
+    }
+    for (int c = 1; c <= 3; c++) {
+      for (int clr = 1; clr <= 10; clr++) {
+        expect(File(KeriAvatarState.eyesThumbnail(c, clr)).existsSync(), isTrue);
+      }
+    }
   });
 }

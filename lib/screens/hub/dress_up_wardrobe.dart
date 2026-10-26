@@ -43,6 +43,15 @@ class KeriAvatarState {
     _ => null,
   };
 
+  static String topThumbnail(int choice, int style) =>
+      'assets/images/dress_up/thumbnails/tops/top${choice}_$style.png';
+  static String bottomThumbnail(int choice, int style) =>
+      'assets/images/dress_up/thumbnails/bottoms/bottom${choice}_$style.png';
+  static String hairThumbnail(int choice, int color) =>
+      'assets/images/dress_up/thumbnails/hair/hair${choice}_$color.png';
+  static String eyesThumbnail(int choice, int color) =>
+      'assets/images/dress_up/thumbnails/eyes/eyes${choice}_$color.png';
+
   String get dominantStyleTag {
     final topTag = keriTopModels[topChoice - 1].styleTag;
     final bottomTag = keriBottomModels[bottomChoice - 1].styleTag;

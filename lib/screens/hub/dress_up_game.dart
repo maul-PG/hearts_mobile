@@ -88,8 +88,7 @@ class _DressUpGameState extends State<DressUpGame> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Header
+            children: [\
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -105,9 +104,9 @@ class _DressUpGameState extends State<DressUpGame> {
                           color: AppColors.secondary,
                         ),
                       ),
-                      Text(
+                      const Text(
                         'Look OOTD Terkurasi',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'PlayfairDisplay',
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -354,7 +353,6 @@ class _DressUpGameState extends State<DressUpGame> {
                               ),
                               child: Row(
                                 children: [
-                                  // Mini Avatar Thumbnail
                                   SizedBox(
                                     width: 44,
                                     height: 44,
@@ -388,7 +386,6 @@ class _DressUpGameState extends State<DressUpGame> {
                                       ],
                                     ),
                                   ),
-                                  // Terapkan Button
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(
                                       minimumSize: const Size(60, 32),
@@ -404,7 +401,6 @@ class _DressUpGameState extends State<DressUpGame> {
                                     child: const Text('Pakai', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
                                   ),
                                   const SizedBox(width: 6),
-                                  // Hapus Button
                                   IconButton(
                                     icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.error),
                                     onPressed: () async {
@@ -484,7 +480,6 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Soft studio ambient background
             Positioned.fill(
               child: Container(
                 decoration: const BoxDecoration(
@@ -499,16 +494,12 @@ class _DressUpGameState extends State<DressUpGame> {
                 ),
               ),
             ),
-
-            // Character Layer Stack
             Center(
               child: AspectRatio(
                 aspectRatio: 474 / 960,
                 child: KeriAvatarWidget(state: _state),
               ),
             ),
-
-            // OOTD Card Button (Top-Right of stage)
             Positioned(
               top: 10,
               right: 10,
@@ -526,8 +517,6 @@ class _DressUpGameState extends State<DressUpGame> {
                 onPressed: _openOotdCardDialog,
               ),
             ),
-
-            // Credit watermark chip (Konett CC-BY attribution)
             Positioned(
               left: 10,
               bottom: 8,
@@ -561,13 +550,10 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Category Tabs Bar
             _buildCategoryTabs(),
             const Divider(height: 1, color: AppColors.border),
-
-            // Category Specific Selector
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 148, maxHeight: 180),
+              constraints: const BoxConstraints(minHeight: 200, maxHeight: 236),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: switch (_selectedTab) {
@@ -645,7 +631,7 @@ class _DressUpGameState extends State<DressUpGame> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         itemCount: keriCuratedPresets.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, i) {
           final preset = keriCuratedPresets[i];
           return GestureDetector(
@@ -654,60 +640,95 @@ class _DressUpGameState extends State<DressUpGame> {
               _showFloatingSnack('Tema "${preset.name}" diterapkan!');
             },
             child: Container(
-              width: 170,
-              padding: const EdgeInsets.all(10),
+              width: 195,
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Text(
-                          preset.name,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        width: 48,
+                        height: 48,
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          color: AppColors.neutral,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.border),
                         ),
-                        child: Text(
-                          preset.styleTag,
-                          style: const TextStyle(fontSize: 7.5, fontWeight: FontWeight.w800, color: AppColors.neutral),
+                        child: KeriAvatarWidget(state: preset.state, isHeadshot: true),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              preset.name,
+                              style: const TextStyle(
+                                fontFamily: 'PlayfairDisplay',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                              ),
+                              child: Text(
+                                preset.styleTag,
+                                style: const TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.neutral,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Expanded(
                     child: Text(
                       preset.description,
-                      style: const TextStyle(fontSize: 9.5, color: AppColors.secondary, height: 1.25),
+                      style: const TextStyle(fontSize: 10, color: AppColors.secondary, height: 1.3),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: AppColors.neutral,
+                      color: AppColors.primary,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: AppColors.border),
                     ),
-                    child: const Text('Coba Tema Ini', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    child: const Text(
+                      'Terapkan Look Ini',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.neutral),
+                    ),
                   ),
                 ],
               ),
@@ -727,21 +748,73 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Row of 5 Hair Styles
+            // Row of 5 Hair Styles with Live Color Thumbnail
             SizedBox(
-              height: 72,
+              height: 114,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: keriHairStyles.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, i) {
                   final item = keriHairStyles[i];
                   final isSelected = _state.hairChoice == item.index;
-                  return _buildModelChip(
-                    label: item.name,
-                    styleTag: item.styleTag,
-                    isSelected: isSelected,
+                  final thumbAsset = KeriAvatarState.hairThumbnail(item.index, _state.hairColor);
+
+                  return GestureDetector(
                     onTap: () => _updateState(_state.copyWith(hairChoice: item.index)),
+                    child: Container(
+                      width: 92,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.surface : AppColors.neutral,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                          width: isSelected ? 2 : 1,
+                        ),
+                        boxShadow: [
+                          if (isSelected)
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Image.asset(thumbAsset, fit: BoxFit.contain),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.name.split(' ').first,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                              color: isSelected ? AppColors.primary : AppColors.secondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            item.styleTag,
+                            style: TextStyle(
+                              fontSize: 7.5,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected ? AppColors.tertiary : AppColors.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
@@ -792,9 +865,9 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 5 Top Models
+            // 5 Top Model Silhouettes (Chips with Mini Thumbnails)
             SizedBox(
-              height: 72,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: keriTopModels.length,
@@ -802,42 +875,112 @@ class _DressUpGameState extends State<DressUpGame> {
                 itemBuilder: (context, i) {
                   final item = keriTopModels[i];
                   final isSelected = _state.topChoice == item.index;
-                  return _buildModelChip(
-                    label: item.name,
-                    styleTag: item.styleTag,
-                    isSelected: isSelected,
+                  final thumb = KeriAvatarState.topThumbnail(item.index, 1);
+
+                  return GestureDetector(
                     onTap: () => _updateState(_state.copyWith(topChoice: item.index)),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.primary : AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(thumb, width: 22, height: 22, fit: BoxFit.contain),
+                          const SizedBox(width: 6),
+                          Text(
+                            item.name.split(' ').first,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected ? AppColors.neutral : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
             ),
             const SizedBox(height: 10),
 
-            // 6 Motif / Color Variants
+            // 6 Visual Garment Cards with Real Fabric Thumbnails
             Row(
               children: [
-                const Text('Varian Motif & Warna:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                const Text('Pilihan Motif & Warna:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                 const SizedBox(width: 6),
                 Text(
-                  'Motif #${_state.topStyle}',
+                  'Varian #${_state.topStyle}',
                   style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: List.generate(6, (i) {
-                final styleIndex = i + 1;
-                final isSelected = _state.topStyle == styleIndex;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _buildNumberedChip(
-                    number: styleIndex,
-                    isSelected: isSelected,
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 100,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 6,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final styleIndex = i + 1;
+                  final isSelected = _state.topStyle == styleIndex;
+                  final thumbAsset = KeriAvatarState.topThumbnail(_state.topChoice, styleIndex);
+
+                  return GestureDetector(
                     onTap: () => _updateState(_state.copyWith(topStyle: styleIndex)),
-                  ),
-                );
-              }),
+                    child: Container(
+                      width: 82,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.surface : AppColors.neutral,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                          width: isSelected ? 2 : 1,
+                        ),
+                        boxShadow: [
+                          if (isSelected)
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Image.asset(thumbAsset, fit: BoxFit.contain),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Motif #$styleIndex',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected ? AppColors.primary : AppColors.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -854,9 +997,9 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 3 Bottom Models
+            // 3 Bottom Model Silhouettes
             SizedBox(
-              height: 72,
+              height: 40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: keriBottomModels.length,
@@ -864,21 +1007,45 @@ class _DressUpGameState extends State<DressUpGame> {
                 itemBuilder: (context, i) {
                   final item = keriBottomModels[i];
                   final isSelected = _state.bottomChoice == item.index;
-                  return _buildModelChip(
-                    label: item.name,
-                    styleTag: item.styleTag,
-                    isSelected: isSelected,
+                  final thumb = KeriAvatarState.bottomThumbnail(item.index, 1);
+
+                  return GestureDetector(
                     onTap: () => _updateState(_state.copyWith(bottomChoice: item.index)),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.primary : AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(thumb, width: 22, height: 22, fit: BoxFit.contain),
+                          const SizedBox(width: 6),
+                          Text(
+                            item.name,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected ? AppColors.neutral : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
             ),
             const SizedBox(height: 10),
 
-            // 6 Motif / Color Variants
+            // 6 Visual Garment Cards
             Row(
               children: [
-                const Text('Varian Denim / Warna:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                const Text('Pilihan Denim & Warna:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                 const SizedBox(width: 6),
                 Text(
                   'Varian #${_state.bottomStyle}',
@@ -886,20 +1053,66 @@ class _DressUpGameState extends State<DressUpGame> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: List.generate(6, (i) {
-                final styleIndex = i + 1;
-                final isSelected = _state.bottomStyle == styleIndex;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _buildNumberedChip(
-                    number: styleIndex,
-                    isSelected: isSelected,
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 100,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 6,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final styleIndex = i + 1;
+                  final isSelected = _state.bottomStyle == styleIndex;
+                  final thumbAsset = KeriAvatarState.bottomThumbnail(_state.bottomChoice, styleIndex);
+
+                  return GestureDetector(
                     onTap: () => _updateState(_state.copyWith(bottomStyle: styleIndex)),
-                  ),
-                );
-              }),
+                    child: Container(
+                      width: 82,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.surface : AppColors.neutral,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : AppColors.border,
+                          width: isSelected ? 2 : 1,
+                        ),
+                        boxShadow: [
+                          if (isSelected)
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: Image.asset(thumbAsset, fit: BoxFit.contain),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Varian #$styleIndex',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected ? AppColors.primary : AppColors.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -916,7 +1129,7 @@ class _DressUpGameState extends State<DressUpGame> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 3 Eye Shapes
+            // 3 Eye Shapes with Real Eye Thumbnail
             Row(
               children: [
                 for (final eye in keriEyesShapes) ...[
@@ -925,22 +1138,33 @@ class _DressUpGameState extends State<DressUpGame> {
                     child: GestureDetector(
                       onTap: () => _updateState(_state.copyWith(eyesChoice: eye.index)),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _state.eyesChoice == eye.index ? AppColors.primary : AppColors.surface,
+                          color: _state.eyesChoice == eye.index ? AppColors.surface : AppColors.neutral,
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           border: Border.all(
                             color: _state.eyesChoice == eye.index ? AppColors.primary : AppColors.border,
+                            width: _state.eyesChoice == eye.index ? 2 : 1,
                           ),
                         ),
-                        child: Text(
-                          eye.name,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _state.eyesChoice == eye.index ? AppColors.neutral : AppColors.primary,
-                          ),
+                        child: Column(
+                          children: [
+                            Image.asset(
+                              KeriAvatarState.eyesThumbnail(eye.index, _state.eyesColor),
+                              height: 28,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              eye.name,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: _state.eyesChoice == eye.index ? FontWeight.w700 : FontWeight.w500,
+                                color: _state.eyesChoice == eye.index ? AppColors.primary : AppColors.secondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1031,7 +1255,7 @@ class _DressUpGameState extends State<DressUpGame> {
               'Pilih Nada Warna Kulit Avatar:',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.secondary),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -1041,8 +1265,8 @@ class _DressUpGameState extends State<DressUpGame> {
                     child: Column(
                       children: [
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: tone.color,
                             shape: BoxShape.circle,
@@ -1060,7 +1284,7 @@ class _DressUpGameState extends State<DressUpGame> {
                             ],
                           ),
                           child: _state.skin == tone.index
-                              ? const Icon(Icons.check, size: 20, color: AppColors.primary)
+                              ? const Icon(Icons.check, size: 22, color: AppColors.primary)
                               : null,
                         ),
                         const SizedBox(height: 6),
@@ -1084,63 +1308,6 @@ class _DressUpGameState extends State<DressUpGame> {
   }
 
   // ---------------- REUSABLE HELPERS ----------------
-  Widget _buildModelChip({
-    required String label,
-    required String styleTag,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 130,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.surface : AppColors.neutral,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isSelected ? AppColors.tertiary : AppColors.border,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? AppColors.primary : AppColors.secondary,
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.tertiary.withValues(alpha: 0.12) : AppColors.muted,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Text(
-                styleTag,
-                style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? AppColors.tertiary : AppColors.secondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildColorCircle({
     required Color color,
     required bool isSelected,
@@ -1176,37 +1343,6 @@ class _DressUpGameState extends State<DressUpGame> {
                     : Colors.black,
               )
             : null,
-      ),
-    );
-  }
-
-  Widget _buildNumberedChip({
-    required int number,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Text(
-          '$number',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: isSelected ? AppColors.neutral : AppColors.primary,
-          ),
-        ),
       ),
     );
   }

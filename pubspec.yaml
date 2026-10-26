@@ -98,6 +98,10 @@ flutter:
     - assets/images/dress_up/misc/
     - assets/images/dress_up/mouth/
     - assets/images/dress_up/tops/
+    - assets/images/dress_up/thumbnails/tops/
+    - assets/images/dress_up/thumbnails/bottoms/
+    - assets/images/dress_up/thumbnails/hair/
+    - assets/images/dress_up/thumbnails/eyes/
 
   fonts:
     # Bundled so typography never depends on a runtime font download.
