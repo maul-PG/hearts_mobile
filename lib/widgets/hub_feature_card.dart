@@ -5,7 +5,7 @@ import 'hub_icons.dart';
 /// Card fitur Thrift Hub dengan ikon kustom bergaya preloved.
 ///
 /// Ikon dibungkus dalam kontainer neomorphic soft-3D (dual shadow) agar
-/// terlihat timbul dari permukaan, dengan ripple InkWell terpotong rapi.
+/// terlihat timbul dari permukaan, dengan label di bawahnya.
 class HubFeatureCard extends StatelessWidget {
   const HubFeatureCard({
     super.key,
@@ -24,37 +24,50 @@ class HubFeatureCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.neutral,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              // Top-left highlight (light source)
-              BoxShadow(
-                color: AppColors.neutral.withValues(alpha: 0.9),
-                offset: const Offset(-3, -3),
-                blurRadius: 6,
-                spreadRadius: 0,
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: AppColors.neutral,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.neutral.withValues(alpha: 0.9),
+                    offset: const Offset(-2, -2),
+                    blurRadius: 5,
+                  ),
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    offset: const Offset(2, 3),
+                    blurRadius: 6,
+                  ),
+                  BoxShadow(
+                    color: AppColors.border.withValues(alpha: 0.6),
+                    offset: const Offset(0, 0),
+                    spreadRadius: 1,
+                  ),
+                ],
               ),
-              // Bottom-right drop shadow
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                offset: const Offset(3, 3),
-                blurRadius: 8,
-                spreadRadius: 0,
+              alignment: Alignment.center,
+              child: HubIcon(icon, size: 28),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
               ),
-              // Subtle border definition
-              BoxShadow(
-                color: AppColors.border.withValues(alpha: 0.5),
-                offset: const Offset(0, 0),
-                blurRadius: 0,
-                spreadRadius: 1,
-              ),
-            ],
-          ),
-          child: HubIcon(icon, size: 36),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ),
     );
