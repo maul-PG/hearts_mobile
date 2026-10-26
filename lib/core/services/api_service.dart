@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
 import '../constants/api_constants.dart';
 import '../utils/map_utils.dart';
 
@@ -55,7 +57,8 @@ class ApiService {
 
   static dynamic _handleResponse(http.Response response) {
     try {
-      final jsonBody = toStringKeyed(jsonDecode(response.body)) as Map<String, dynamic>;
+      final jsonBody =
+          toStringKeyed(jsonDecode(response.body)) as Map<String, dynamic>;
       final bool success = jsonBody['success'] ?? false;
 
       if (success) {
@@ -63,9 +66,11 @@ class ApiService {
       } else {
         final error = jsonBody['error'] as Map<String, dynamic>?;
         final code = error?['code']?.toString() ?? 'ERROR';
-        final message = error?['message']?.toString() ?? 'Terjadi kesalahan sistem.';
+        final message =
+            error?['message']?.toString() ?? 'Terjadi kesalahan sistem.';
 
-        if (response.statusCode == 401 && (code == 'SESSION_REVOKED' || code == 'UNAUTHORIZED')) {
+        if (response.statusCode == 401 &&
+            (code == 'SESSION_REVOKED' || code == 'UNAUTHORIZED')) {
           deleteToken();
         }
 
@@ -84,7 +89,10 @@ class ApiService {
     }
   }
 
-  static Future<dynamic> get(String endpoint, {Map<String, String>? queryParams}) async {
+  static Future<dynamic> get(
+    String endpoint, {
+    Map<String, String>? queryParams,
+  }) async {
     try {
       Uri uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
       if (queryParams != null && queryParams.isNotEmpty) {
@@ -106,12 +114,16 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
 
-  static Future<String> getRaw(String endpoint, {Map<String, String>? queryParams}) async {
+  static Future<String> getRaw(
+    String endpoint, {
+    Map<String, String>? queryParams,
+  }) async {
     try {
       Uri uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
       if (queryParams != null && queryParams.isNotEmpty) {
@@ -140,12 +152,17 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
 
-  static Future<dynamic> post(String endpoint, {dynamic body}) async {
+  static Future<dynamic> post(
+    String endpoint, {
+    dynamic body,
+    Duration timeout = _timeoutDuration,
+  }) async {
     try {
       final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
       final headers = await _headers();
@@ -155,19 +172,21 @@ class ApiService {
             headers: headers,
             body: body != null ? jsonEncode(body) : null,
           )
-          .timeout(_timeoutDuration);
+          .timeout(timeout);
       return _handleResponse(response);
     } on TimeoutException {
       throw ApiException(
         statusCode: 408,
         code: 'CONNECTION_TIMEOUT',
-        message: 'Koneksi ke server timeout (15s). Periksa koneksi internet Anda lalu coba lagi.',
+        message:
+            'Koneksi ke server timeout (${timeout.inSeconds}s). Periksa koneksi internet Anda lalu coba lagi.',
       );
     } on SocketException catch (e) {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -194,7 +213,8 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -221,7 +241,8 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }
@@ -249,12 +270,16 @@ class ApiService {
       }
 
       if (file != null && fileFieldName != null) {
-        request.files.add(await http.MultipartFile.fromPath(fileFieldName, file.path));
+        request.files.add(
+          await http.MultipartFile.fromPath(fileFieldName, file.path),
+        );
       }
 
       if (files != null && files.isNotEmpty) {
         for (final f in files) {
-          request.files.add(await http.MultipartFile.fromPath(filesFieldName, f.path));
+          request.files.add(
+            await http.MultipartFile.fromPath(filesFieldName, f.path),
+          );
         }
       }
 
@@ -271,7 +296,8 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
       );
     }
   }
@@ -296,10 +322,14 @@ class ApiService {
       }
 
       if (file != null && fileFieldName != null) {
-        request.files.add(await http.MultipartFile.fromPath(fileFieldName, file.path));
+        request.files.add(
+          await http.MultipartFile.fromPath(fileFieldName, file.path),
+        );
       }
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 25),
+      );
       final response = await http.Response.fromStream(streamedResponse);
       return _handleResponse(response);
     } on TimeoutException {
@@ -312,7 +342,8 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}: ${e.message}',
       );
     }
   }
@@ -335,7 +366,8 @@ class ApiService {
       throw ApiException(
         statusCode: 503,
         code: 'SERVER_UNREACHABLE',
-        message: 'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
+        message:
+            'Tidak dapat terhubung ke ${ApiConstants.baseUrl}. Periksa koneksi internet Anda. (${e.message})',
       );
     }
   }

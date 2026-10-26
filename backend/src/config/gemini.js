@@ -163,7 +163,7 @@ async function checkStylistAiHealth() {
 }
 
 /**
- * Generate Listing AI with 8-second timeout & structured fallback.
+ * Generate Listing AI with 35-second timeout & structured fallback.
  *
  * `pricing` comes from pricing.service (comparable median). The model only
  * writes prose and tags; every rupiah figure in the response is copied from the
@@ -201,7 +201,7 @@ Wajib balas HANYA dengan JSON valid tanpa markdown formatting:
       contents: prompt,
     });
 
-    const response = await withTimeout(apiCall, 8000);
+    const response = await withTimeout(apiCall, 35000);
     const text = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
       return getListingFallback({ title, category, size, conditionRating, brand, pricing });

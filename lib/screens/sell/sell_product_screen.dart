@@ -211,6 +211,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
       final response = await ApiService.post(
         ApiConstants.aiGenerateListing,
         body: _listingDraft(),
+        timeout: const Duration(seconds: 35),
       ) as Map<String, dynamic>?;
 
       if (response != null) {
@@ -260,7 +261,11 @@ class _SellProductScreenState extends State<SellProductScreen> {
   Future<void> _estimatePrice() async {
     if (_titleController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Isi Judul Barang dulu agar bisa dicarikan pembanding.')),
+        const SnackBar(
+          content: Text(
+            'Isi Judul Barang dulu agar bisa dicarikan pembanding.',
+          ),
+        ),
       );
       return;
     }
@@ -270,10 +275,7 @@ class _SellProductScreenState extends State<SellProductScreen> {
     try {
       final response = await ApiService.post(
         ApiConstants.aiPriceEstimate,
-        body: {
-          ..._listingDraft(),
-          'styleTags': _styleTags,
-        },
+        body: {..._listingDraft(), 'styleTags': _styleTags},
       ) as Map<String, dynamic>?;
 
       if (response != null && mounted) {
