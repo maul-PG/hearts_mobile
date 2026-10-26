@@ -56,6 +56,12 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000
 - Buka salah satu produk, tekan **"+ Keranjang"** $\rightarrow$ item masuk ke `wishlist_cart_box` Hive terenkripsi AES-256.
 - Nyalakan **Mode Pesawat (Airplane Mode)** pada HP/emulator $\rightarrow$ tunjukkan banner **"Mode Offline — Menampilkan data lokal dari Hive"** otomatis muncul, dan keranjang belanja tetap dapat dibuka tanpa internet!
 
+### Langkah 4B: Visual Search "Cari dengan Foto" + Analisis AI
+- Dari Home atau Search, tekan ikon **Cari dengan Foto**.
+- Ambil foto produk lewat **Kamera** atau **Galeri**.
+- Tunjukkan hasil pencarian katalog Hearts Collective, lalu kartu **Analisis AI** berisi ringkasan outfit, item terdeteksi, warna, dan style tags.
+- Tekan **"Salin kata kunci"** untuk memakai keyword tersebut di Shopee/Tokopedia.
+
 ### Langkah 5: Sensor Gyroscope Parallax 3D & Stiker Hologram (FR-24)
 - Buka halaman **Detail Produk**.
 - **Miringkan HP ke kiri/kanan/atas/bawah** di depan dosen:

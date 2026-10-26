@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/api_constants.dart';
@@ -27,6 +28,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
   bool _isSearching = false;
   String? _errorMessage;
   List<Map<String, dynamic>> _matches = [];
+  Map<String, dynamic>? _analysis;
 
   Future<void> _pickAndSearch(ImageSource source) async {
     final picked = await _picker.pickImage(
@@ -42,6 +44,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
     setState(() {
       _queryImage = file;
       _matches = [];
+      _analysis = null;
       _errorMessage = null;
     });
 
@@ -60,6 +63,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         fileFieldName: 'image',
         file: file,
         fields: const {'limit': '12'},
+        timeout: const Duration(seconds: 60),
       ) as Map<String, dynamic>?;
 
       if (!mounted) return;
@@ -68,9 +72,14 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
+      final analysis = response?['analysis'];
+      final parsedAnalysis = analysis is Map
+          ? Map<String, dynamic>.from(analysis)
+          : null;
 
       setState(() {
         _matches = matches;
+        _analysis = parsedAnalysis;
         if (matches.isEmpty) {
           _errorMessage = 'Belum ada produk yang cukup mirip di katalog.';
         }
@@ -112,8 +121,19 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
           if (_isSearching)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: CircularProgressIndicator()),
+              child: Column(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text(
+                    'Menganalisis foto...',
+                    style: TextStyle(fontSize: 12, color: AppColors.secondary),
+                  ),
+                ],
+              ),
             ),
+          if (!_isSearching && _analysis != null)
+            _buildAnalysisCard(_analysis!),
           if (!_isSearching && _matches.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -129,6 +149,168 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
             PrelovedProductGrid(products: _matches),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildAnalysisCard(Map<String, dynamic> analysis) {
+    final isFashion = analysis['isFashion'] != false;
+    final summary = (analysis['outfitSummary'] as String? ?? '').trim();
+    final items = (analysis['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .where((item) => (item['itemType'] as String? ?? '').trim().isNotEmpty)
+        .toList();
+    final keywords = (analysis['searchKeywords'] as List? ?? const [])
+        .whereType<String>()
+        .map((keyword) => keyword.trim())
+        .where((keyword) => keyword.isNotEmpty)
+        .toList();
+
+    if (summary.isEmpty && items.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.neutral,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Analisis AI',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                if (!isFashion)
+                  const Text(
+                    'Bukan fashion',
+                    style: TextStyle(fontSize: 10, color: AppColors.secondary),
+                  ),
+              ],
+            ),
+            if (summary.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                summary,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.secondary,
+                ),
+              ),
+            ],
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...items.map(_buildDetectedItem),
+            ],
+            if (isFashion && keywords.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Cari di marketplace',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: keywords
+                    .map((keyword) => Chip(label: Text(keyword)))
+                    .toList(),
+              ),
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: () => _copyKeywords(keywords),
+                icon: const Icon(Icons.copy_rounded, size: 15),
+                label: const Text(
+                  'Salin kata kunci',
+                  style: TextStyle(fontSize: 12),
+                ),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetectedItem(Map<String, dynamic> item) {
+    final itemType = (item['itemType'] as String? ?? '').trim();
+    final category = (item['category'] as String? ?? '').trim();
+    final colors = (item['colors'] as List? ?? const [])
+        .whereType<String>()
+        .map((color) => color.trim())
+        .where((color) => color.isNotEmpty)
+        .toList();
+    final styleTags = (item['styleTags'] as List? ?? const [])
+        .whereType<String>()
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty)
+        .toList();
+    final detail = [...colors, ...styleTags].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            category.isEmpty ? itemType : '$itemType · $category',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
+          if (detail.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                detail,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.secondary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _copyKeywords(List<String> keywords) async {
+    await Clipboard.setData(ClipboardData(text: keywords.join(', ')));
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Kata kunci disalin. Tempel di Shopee atau Tokopedia.'),
       ),
     );
   }
@@ -238,7 +420,10 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(fontSize: 12, color: AppColors.secondary),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondary,
+                ),
               ),
             ),
           ],

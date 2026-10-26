@@ -54,6 +54,7 @@ backend/node_modules/
 backend/.env
 backend/uploads/*
 !backend/uploads/.gitkeep
-# Generated image-embedding index (rebuild with scripts/index-product-embeddings.js)
-backend/data/
+# Generated image-embedding index (committed for Render; rebuild with scripts/index-product-embeddings.js)
+backend/data/*
+!backend/data/product-embeddings.json
 
