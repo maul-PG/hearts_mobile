@@ -21,7 +21,7 @@ class HubCategoryChips extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: Text(
-            'Kategori Pilihan',
+            'Selected Category',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w400,

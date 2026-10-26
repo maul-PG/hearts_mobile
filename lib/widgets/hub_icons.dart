@@ -7,7 +7,19 @@ import '../core/theme/app_theme.dart';
 /// Ikon digambar manual lewat [CustomPainter] supaya konsisten dengan
 /// identitas visual aplikasi: garis tipis monokrom, sudut membulat, dan
 /// bentuk yang terasa seperti thrift/arsip — bukan Material icon generik.
-enum HubIconKind { compass, shake, hanger, gem, chat, feedback, tag }
+enum HubIconKind {
+  compass,
+  shake,
+  hanger,
+  gem,
+  chat,
+  feedback,
+  tag,
+  paperPlane,
+  joystick,
+  teeSparkle,
+  vintageTrunk,
+}
 
 /// Ikon garis kustom. Ukuran default 24.
 ///
@@ -73,6 +85,14 @@ class _HubIconPainter extends CustomPainter {
         _paintFeedback(canvas, stroke, fill);
       case HubIconKind.tag:
         _paintTag(canvas, stroke, fill);
+      case HubIconKind.paperPlane:
+        _paintPaperPlane(canvas, stroke, fill);
+      case HubIconKind.joystick:
+        _paintJoystick(canvas, stroke, fill);
+      case HubIconKind.teeSparkle:
+        _paintTeeSparkle(canvas, stroke, fill);
+      case HubIconKind.vintageTrunk:
+        _paintVintageTrunk(canvas, stroke, fill);
     }
 
     canvas.restore();
@@ -254,6 +274,474 @@ class _HubIconPainter extends CustomPainter {
       ..lineTo(7.6, 19.8)
       ..close();
     canvas.drawPath(tag, stroke);
+  }
+
+  /// Pesawat kertas isometrik 28x28 — melayang ↗ dengan facet 3D & lintasan halus.
+  void _paintPaperPlane(Canvas canvas, Paint stroke, Paint fill) {
+    canvas.translate(2, 2);
+    final planeColor = color;
+    final lightStroke = Paint()
+      ..color = planeColor.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final midStroke = Paint()
+      ..color = planeColor.withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final darkStroke = Paint()
+      ..color = planeColor.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final lightFill = Paint()
+      ..color = planeColor.withValues(alpha: 0.18)
+      ..style = PaintingStyle.fill;
+    final midFill = Paint()
+      ..color = planeColor.withValues(alpha: 0.12)
+      ..style = PaintingStyle.fill;
+    final darkFill = Paint()
+      ..color = planeColor.withValues(alpha: 0.07)
+      ..style = PaintingStyle.fill;
+
+    // Body facets (isometric folded paper)
+    final topFacet = Path()
+      ..moveTo(12, 4)
+      ..lineTo(20, 10)
+      ..lineTo(12, 16)
+      ..lineTo(4, 10)
+      ..close();
+    canvas.drawPath(topFacet, lightFill);
+    canvas.drawPath(topFacet, lightStroke);
+
+    final sideFacet = Path()
+      ..moveTo(12, 16)
+      ..lineTo(20, 10)
+      ..lineTo(22, 18)
+      ..lineTo(14, 24)
+      ..close();
+    canvas.drawPath(sideFacet, midFill);
+    canvas.drawPath(sideFacet, midStroke);
+
+    final bottomFold = Path()
+      ..moveTo(12, 16)
+      ..lineTo(4, 10)
+      ..lineTo(2, 18)
+      ..lineTo(10, 24)
+      ..close();
+    canvas.drawPath(bottomFold, darkFill);
+    canvas.drawPath(bottomFold, darkStroke);
+
+    // Center crease line
+    canvas.drawLine(const Offset(12, 4), const Offset(12, 16), midStroke);
+    canvas.drawLine(const Offset(12, 16), const Offset(12, 24), darkStroke);
+
+    // Wing fold lines
+    canvas.drawLine(const Offset(12, 10), const Offset(20, 10), midStroke);
+    canvas.drawLine(const Offset(12, 10), const Offset(4, 10), midStroke);
+
+    // Motion trail (curved, fading)
+    final trail = Path()
+      ..moveTo(2, 20)
+      ..quadraticBezierTo(0, 24, -2, 28)
+      ..quadraticBezierTo(-4, 32, -6, 36);
+    canvas.drawPath(trail, Paint()
+      ..color = planeColor.withValues(alpha: 0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round);
+    final trail2 = Path()
+      ..moveTo(4, 22)
+      ..quadraticBezierTo(2, 27, 0, 31);
+    canvas.drawPath(trail2, Paint()
+      ..color = planeColor.withValues(alpha: 0.15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round);
+  }
+
+  /// Arcade joystick isometrik 28x28 — base balok 3D, shaft miring, knob bola dengan highlight.
+  void _paintJoystick(Canvas canvas, Paint stroke, Paint fill) {
+    canvas.translate(2, 2);
+    final jsColor = color;
+    final lightStroke = Paint()
+      ..color = jsColor.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final midStroke = Paint()
+      ..color = jsColor.withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final darkStroke = Paint()
+      ..color = jsColor.withValues(alpha: 0.4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final lightFill = Paint()
+      ..color = jsColor.withValues(alpha: 0.15)
+      ..style = PaintingStyle.fill;
+    final midFill = Paint()
+      ..color = jsColor.withValues(alpha: 0.1)
+      ..style = PaintingStyle.fill;
+    final darkFill = Paint()
+      ..color = jsColor.withValues(alpha: 0.05)
+      ..style = PaintingStyle.fill;
+
+    // Base - isometric block (top, front, right faces)
+    final baseTop = Path()
+      ..moveTo(8, 8)
+      ..lineTo(18, 5)
+      ..lineTo(20, 10)
+      ..lineTo(10, 13)
+      ..close();
+    canvas.drawPath(baseTop, lightFill);
+    canvas.drawPath(baseTop, lightStroke);
+
+    final baseFront = Path()
+      ..moveTo(8, 8)
+      ..lineTo(10, 13)
+      ..lineTo(10, 22)
+      ..lineTo(8, 17)
+      ..close();
+    canvas.drawPath(baseFront, midFill);
+    canvas.drawPath(baseFront, midStroke);
+
+    final baseRight = Path()
+      ..moveTo(18, 5)
+      ..lineTo(20, 10)
+      ..lineTo(20, 19)
+      ..lineTo(18, 14)
+      ..close();
+    canvas.drawPath(baseRight, darkFill);
+    canvas.drawPath(baseRight, darkStroke);
+
+    // Base front-bottom edge
+    canvas.drawLine(const Offset(8, 17), const Offset(10, 22), midStroke);
+    canvas.drawLine(const Offset(10, 22), const Offset(20, 19), darkStroke);
+    canvas.drawLine(const Offset(8, 17), const Offset(18, 14), darkStroke);
+
+    // Shaft (angled, emerging from top face center)
+    final shaftTop = Offset(14, 6.5);
+    final shaftBottom = Offset(15.5, 15);
+    canvas.drawLine(shaftTop, shaftBottom, Paint()
+      ..color = jsColor.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round);
+
+    // Knob sphere with specular highlight
+    final knobCenter = Offset(15.5, 15);
+    final knobRadius = 5.5;
+    // Sphere outline
+    canvas.drawCircle(knobCenter, knobRadius, lightStroke);
+    // Equator line for depth
+    canvas.drawLine(
+      Offset(knobCenter.dx - knobRadius * 0.7, knobCenter.dy),
+      Offset(knobCenter.dx + knobRadius * 0.7, knobCenter.dy),
+      midStroke,
+    );
+    // Meridian line
+    canvas.drawLine(
+      Offset(knobCenter.dx, knobCenter.dy - knobRadius * 0.7),
+      Offset(knobCenter.dx, knobCenter.dy + knobRadius * 0.7),
+      midStroke,
+    );
+    // Specular highlight (small bright circle top-left on sphere)
+    final highlightPaint = Paint()
+      ..color = jsColor.withValues(alpha: 0.95)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(
+      Offset(knobCenter.dx - 2, knobCenter.dy - 2),
+      1.4,
+      highlightPaint,
+    );
+    // Secondary softer highlight
+    canvas.drawCircle(
+      Offset(knobCenter.dx - 1.2, knobCenter.dy - 1.2),
+      0.7,
+      Paint()
+        ..color = jsColor.withValues(alpha: 0.5)
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  /// Kaos streetwear boxy 28x28 — volume 3D (depan + samping) + sparkle 4-titik layered.
+  void _paintTeeSparkle(Canvas canvas, Paint stroke, Paint fill) {
+    canvas.translate(2, 2);
+    final teeColor = color;
+    final lightStroke = Paint()
+      ..color = teeColor.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final midStroke = Paint()
+      ..color = teeColor.withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final darkStroke = Paint()
+      ..color = teeColor.withValues(alpha: 0.4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final lightFill = Paint()
+      ..color = teeColor.withValues(alpha: 0.15)
+      ..style = PaintingStyle.fill;
+    final midFill = Paint()
+      ..color = teeColor.withValues(alpha: 0.1)
+      ..style = PaintingStyle.fill;
+    final darkFill = Paint()
+      ..color = teeColor.withValues(alpha: 0.05)
+      ..style = PaintingStyle.fill;
+
+    // Front face (boxy tee)
+    final front = Path()
+      ..moveTo(5, 5)
+      ..lineTo(19, 5)
+      ..lineTo(20, 22)
+      ..lineTo(4, 22)
+      ..close();
+    canvas.drawPath(front, lightFill);
+    canvas.drawPath(front, lightStroke);
+
+    // Right side face (volume/depth)
+    final side = Path()
+      ..moveTo(19, 5)
+      ..lineTo(22, 7)
+      ..lineTo(23, 24)
+      ..lineTo(20, 22)
+      ..close();
+    canvas.drawPath(side, midFill);
+    canvas.drawPath(side, midStroke);
+
+    // Left side face (slight visibility for dropped shoulder)
+    final leftSide = Path()
+      ..moveTo(5, 5)
+      ..lineTo(4, 22)
+      ..lineTo(2, 24)
+      ..lineTo(3, 7)
+      ..close();
+    canvas.drawPath(leftSide, darkFill);
+    canvas.drawPath(leftSide, darkStroke);
+
+    // Neckline
+    final neck = Path()
+      ..moveTo(9, 5)
+      ..quadraticBezierTo(12, 3, 15, 5);
+    canvas.drawPath(neck, lightStroke);
+
+    // Sleeves (dropped shoulder)
+    canvas.drawLine(const Offset(5, 9), const Offset(3, 13), lightStroke);
+    canvas.drawLine(const Offset(19, 9), const Offset(21, 13), lightStroke);
+
+    // Hem line
+    canvas.drawLine(const Offset(4, 22), const Offset(20, 22), lightStroke);
+    canvas.drawLine(const Offset(20, 22), const Offset(23, 24), midStroke);
+
+    // Side seam
+    canvas.drawLine(const Offset(19, 5), const Offset(20, 22), midStroke);
+
+    // Sparkle cluster (layered 4-point stars) at chest area
+    final sparkleColor = teeColor.withValues(alpha: 0.95);
+    void drawSparkle(Offset c, double r, double opacity) {
+      final p = Paint()
+        ..color = sparkleColor.withValues(alpha: opacity)
+        ..style = PaintingStyle.fill;
+      final path = Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..quadraticBezierTo(c.dx + r * 0.25, c.dy - r * 0.25, c.dx + r, c.dy)
+        ..quadraticBezierTo(c.dx + r * 0.25, c.dy + r * 0.25, c.dx, c.dy + r)
+        ..quadraticBezierTo(c.dx - r * 0.25, c.dy + r * 0.25, c.dx - r, c.dy)
+        ..quadraticBezierTo(c.dx - r * 0.25, c.dy - r * 0.25, c.dx, c.dy - r)
+        ..close();
+      canvas.drawPath(path, p);
+    }
+
+    // Main sparkle (largest, top layer)
+    drawSparkle(const Offset(14, 9), 2.8, 1.0);
+    // Secondary sparkles (smaller, layered behind)
+    drawSparkle(const Offset(11.5, 11.5), 1.6, 0.7);
+    drawSparkle(const Offset(16.5, 7.5), 1.2, 0.55);
+    drawSparkle(const Offset(10, 7), 1.0, 0.4);
+  }
+
+  /// Trunk/koper vintage isometrik 28x28 — sisi atas, depan, samping + strap berkedalaman + gembok timbul.
+  void _paintVintageTrunk(Canvas canvas, Paint stroke, Paint fill) {
+    canvas.translate(2, 2);
+    final trunkColor = color;
+    final lightStroke = Paint()
+      ..color = trunkColor.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final midStroke = Paint()
+      ..color = trunkColor.withValues(alpha: 0.65)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final darkStroke = Paint()
+      ..color = trunkColor.withValues(alpha: 0.4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final lightFill = Paint()
+      ..color = trunkColor.withValues(alpha: 0.15)
+      ..style = PaintingStyle.fill;
+    final midFill = Paint()
+      ..color = trunkColor.withValues(alpha: 0.1)
+      ..style = PaintingStyle.fill;
+    final darkFill = Paint()
+      ..color = trunkColor.withValues(alpha: 0.05)
+      ..style = PaintingStyle.fill;
+
+    // Top face
+    final top = Path()
+      ..moveTo(6, 6)
+      ..lineTo(18, 3)
+      ..lineTo(20, 8)
+      ..lineTo(8, 11)
+      ..close();
+    canvas.drawPath(top, lightFill);
+    canvas.drawPath(top, lightStroke);
+
+    // Front face
+    final front = Path()
+      ..moveTo(6, 6)
+      ..lineTo(8, 11)
+      ..lineTo(8, 24)
+      ..lineTo(6, 19)
+      ..close();
+    canvas.drawPath(front, midFill);
+    canvas.drawPath(front, midStroke);
+
+    // Right side face
+    final right = Path()
+      ..moveTo(18, 3)
+      ..lineTo(20, 8)
+      ..lineTo(20, 21)
+      ..lineTo(18, 16)
+      ..close();
+    canvas.drawPath(right, darkFill);
+    canvas.drawPath(right, darkStroke);
+
+    // Front vertical edges
+    canvas.drawLine(const Offset(6, 6), const Offset(6, 19), lightStroke);
+    canvas.drawLine(const Offset(18, 3), const Offset(18, 16), darkStroke);
+
+    // Horizontal straps (front face) - recessed panels
+    for (var y in [9.5, 14.5, 19.5]) {
+      final strap = Path()
+        ..moveTo(6.5, y)
+        ..lineTo(7.8, y + 1.3)
+        ..lineTo(7.8, y + 2.7)
+        ..lineTo(6.5, y + 1.4)
+        ..close();
+      canvas.drawPath(strap, midFill);
+      canvas.drawPath(strap, midStroke);
+    }
+
+    // Horizontal straps (right face)
+    for (var y in [7.5, 12.5, 17.5]) {
+      final strap = Path()
+        ..moveTo(18.2, y)
+        ..lineTo(19.5, y + 1.3)
+        ..lineTo(19.5, y + 2.7)
+        ..lineTo(18.2, y + 1.4)
+        ..close();
+      canvas.drawPath(strap, darkFill);
+      canvas.drawPath(strap, darkStroke);
+    }
+
+    // Center vertical strap (front) - where lock sits
+    final centerStrap = Path()
+      ..moveTo(12, 7)
+      ..lineTo(12, 22);
+    canvas.drawPath(centerStrap, Paint()
+      ..color = trunkColor.withValues(alpha: 0.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round);
+
+    // Padlock (raised, centered on front)
+    final lockX = 12.0;
+    final lockY = 13.5;
+    final lockBody = Path()
+      ..moveTo(lockX - 2.5, lockY - 1)
+      ..lineTo(lockX + 2.5, lockY - 1)
+      ..lineTo(lockX + 2.5, lockY + 3)
+      ..quadraticBezierTo(lockX + 2.5, lockY + 4, lockX + 2, lockY + 4)
+      ..lineTo(lockX - 2, lockY + 4)
+      ..quadraticBezierTo(lockX - 2.5, lockY + 4, lockX - 2.5, lockY + 3)
+      ..close();
+    canvas.drawPath(lockBody, lightFill);
+    canvas.drawPath(lockBody, lightStroke);
+
+    // Shackle (U-shape on top of lock)
+    final shackle = Path()
+      ..moveTo(lockX - 1.2, lockY - 1)
+      ..lineTo(lockX - 1.2, lockY - 3.5)
+      ..quadraticBezierTo(lockX - 1.2, lockY - 4.2, lockX, lockY - 4.2)
+      ..quadraticBezierTo(lockX + 1.2, lockY - 4.2, lockX + 1.2, lockY - 3.5)
+      ..lineTo(lockX + 1.2, lockY - 1);
+    canvas.drawPath(shackle, Paint()
+      ..color = trunkColor.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round);
+
+    // Keyhole
+    canvas.drawCircle(
+      Offset(lockX, lockY + 1.2),
+      0.6,
+      Paint()
+        ..color = trunkColor.withValues(alpha: 0.6)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: Offset(lockX, lockY + 1.2),
+        width: 0.5,
+        height: 1.2,
+      ),
+      Paint()
+        ..color = trunkColor.withValues(alpha: 0.6)
+        ..style = PaintingStyle.fill,
+    );
+
+    // Corner protectors (small metal brackets at corners)
+    final cornerPaint = Paint()
+      ..color = trunkColor.withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    // Front-bottom-left
+    canvas.drawPath(Path()
+      ..moveTo(6, 19)
+      ..lineTo(7.5, 19)
+      ..moveTo(6, 19)
+      ..lineTo(6, 17.5), cornerPaint);
+    // Front-bottom-right
+    canvas.drawPath(Path()
+      ..moveTo(18, 16)
+      ..lineTo(16.5, 16)
+      ..moveTo(18, 16)
+      ..lineTo(18, 14.5), cornerPaint);
   }
 
   /// Bintang empat arah kecil.

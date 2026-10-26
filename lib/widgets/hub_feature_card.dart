@@ -4,8 +4,8 @@ import 'hub_icons.dart';
 
 /// Card fitur Thrift Hub dengan ikon kustom bergaya preloved.
 ///
-/// Ikon digambar besar tanpa kotak berisi supaya ikon kustom menjadi elemen
-/// utama, dengan label ringkas di bawahnya.
+/// Ikon dibungkus dalam kontainer neomorphic soft-3D (dual shadow) agar
+/// terlihat timbul dari permukaan, dengan ripple InkWell terpotong rapi.
 class HubFeatureCard extends StatelessWidget {
   const HubFeatureCard({
     super.key,
@@ -24,27 +24,37 @@ class HubFeatureCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HubIcon(icon, size: 34),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.neutral,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              // Top-left highlight (light source)
+              BoxShadow(
+                color: AppColors.neutral.withValues(alpha: 0.9),
+                offset: const Offset(-3, -3),
+                blurRadius: 6,
+                spreadRadius: 0,
+              ),
+              // Bottom-right drop shadow
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                offset: const Offset(3, 3),
+                blurRadius: 8,
+                spreadRadius: 0,
+              ),
+              // Subtle border definition
+              BoxShadow(
+                color: AppColors.border.withValues(alpha: 0.5),
+                offset: const Offset(0, 0),
+                blurRadius: 0,
+                spreadRadius: 1,
               ),
             ],
           ),
+          child: HubIcon(icon, size: 36),
         ),
       ),
     );

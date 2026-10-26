@@ -5,33 +5,33 @@ import '../screens/hub/hub_feature_pages.dart';
 import 'hub_feature_card.dart';
 import 'hub_icons.dart';
 
-/// Baris fitur unik Thrift Hub (Peta, Game, AI Stylist, Thrift Catch).
+/// Baris fitur unik Thrift Hub (Peta, Dress-Up, AI Stylist, Mystery Vault).
 ///
 /// Empat fitur ditata dalam kolom sama besar supaya tidak ada kartu yang
 /// terpotong di tepi layar, dan tanpa teks penjelasan.
 class HubFeatureRow extends StatelessWidget {
-  const HubFeatureRow({super.key, this.title = 'Fitur Unik'});
+  const HubFeatureRow({super.key, this.title = 'Eksplor fitur Hearts'});
 
   final String title;
 
   static const List<_HubFeature> _features = [
     _HubFeature(
-      icon: HubIconKind.compass,
+      icon: HubIconKind.paperPlane,
       title: 'Peta',
       builder: _buildLbsMap,
     ),
     _HubFeature(
-      icon: HubIconKind.gem,
+      icon: HubIconKind.joystick,
       title: 'Dress-Up',
       builder: _buildStyleGame,
     ),
     _HubFeature(
-      icon: HubIconKind.hanger,
+      icon: HubIconKind.teeSparkle,
       title: 'AI Stylist',
       builder: _buildAiStylist,
     ),
     _HubFeature(
-      icon: HubIconKind.gem,
+      icon: HubIconKind.vintageTrunk,
       title: 'Mystery Vault',
       builder: _buildThriftCatch,
     ),

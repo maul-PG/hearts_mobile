@@ -387,12 +387,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   // 2. Fitur Unik Thrift Hub (tepat di bawah search bar)
                   const HubFeatureRow(),
 
-                  // 3. Timed Drops / barang lelang (FR-16, FR-21, FR-35)
+                  // 3. HeartBid / barang lelang (FR-16, FR-21, FR-35)
                   if (timedDrops.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                       child: const Text(
-                        'Timed Drops',
+                        'HeartBid',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w400,
@@ -468,15 +468,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                     '')
                               : '';
 
-                          // Barang lelang: LELANG saat bidding terbuka, SEGERA saat
-                          // jadwal belum mulai, dan SELESAI saat sudah ditutup.
+                          // Barang lelang: BID saat bidding terbuka, UPCOMING saat
+                          // jadwal belum mulai, ENDED saat sudah ditutup, SOLD saat terjual.
                           final String dropBadge = auctionActive
-                              ? 'LELANG'
+                              ? 'BID'
                               : auctionEnded
-                              ? 'SELESAI'
+                              ? 'ENDED'
                               : (isLocked
-                                    ? 'SEGERA'
-                                    : (itemIsSold ? 'TERJUAL' : 'LIVE'));
+                                    ? 'UPCOMING'
+                                    : (itemIsSold ? 'SOLD' : 'LIVE'));
                           final Color dropBadgeColor = auctionActive
                               ? AppColors.tertiary
                               : (isLocked
@@ -722,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Katalog Preloved (${products.length})',
+                            'Now Trending',
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w400,
