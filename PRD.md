@@ -1,7 +1,9 @@
 # PRD.md — Hearts Collective (C2C Preloved Fashion Marketplace)
-> **Document Version:** 2.0 (Self-Contained AI Coding Agent Blueprint)  
-> **Target Stack:** Flutter (Android/iOS) + Node.js (Express) + PostgreSQL + Prisma ORM + Hive (AES-256 Local DB)  
+> **Document Version:** 3.0 (FR/NFR disinkronkan dengan implementasi aktual)  
+> **Target Stack:** Flutter (Android/iOS) + Node.js (Express) + PostgreSQL + Prisma ORM + Hive (AES-256 Local DB) + Cloudinary + Google Gemini  
 > **Strict Architectural Rule:** ZERO FIREBASE (Do NOT use Firebase Auth, Firestore, FCM, or Firebase Storage).
+>
+> **Catatan versi 3.0:** Bagian 9–11 adalah sumber kebenaran kebutuhan fungsional (FR-01–FR-81) dan non-fungsional (NFR-01–NFR-13). Bagian 1–8 masih menggambarkan arsitektur awal; lihat Lampiran 12.6 untuk selisihnya.
 
 ---
 
@@ -747,203 +749,321 @@ GEMINI_MODEL="gemini-2.5-flash"
 
 ---
 
-## 9. Functional Requirements Master Index & Milestone Traceability (FR-01 to FR-41)
+## 9. Functional Requirements Master Index (FR-01 s.d. FR-81)
 
-Tabel referensi mandiri (*self-contained*) ini memastikan setiap kode **FR-01 s.d. FR-41** dari dokumen akademik SRS terpetakan langsung ke komponen teknis dan *Milestone* di dalam `PRD.md` ini:
+Tabel referensi mandiri ini memetakan setiap FR ke komponen teknis, bukti implementasi di repositori, dan statusnya pada kode saat ini. Status yang dipakai:
 
-| Kode FR | Nama Kebutuhan Fungsional | Endpoint / Komponen Teknis Terkait | Target Milestone |
+- **Implementasi** — berjalan penuh dari UI sampai database.
+- **Sebagian** — berjalan, tetapi cakupannya lebih sempit daripada klaim awal (lihat catatan).
+- **Dihapus** — tidak lagi ada di kode dan digantikan fitur lain (lihat Lampiran 12.2).
+
+Milestone merujuk pada Bagian 8 (M1–M5) dan milestone lanjutan (M6 = kedewasaan marketplace, M7 = lelang, admin, dan hardening).
+
+### 9.1 Pilar Autentikasi, Identitas & Keamanan Akun (FR-01 – FR-08)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-01** | Registrasi Akun dengan Verifikasi OTP | `POST /api/auth/otp/send`, `POST /api/auth/register` (`otpCode` wajib) | `auth.routes.js`, tabel `otp_codes`, `register_screen.dart` | Implementasi | M6 |
+| **FR-02** | Login Kredensial & Pencatatan Sesi Server | `POST /api/auth/login` (`identifier` = email/username/phone) | `user_sessions.token_hash` (SHA-256), `auth.middleware.js` | Implementasi | M2 |
+| **FR-03** | Penyimpanan Sesi Terenkripsi di Perangkat | `flutter_secure_storage` (JWT + kunci AES Hive) | `hive_service.dart`, `auth_provider.dart` | Implementasi | M3 |
+| **FR-04** | Otentikasi Biometrik (Fingerprint / Face ID) | `local_auth` saat buka aplikasi & otorisasi checkout | `biometric_service.dart`, `checkout_sheet.dart` | Implementasi | M3 |
+| **FR-05** | Logout & Pencabutan Sesi Server | `POST /api/auth/logout` (`isRevoked = true`) | `auth.routes.js`, pembersihan box Hive per user | Implementasi | M2 |
+| **FR-06** | Pemulihan Akun & Lupa Kata Sandi via OTP | `POST /api/auth/password/reset` (OTP `purpose = RESET_PASSWORD`) | `forgot_password_sheet.dart`, OTP 6 digit berlaku 5 menit | Implementasi | M6 |
+| **FR-07** | Perubahan Kata Sandi Mandiri | `POST /api/auth/change-password` (`bcrypt.compare` sandi lama) | `change_password_sheet.dart` | Implementasi | M6 |
+| **FR-08** | Verifikasi Identitas Penjual (KYC) via Gemini Vision | `POST /api/users/kyc/verify`, dokumen disimpan privat di Cloudinary | `kyc_sheet.dart`, `kycDocumentPublicId`, badge centang biru di katalog | Implementasi | M6 |
+
+### 9.2 Pilar Profil, Alamat & Reputasi (FR-09 – FR-12)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-09** | Manajemen Profil Bergambar (Nama, Avatar, WhatsApp, Bio) | `PUT /api/users/profile` (multipart `avatar`) | `edit_profile_dialog.dart`, transformasi Cloudinary 400×400 face-crop | Implementasi | M6 |
+| **FR-10** | Mode Libur Toko Penjual (Vacation Mode) | `PUT /api/users/profile` (`isVacationMode`, `vacationMessage`) + guard checkout & tawar | `order.routes.js` (checkout, bundle), `chat.routes.js` (offer), banner di detail produk | Implementasi | M6 |
+| **FR-11** | Buku Alamat Terintegrasi API Wilayah Indonesia | `GET/POST/PUT/DELETE /api/users/addresses`, `PUT /api/users/addresses/:id/primary` | `address_service.dart` (Emsifa), model `UserAddress`, `address_management_screen.dart` | Implementasi | M6 |
+| **FR-12** | Profil Publik Penjual & Reputasi | `GET /api/users/:id/public-profile`, `GET /api/users/:id/reviews` | `public_profile_screen.dart`, agregasi rating + `completedSales` + `buyerRiskFlag` | Implementasi | M7 |
+
+### 9.3 Pilar Katalog, AI, Lokasi & Sensor (FR-13 – FR-27)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-13** | Pembuatan Listing Preloved + Genesis Block | `POST /api/products` (maks 5 foto `images`) | `sell_product_screen.dart`, `createGenesisBlockData` → `Block #0` | Implementasi | M4 |
+| **FR-14** | Kompresi & Unggah Media | `flutter_image_compress` quality 75, `multer` batas 2MB, Cloudinary transform per field | `image_compress_util.dart`, `upload.middleware.js`, `config/cloudinary.js` | Sebagian (lihat 12.2) | M4 |
+| **FR-15** | Galeri Multi-Foto + Pinch-to-Zoom | `PageView` + dot indicator + `InteractiveViewer` fullscreen | `product_detail_screen.dart` | Implementasi | M6 |
+| **FR-16** | Pencarian Kata Kunci Multi-Kata | `GET /api/products?search=` (setiap token wajib muncul di title/description/styleTags) | `search_screen.dart`, `search_suggestions.dart`, riwayat di `catalog_cache_box` | Implementasi | M4 |
+| **FR-17** | Penyaringan Berlapis & Pengurutan | `GET /api/products?category=&size=&sort=latest\|cheapest\|nearest` | `filter_sheet.dart`, `constants/productSizes.js`, grup ukuran per kategori | Implementasi | M4 |
+| **FR-18** | AI Generator Deskripsi & Tag Listing | `POST /api/ai/generate-listing` | `ai.routes.js`, fallback deterministik bila Gemini gagal | Implementasi | M4 |
+| **FR-19** | AI Estimasi Harga Berbasis Komparasi Katalog | `POST /api/ai/price-estimate` | `pricing.service.js` (median comparable, LLM hanya narasi) | Implementasi | M7 |
+| **FR-20** | Pencarian Visual dengan Foto | `POST /api/ai/visual-search` (image embedding + cosine similarity) | `visualSearch.service.js`, `visual_search_screen.dart`, script `ai:index-embeddings` | Implementasi | M7 |
+| **FR-21** | Sanitasi Katalog, Sold-Out Masking & Self-Purchase Lock | Filter default `status = AVAILABLE`, overlay `TERJUAL`, validasi `sellerId !== buyerId` | `product.routes.js`, `product_detail_screen.dart` | Implementasi | M6 |
+| **FR-22** | Etalase & CRUD Barang Jualan | `GET /api/products/my-listings`, `PUT/DELETE /api/products/:id` | `my_listings_screen.dart`, `edit_listing_dialog.dart`, filter Aktif/In Escrow/Terjual | Implementasi | M6 |
+| **FR-23** | Konversi 4 Mata Uang (Kurs Live) | `GET /api/utils/meta` (`fxRates`) | `currency_converter.dart`, cache kurs 30 menit dari `open.er-api.com` + fallback statis | Implementasi | M4 |
+| **FR-24** | Konversi 4 Zona Waktu & Kalkulator Lintas Negara | Paket `timezone` (`Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Europe/London`) | `time_converter.dart`, `cross_border_sheet.dart` | Implementasi | M4 |
+| **FR-25** | Sensor Gyroscope: Tilt-to-Inspect & Hologram 3D | `gyroscopeEventStream()` pada foto & `Digital Garment Passport` | `product_detail_screen.dart` (Matrix4 + shader foil + fallback gesture) | Implementasi | M4/M6 |
+| **FR-26** | Deteksi GPS, Jarak Haversine, Peta Radius & Titik COD | `geolocator`, `GET /api/products?lat=&lng=`, `GET /api/utils/safe-cod-spots` | `lbs_map_view.dart` (`CircleLayer` radius 5/10/25 km + pulsing dot), `haversine.util.js` | Implementasi | M5/M6 |
+| **FR-27** | Timed Vintage Drop, Countdown & Remind Me | `isTimedDrop` + `dropTimeUtc`, validasi `DROP_NOT_STARTED` saat checkout | `countdown_text.dart`, `NotificationService.scheduleDropNotification` (−5 menit) | Implementasi | M4 |
+
+### 9.4 Pilar Lelang C2C (FR-28 – FR-35)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-28** | Pengajuan Barang ke Sesi Lelang | `POST /api/products` (`saleMode = AUCTION`) → `POST /api/products/:id/request-auction` | `sell_product_screen.dart`, `auction_request_sheet.dart`, `Auction.status = PENDING` | Implementasi | M7 |
+| **FR-29** | Review Admin, Penetapan Rare, Jadwal & Resubmit | `PATCH /api/admin/auctions/:id` (`approve`/`reject`/`update`), `POST /api/auctions/:id/resubmit` | `auction.service.js` (`MAX_AUCTION_RESUBMITS = 3`), `admin_auction_form_sheet.dart` | Implementasi | M7 |
+| **FR-30** | Penawaran Publik (Bid) dengan Hold Dana | `POST /api/auctions/:id/bids` | `AuctionBid`, mutasi `AUCTION_HOLD` di `wallet_transactions`, `bid_sheet.dart` | Implementasi | M7 |
+| **FR-31** | Anti-Sniping Extension | Bid masuk ≤ 2 menit sebelum tutup memperpanjang 2 menit | `auction.service.js` (`ANTI_SNIPING_WINDOW_MS`, `ANTI_SNIPING_EXTENSION_MS`) | Implementasi | M7 |
+| **FR-32** | Penutupan Lelang & Batas Pembayaran | `finalizeAuction` → `PENDING_PAYMENT` + `paymentDeadlineUtc` 24 jam | `auction.service.js`, scheduler 30 detik | Implementasi | M7 |
+| **FR-33** | Blacklist Pemenang Gagal Bayar | `expirePendingPayment` (`auctionDefaultCount`, `isAuctionBlacklisted`) | Blokir bid berikutnya → `AUCTION_BLACKLISTED`, penalti tampil di profil publik | Implementasi | M7 |
+| **FR-34** | Checkout Pemenang Lelang ke Escrow | `POST /api/auctions/:id/checkout` | `auction_detail_screen.dart`, membuat `Order` + `ESCROW_HOLD` | Implementasi | M7 |
+| **FR-35** | Riwayat Lelang & Riwayat Bid Pengguna | `GET /api/auctions/my-auctions`, `GET /api/auctions/my-bids` | `my_auctions_screen.dart`, `my_bids_tab.dart` | Implementasi | M7 |
+
+### 9.5 Pilar Hearts Pay, Escrow & Blockchain (FR-36 – FR-46)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-36** | Simulasi Isi Saldo Dompet | `POST /api/users/wallet/topup` (Rp10.000 – Rp10.000.000) | `topup_sheet.dart`, mutasi `TOPUP` | Implementasi | M4 |
+| **FR-37** | Penarikan Saldo ke Bank / E-Wallet | `POST /api/users/wallet/withdraw` (`BANK`/`EWALLET`) | `withdraw_sheet.dart`, mutasi `WITHDRAWAL` | Implementasi | M6 |
+| **FR-38** | Riwayat Mutasi Saldo | `GET /api/users/wallet/transactions` | `ledger_transactions_sheet.dart`, model `WalletTransaction` | Implementasi | M4 |
+| **FR-39** | Checkout Escrow & Anti-Race Condition | `POST /api/orders/checkout` di dalam `prisma.$transaction` + atomic `updateMany` | `order.routes.js`, `checkout_sheet.dart`, error `409 PRODUCT_UNAVAILABLE` | Implementasi | M4 |
+| **FR-40** | Penukaran Voucher Mini-Game saat Checkout | `voucherCode` / `offerId` pada checkout | Validasi `GameReward.isClaimed`, diskon maksimum 25% harga produk | Implementasi | M5 |
+| **FR-41** | Konfirmasi Terima, Pencairan Dana & Blok Kepemilikan Baru | `POST /api/orders/:id/complete` | Mutasi `ESCROW_RELEASE`, cetak `Block #(n+1)` | Implementasi | M4 |
+| **FR-42** | Pembatalan Pesanan & Refund Otomatis | `POST /api/orders/:id/cancel` | Mutasi `ESCROW_REFUND`, voucher dikembalikan `isClaimed = false` | Implementasi | M4 |
+| **FR-43** | Penjualan Kembali Satu Klik (Relist) | `POST /api/products/:id/relist` | `relist_dialog.dart`, validasi `NOT_LAST_BUYER` | Implementasi | M4 |
+| **FR-44** | Checkout Borongan Hemat Ongkir (Bundle & Save) | `POST /api/orders/bundle-checkout` (minimal 2 produk satu penjual) | `bundle_checkout_sheet.dart`, `bundleId` + `bundleDiscountIdr` 10% | Implementasi | M6 |
+| **FR-45** | Ongkir Multi-Kurir & Service Fee COD | `courierName`, `shippingCostIdr`, `serviceFeeIdr` pada checkout | `checkout_sheet.dart` (`CourierOption`: Reguler, Instant, Cargo, Safe COD), fee COD Rp5.000 | Sebagian (lihat 12.2) | M6 |
+| **FR-46** | Verifikasi Integritas Rantai SHA-256 | `GET /api/blockchain/:productId/verify` | `blockchain.util.js`, status `VERIFIED` / `TAMPERED`, tombol di kartu Passport | Implementasi | M4 |
+
+### 9.6 Pilar Logistik, Pengiriman & Safe COD (FR-47 – FR-54)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-47** | Input Resi + Bukti Pengepakan Wajib | `POST /api/orders/:id/ship` (multipart `packingProof` + `trackingNumber`) | `my_orders_sheet.dart`, `Order.packingProofUrl` | Implementasi | M6 |
+| **FR-48** | Timeline Pelacakan Kurir Interaktif | `trackingEvents` (JSON) dari `GET /api/orders/my-orders` | `courier_tracking_sheet.dart`, `Order.trackingEvents` | Implementasi | M6 |
+| **FR-49** | Auto-Release Escrow 48 Jam & Batas Konfirmasi 3 Hari | Scheduler `orderScheduler` (60 detik) + `orderRules.util.js` | `AUTO_RELEASE_MS = 48 jam`, `ORDER_DEADLINE_MS = 3 hari` | Implementasi | M6 |
+| **FR-50** | Checkout Safe COD di Titik Terverifikasi | `POST /api/orders/checkout` (`fulfillmentMethod = COD`, `codSpotId`) | `checkout_sheet.dart` (mode COD), model `SafeCodSpot` | Implementasi | M7 |
+| **FR-51** | QR Pembayaran COD Internal + Pemindaian | `POST /api/orders/:id/cod/scan`, `POST /api/orders/:id/cod/qr-scan` | `codPaymentToken` berlaku 5 menit, `mobile_scanner`, `qr_flutter` | Implementasi | M7 |
+| **FR-52** | Penjadwalan Pertemuan COD | `POST /api/orders/:id/cod/meetup`, `POST /api/orders/:id/cod/meetup/accept` | `codMeetupAt`, `codMeetupStatus` | Implementasi | M7 |
+| **FR-53** | Bukti Serah Terima & Konfirmasi Penjual | `POST /api/orders/:id/cod/proof`, `POST /api/orders/:id/cod/confirm` | `codProofUrl`, transisi `COD_PAID → COD_PROOF_UPLOADED → COMPLETED` | Implementasi | M7 |
+| **FR-54** | Pelaporan Pembeli Tidak Hadir (No-Show) | `POST /api/orders/:id/cod/report-no-show` | `buyerNoShow`, `buyerRiskFlag`, tampil sebagai peringatan di profil publik | Implementasi | M7 |
+
+### 9.7 Pilar Sengketa & Ulasan (FR-55 – FR-57)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-55** | Pengajuan Komplain & Pembekuan Escrow | `POST /api/orders/:id/dispute` | `Order.disputeReason`, `disputedAt`, `DISPUTED` | Implementasi | M6 |
+| **FR-56** | Resolusi Sengketa (Refund / Release) | `POST /api/orders/:id/resolve-dispute`, `POST /api/admin/orders/:id/resolve` | `disputeResolution`, mutasi refund/cair, tab Sengketa admin | Implementasi | M6/M7 |
+| **FR-57** | Ulasan Bintang C2C + Reputasi | `POST /api/orders/:id/review` (multipart `photo`), `GET /api/users/:id/reviews` | Model `Review` (`photoUrl`), agregasi rating di profil & detail produk | Implementasi | M6 |
+
+### 9.8 Pilar Komunikasi & Negosiasi (FR-58 – FR-60)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-58** | Chat C2C Pembeli–Penjual | `GET/POST /api/chat/conversations`, `GET/POST /api/chat/conversations/:id/messages` | `chat_screen.dart`, `conversation_list_screen.dart`, `ChatConversation` + `ChatMessage` | Implementasi | M6 |
+| **FR-59** | Tawar Harga (Make an Offer) | `POST /api/chat/conversations/:id/offer` | `messageType = OFFER`, `offerPriceIdr`, `offerStatus = PENDING` | Implementasi | M6 |
+| **FR-60** | Tawar Balik, Terima & Tolak Tawaran | `PATCH /api/chat/messages/:messageId/offer-action` | Aksi `ACCEPT` / `DECLINE` / `COUNTER`, status `COUNTERED` | Sebagian (lihat 12.2) | M6 |
+
+### 9.9 Pilar Gamifikasi & Asisten AI (FR-61 – FR-65)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-61** | Mini-Game Mystery Vault (Gyro/Touch Dial, 3 Tier) | `POST /api/game/start`, `POST /api/game/claim-reward` | `mini_game_view.dart`, tier COMMON/RARE/GRAIL, badge Grail Hunter | Implementasi | M5 |
+| **FR-62** | Pembatasan Kuota & Anti-Exploit Klaim | `GET /api/game/status`, validasi durasi ≥ 25 detik, skor ≤ 600, kuota per hari WIB | `game.routes.js` (`claimedDayWib`), `HiveService` simpan voucher klaim | Implementasi (revisi: 1 tiket/hari) | M5 |
+| **FR-63** | Mini-Game Kedua: Style Studio Challenge | `POST /api/game/style-reward` | `style_challenge_game.dart`, voucher `STYLE-10K-XXXX` | Implementasi | M7 |
+| **FR-64** | AI Personal Stylist Chatbot | `POST /api/ai/stylist-chat` | `ai_stylist_view.dart`, rekomendasi produk katalog + fallback deterministik | Implementasi | M5 |
+| **FR-65** | Notifikasi Perayaan Hadiah | `NotificationService.showInstantNotification` | Dipanggil setelah klaim voucher Vault/Style Studio | Implementasi | M5 |
+
+### 9.10 Pilar Notifikasi (FR-66 – FR-68)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-66** | Pengingat Jadwal Timed Drop | `NotificationService.scheduleDropNotification` (−5 menit) | `home_screen.dart`, `product_detail_screen.dart`, `flutter_local_notifications` | Implementasi | M4 |
+| **FR-67** | Notifikasi Transaksi & Sertifikat Blockchain | `showInstantNotification` + `createNotification` di backend | Pesanan dibuat/dikirim/selesai, blok baru terbit, sengketa | Implementasi | M4/M6 |
+| **FR-68** | Pusat Notifikasi Terpadu 3 Kategori | `GET /api/users/notifications`, `PATCH /api/users/notifications/:id/read` | Model `Notification`, `notification_provider.dart`, `notification_center_screen.dart`, badge unread | Implementasi | M6 |
+
+### 9.11 Pilar Offline-First & Sinkronisasi (FR-69 – FR-72)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-69** | Wishlist & Keranjang Luring Terenkripsi | `wishlist_cart_box` (`HiveAesCipher` AES-256, kunci di secure storage) | `hive_service.dart`, `wishlist_tab.dart`, `cart_sheet.dart` | Implementasi | M3/M4 |
+| **FR-70** | Singgahan Katalog, Kurs & Riwayat Pencarian | `catalog_cache_box` | `catalog_provider.dart`, `search_suggestions.dart` | Implementasi | M3 |
+| **FR-71** | Sinkronisasi Otomatis Saat Koneksi Pulih | `sync_service.dart` (`connectivity_plus` listener) | `SyncService.syncAll` dipanggil `ConnectivityProvider` | Implementasi | M4 |
+| **FR-72** | Resolusi Konflik Keranjang & PAM (Last-Write-Wins) | `POST /api/products/sync-cart`, `POST /api/pam-feedback/sync` | Penandaan `SOLD` di Hive, perbandingan `updatedAt` per `clientId` | Implementasi | M4/M5 |
+
+### 9.12 Pilar Administrasi Platform (FR-73 – FR-78)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-73** | Dashboard Ringkasan Operasional | `GET /api/admin/stats` | `admin_dashboard_screen.dart` tab Ringkasan: GMV, lelang per status, user, KYC tertunda | Implementasi | M7 |
+| **FR-74** | Review & Penjadwalan Lelang oleh Admin | `GET /api/admin/auctions`, `PATCH /api/admin/auctions/:id`, `POST /api/admin/auctions/:id/close`, `/cancel` | Tab Lelang, `admin_auction_form_sheet.dart` | Implementasi | M7 |
+| **FR-75** | Monitoring Escrow & Ekspor CSV | `GET /api/admin/escrow`, `GET /api/admin/escrow.csv` | Tab Escrow, unduh laporan keuangan | Implementasi | M7 |
+| **FR-76** | Pengelolaan Safe COD Spot | `GET/POST /api/admin/safe-cod-spots`, `PATCH /api/admin/safe-cod-spots/:id` | Tab Safe COD, model `SafeCodSpot` | Implementasi | M7 |
+| **FR-77** | Manajemen Pengguna (Role, Blacklist, KYC) | `GET /api/admin/users`, `PATCH /api/admin/users/:id` | Tab Pengguna, `role` (`USER`/`ADMIN`), blacklist lelang | Implementasi | M7 |
+| **FR-78** | Pusat Sengketa Terpusat | `GET /api/admin/orders/disputes`, `POST /api/admin/orders/:id/resolve` | Tab Sengketa, refund atau pencairan dana | Implementasi | M7 |
+
+### 9.13 Pilar Evaluasi PAM & Shell Navigasi (FR-79 – FR-81)
+
+| Kode | Kebutuhan Fungsional | Endpoint / Komponen Teknis | Bukti Implementasi | Status | Milestone |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **FR-79** | Saran & Kesan Mata Kuliah PAM (Offline-First) | `pam_and_game_box` + `GET /api/pam-feedback` + `POST /api/pam-feedback/sync` | `pam_feedback_view.dart`, `pam_feedback_tab.dart`, `feedback_edit_dialog.dart` | Implementasi | M5 |
+| **FR-80** | Navigasi Bawah 5 Tab + Baris Fitur Unik | `MainNavScreen` (Home, Wishlist, Jual, Saran, Profil) + `HubFeatureRow` | `main_nav_screen.dart`, `hub_feature_row.dart`, `hub_feature_pages.dart` | Implementasi (revisi: lihat 12.2) | M3/M7 |
+| **FR-81** | Indikator Jaringan & State Kosong/Loading/Error | `ConnectivityProvider`, `OfflineBanner`, komponen `app_ui.dart` | Banner offline global, `BrandedLoader`, tombol "Coba Lagi" | Implementasi | M3 |
+
+---
+
+## 10. Rincian Aturan Bisnis & Edge Case (Hanya Fitur yang Berubah)
+
+Bagian ini menggantikan narasi lama yang sudah tidak sesuai. Aturan inti escrow dasar (Bagian 4.1–4.3) tetap berlaku, dengan tambahan berikut.
+
+### 10.1 State Machine Sesi Lelang (`auction.service.js`)
+1. `PENDING` — pengajuan penjual menunggu review admin. Status ini **disembunyikan** dari endpoint publik.
+2. `SCHEDULED` — disetujui admin: `startingPriceIdr`, `bidIncrementIdr`, `startsAtUtc`, `endsAtUtc` terisi. Produk wajib bertanda `isRare = true`.
+3. `ACTIVE` — boleh bid. Minimal bid berikutnya = `currentBidIdr + bidIncrementIdr` (atau harga awal bila belum ada bid). Dana penawar ditahan sebagai `AUCTION_HOLD`; bid yang kalah dikembalikan (`AUCTION_REFUND`).
+4. `PENDING_PAYMENT` — lelang ditutup, pemenang ditetapkan, `paymentDeadlineUtc = now + 24 jam` (dapat dioverride `AUCTION_PAYMENT_WINDOW_MS`). Produk menjadi `IN_ESCROW`.
+5. `SETTLED` — pemenang menyelesaikan checkout; `Order` terhubung lewat `Order.auctionId`.
+6. `EXPIRED` — tidak ada bid hingga waktu tutup. Produk kembali `AVAILABLE`.
+7. `CANCELLED` — ditolak admin (`rejectionCode`) atau dibatalkan. Produk kembali `AVAILABLE`.
+
+Aturan tambahan:
+- **Anti-sniping:** bid yang masuk ≤ 2 menit sebelum `endsAtUtc` memindahkan `endsAtUtc` menjadi `now + 2 menit` (maksimum tidak dibatasi, dihitung per perpanjangan).
+- **Resubmit:** hanya untuk produk `isRare = true` dan `AVAILABLE`, maksimum **3 kali** (`MAX_AUCTION_RESUBMITS`), hanya jika status `EXPIRED` atau `CANCELLED` dengan `rejectionCode` kosong / `PRICE_NOT_SUITABLE`.
+- **Produk terkunci lelang:** selama status `PENDING`, `SCHEDULED`, `ACTIVE`, atau `PENDING_PAYMENT`, produk tidak bisa dibeli reguler maupun ditawar lewat chat (`409 AUCTION_LOCKED`).
+- **Penalti pemenang:** gagal bayar dalam 24 jam menaikkan `auctionDefaultCount`, mengisi `isAuctionBlacklisted`, dan memblokir bid berikutnya.
+
+### 10.2 Siklus Hidup Pesanan (Pengganti Bagian 4.2)
+Transisi status divalidasi terpusat di `orderTransition.util.js`:
+
+```text
+PAID_IN_ESCROW ─→ SHIPPED ─→ DELIVERED_PENDING_CONFIRMATION ─→ COMPLETED
+      │                │                    │
+      ├─→ COD_PAID ─→ COD_PROOF_UPLOADED ───┘
+      │
+      └─→ DISPUTED ─→ COMPLETED | CANCELLED
+      └─→ CANCELLED
+```
+
+- `SHIPPED` hanya sah bila `packingProof` dan `trackingNumber` terisi (`FR-47`).
+- `onlineDeadlineAt` = `createdAt + 3 hari`; lewat batas tersebut order dibatalkan dan dana direfund oleh `orderScheduler`.
+- `deliveredAt` + 48 jam tanpa komplain → auto-release ke penjual (`isAutoReleaseDue`).
+- `DISPUTED` membekukan dana; hanya pembeli/pelanggar terkait atau admin yang dapat menyelesaikan.
+
+### 10.3 Safe COD End-to-End (`FR-50` – `FR-54`)
+1. Checkout `fulfillmentMethod = COD` mewajibkan `codSpotId` valid dan menambah `serviceFeeIdr = 5000`.
+2. Transaksi COD dibuat dengan `codPaymentToken` (64 karakter) dan `codDeadlineAt`; QR ditampilkan penjual dan **kedaluwarsa 5 menit** setelah `codQrDisplayedAt` (`COD_QR_TTL_MS`).
+3. Pembeli memindai QR (kamera `mobile_scanner` atau input token manual) → status `COD_PAID`.
+4. Pertemuan dijadwalkan via `codMeetupAt` + `codMeetupStatus` (`PROPOSED` → `ACCEPTED`).
+5. Bukti serah terima diunggah (`codProofUrl`) → `COD_PROOF_UPLOADED`; penjual mengonfirmasi → `COMPLETED` dan dana cair.
+6. Pembeli tidak hadir dilaporkan → `buyerNoShow = true`, `buyerRiskFlag = true`, tampil sebagai peringatan pada profil publik.
+
+### 10.4 Negosiasi Harga (`FR-59` – `FR-60`)
+- Tawaran dikirim sebagai pesan `messageType = OFFER` dengan `offerStatus = PENDING`.
+- Pihak lawan (bukan pengirim) memilih `ACCEPT`, `DECLINE`, atau `COUNTER` (wajib menyertakan `counterPriceIdr`).
+- Tawaran `ACCEPTED` mengunci harga nego: checkout dapat mengirim `offerId`, dan backend memakai harga tawaran sebagai `amountIdr`.
+- Penjual yang mengaktifkan **Mode Libur** otomatis menolak tawaran baru (`409` dengan pesan mode libur).
+- **Tidak ada** filter auto-decline lowball (lihat Lampiran 12.2).
+
+### 10.5 Offline & Sinkronisasi (Revisi Bagian 4.4)
+- Empat box terenkripsi AES-256: `auth_pref_box`, `wishlist_cart_box`, `catalog_cache_box`, `pam_and_game_box`.
+- `SyncService.syncAll(userId)` dipicu `connectivity_plus` saat koneksi pulih: (1) sinkronisasi konflik keranjang, (2) sinkronisasi PAM.
+- PAM memakai `clientId` (UUID v4) + `updatedAt`; server menerapkan *Last-Write-Wins* per `clientId`.
+- Voucher hasil game, badge, dan notifikasi lokal disimpan di `pam_and_game_box` per `userId`, dan dibersihkan saat logout.
+
+### 10.6 Anti-Exploit Mini-Game (Revisi Bagian 4.3)
+- Kuota sekarang **1 reward per hari** (WIB), bukan 3. `GET /api/game/status` mengembalikan `canPlayToday`.
+- Klaim tetap memvalidasi: sesi milik pengguna, `isUsed = false`, belum kedaluwarsa, durasi ≥ 25 detik, dan `score` ≤ 600.
+- `POST /api/game/style-reward` mengembalikan reward yang sama bila pengguna sudah klaim hari itu (idempoten, bukan error).
+- Kode voucher: `THRIFT-*` untuk Vault, `STYLE-10K-*` untuk Style Studio.
+
+### 10.7 Batasan AI (Revisi Bagian 6)
+- Tiga kapabilitas: `generate-listing`, `price-estimate`, `stylist-chat`, plus `visual-search`.
+- **Harga tidak pernah dikarang LLM.** `pricing.service.js` menghitung median dari minimal 3 produk pembanding (kemiripan ≥ 0.5, kelipatan Rp10.000); LLM hanya menarasikan hasil.
+- `visual-search` memakai embedding Gemini dan kemiripan kosinus terhadap indeks yang dibangun `npm run ai:index-embeddings`.
+- Semua jalur memiliki fallback deterministik bila Gemini gagal atau kuota habis; Flutter tidak pernah menerima `500` karena AI.
+
+### 10.8 Admin & Otorisasi
+- Role disimpan di `User.role` (`USER` | `ADMIN`). `admin@hearts.id` adalah akun demo admin.
+- Seluruh endpoint `/api/admin/*` hanya untuk `ADMIN`; endpoint lelang publik tetap dapat diakses tanpa login, sedangkan bid/checkout memerlukan Bearer token.
+- Aksi admin yang mengubah uang (resolve sengketa, tutup lelang) selalu dicatat sebagai mutasi `WalletTransaction`.
+
+---
+
+## 11. Non-Functional Requirements (NFR-01 – NFR-13)
+
+| Kode | Kategori | Requirement Terukur | Bukti / Parameter di Kode |
 | :--- | :--- | :--- | :--- |
-| **FR-01** | Registrasi Akun dengan Enkripsi Bcrypt | `POST /api/auth/register` (`bcrypt` cost 10) | M2 (API) & M3 (UI) |
-| **FR-02** | Login Kredensial & Pencatatan Sesi Server | `POST /api/auth/login` + Tabel `user_sessions` (`tokenHash`) | M2 (API) & M3 (UI) |
-| **FR-03** | Penyimpanan Sesi Terenkripsi di Perangkat | `flutter_secure_storage` (JWT & Kunci AES Hive) | M3 |
-| **FR-04** | Otentikasi Biometrik (Fingerprint & Face ID) | `local_auth` (`BiometricService` saat buka app & checkout) | M3 & M4 |
-| **FR-05** | Logout & Pencabutan Sesi Server | `POST /api/auth/logout` (`isRevoked = true` + hapus storage) | M2 (API) & M3 (UI) |
-| **FR-06** | Manajemen Wishlist & Keranjang Luring via Hive | `wishlist_cart_box` (`HiveAesCipher` AES-256) | M3 (Init) & M4 (UI) |
-| **FR-07** | Singgahan Katalog, Kurs, & Riwayat Pencarian | `catalog_cache_box` (Cache 20 produk, kurs, & keyword) | M3 (Init) & M4 (UI) |
-| **FR-08** | Sinkronisasi Otomatis Data Lokal ke Server | `sync_service.dart` (`connectivity_plus` listener) | M4 & M5 |
-| **FR-09** | Resolusi Konflik Sinkronisasi Keranjang Belanja | `POST /api/products/sync-cart` (Tandai `SOLD OUT` di Hive) | M2 (API) & M4 (UI) |
-| **FR-10** | Pembuatan Listing Produk Preloved Baru | `POST /api/products` (`SellProductScreen`) | M2 (API) & M4 (UI) |
-| **FR-11** | Kompresi & Pengunggahan Berkas Gambar | `flutter_image_compress` ($\le 500\text{ KB}$) + `multer` `/uploads` | M2 (API) & M4 (UI) |
-| **FR-12** | Pencarian Kata Kunci Langsung (Full-Text Search) | `GET /api/products?search=` + Debounce 400ms | M2 (API) & M4 (UI) |
-| **FR-13** | Pemilihan & Penyaringan Berlapis (Multi-Filter) | `GET /api/products?category=&size=&sort=` | M2 (API) & M4 (UI) |
-| **FR-14** | Dompet Internal & Simulasi Isi Saldo (Hearts Pay) | `POST /api/users/wallet/topup` + `WalletTransaction` | M2 (API) & M4 (UI) |
-| **FR-15** | Checkout Pesanan & Penahanan Dana Escrow | `POST /api/orders/checkout` (`ESCROW_HOLD`) | M2 (API) & M4 (UI) |
-| **FR-16** | Penguncian Waktu Server & Anti-Pembelian Ganda | Validasi `dropTimeUtc` + `prisma.$transaction` (`updateMany`) | M2 (API) & M4 (UI) |
-| **FR-17** | Konfirmasi Penerimaan Barang & Pencairan Dana | `POST /api/orders/:id/complete` (`ESCROW_RELEASE`) | M2 (API) & M4 (UI) |
-| **FR-18** | Pembatalan Pesanan & Pengembalian Dana Otomatis | `POST /api/orders/:id/cancel` (`ESCROW_REFUND`) | M2 (API) & M4 (UI) |
-| **FR-19** | Penjualan Kembali Satu Klik (One-Click Relist) | `POST /api/products/:id/relist` (`productId` tetap) | M2 (API) & M4 (UI) |
-| **FR-20** | Konversi Mata Uang Terpadu (IDR, USD, GBP, EUR) | `GET /api/utils/meta` + `currency_converter.dart` | M3 (Util) & M4 (UI) |
-| **FR-21** | Konversi Zona Waktu Timed Drop (WIB, WITA, WIT, London) | Paket `timezone` (`Asia/Jakarta`, `Makassar`, `Jayapura`, `Europe/London`) | M3 (Util) & M4 (UI) |
-| **FR-22** | Kalkulator Simulasi Lelang & Kurasi Lintas Negara | `CrossBorderCalculatorSheet` (Simulasi 4 Kurs & 4 Waktu) | M4 |
-| **FR-23** | Sensor Accelerometer: Shake-to-Thrift Roulette | `accelerometerEventStream` ($\ge 15\text{ m/s}^2$) + `GET /api/products/random-roulette` | M2 (API) & M5 (UI) |
-| **FR-24** | Sensor Gyroscope: Tilt-to-Inspect & Hologram | `gyroscopeEventStream` pada foto detail & kartu Passport | M4 |
-| **FR-25** | Deteksi Koordinat GPS & Jarak Haversine | `geolocator` + `haversine.util.js` (`distanceKm`) | M1/M2 & M5 (UI) |
-| **FR-26** | Peta Interaktif Radar Penjual & Titik Temu COD | `flutter_map` (OpenStreetMap) + `cod_spots.js` | M1/M2 & M5 (UI) |
-| **FR-27** | Pembuatan Deskripsi Otomatis Penjual (AI Generator) | `POST /api/ai/generate-listing` (`@google/genai` + fallback) | M2 (API) & M4 (UI) |
-| **FR-28** | Asisten Konsultasi Busana (AI Personal Stylist) | `POST /api/ai/stylist-chat` (Konteks katalog + Gemini) | M2 (API) & M5 (UI) |
-| **FR-29** | Pencetakan Blok Awal Produk (Genesis Block #0) | `createGenesisBlockData` saat `POST /api/products` | M1/M2 & M4 (UI) |
-| **FR-30** | Pencetakan Blok Perpindahan Kepemilikan (Block #n) | Dicetak saat `POST /api/orders/:id/complete` | M2 (API) & M4 (UI) |
-| **FR-31** | Verifikasi Integritas Rantai Blok (Verify Chain) | `GET /api/blockchain/:productId/verify` (`VERIFIED`/`TAMPERED`) | M1/M2 & M4 (UI) |
-| **FR-32** | Vintage Mystery Vault / Gacha Unboxing Game | Gyro/Touch dial combo + 3 Tier Rarity Drop di Tab 2 | M5 |
-| **FR-33** | Penukaran Hadiah Mystery Vault (Voucher & Badge) | `POST /api/game/start` & `POST /api/game/claim-reward` | M2 (API) & M5 (UI) |
-| **FR-34** | Pembatasan Kuota Vault Harian & Anti-Exploit | 1 Tiket Vault / Hari WIB, Verifikasi Token Sesi Server | M2 (API) & M5 (UI) |
-| **FR-35** | Notifikasi Pengingat Jadwal Timed Vintage Drop | `NotificationService.scheduleDropNotification` (-5 menit) | M3 (Init) & M4 (UI) |
-| **FR-36** | Notifikasi Transaksi Escrow & Sertifikat Blockchain | `NotificationService.showInstantNotification` | M3 (Init), M4, & M5 |
-| **FR-37** | Bilah Navigasi Bawah (Bottom Navigation Bar) 5 Menu | `MainNavScreen` (Explore, Hub, Jual, Saran PAM, Profil) | M3 |
-| **FR-38** | Manajemen Profil Pengguna Bergambar | `PUT /api/users/profile` + `ProfileScreen` | M2, M3, & M4 |
-| **FR-39** | Pengelolaan Saran & Kesan Mata Kuliah PAM | `pam_and_game_box` Hive + `POST /api/pam-feedback/sync` | M2 (API) & M5 (UI) |
-| **FR-40** | Indikator Status Jaringan Daring & Luring | `ConnectivityProvider` + Global Offline Banner | M3 |
-| **FR-41** | Riwayat Transaksi & Kartu Digital Garment Passport | `HologramPassportCard` di Detail Produk & Riwayat Pesanan | M4 |
-| **FR-42** | Registrasi No. HP & Verifikasi OTP Pop-up Instan | `POST /api/auth/otp/send` + Local Push Notification + Zod Phone Regex | M6 |
-| **FR-43** | Verifikasi Identitas Penjual (KYC KTP) via Gemini AI | `POST /api/users/kyc/verify` (AI OCR KTP) + Centang Biru Penjual | M6 |
-| **FR-44** | Pemulihan Akun & Lupa Kata Sandi via OTP | `POST /api/auth/password/reset` (Verifikasi OTP 6 digit) | M6 |
-| **FR-45** | Manajemen Perubahan Kata Sandi Akun | `POST /api/auth/change-password` (Verifikasi kata sandi lama & hashing baru) | M6 |
-| **FR-46** | In-App C2C Chat Engine Langsung Pembeli-Penjual | `GET/POST /api/chat` + Tabel `conversations` & `messages` | M6 |
-| **FR-47** | Negosiasi & Tawar Harga Produk (Make an Offer) | Endpoint tawaran harga di chat + tombol "Terima/Tolak" penjual | M6 |
-| **FR-48** | Buku Alamat Terintegrasi API Wilayah Indonesia | Free Open API Emsifa (Provinsi, Kota, Kecamatan) + Kode Pos | M6 |
-| **FR-49** | Kurir Logistik Multi-Opsi & Estimasi Ongkir Jarak | Kalkulasi JNE, SiCepat, atau COD Lokal pada `CheckoutSheet` | M6 |
-| **FR-50** | Siklus Pengiriman Resi & Status Lengkap Escrow | Transisi `PAID_IN_ESCROW` $\to$ `SHIPPED` (Input Resi) $\to$ `COMPLETED` | M6 |
-| **FR-51** | Payment Gateway Simulator (QRIS Scannable & VA) | Integrasi QRServer API + Virtual Account BCA/Mandiri + Timer 15m | M6 |
-| **FR-52** | Pusat Resolusi Komplain & Pembekuan Escrow | Tombol `Ajukan Sengketa` saat barang cacat $\to$ Status `DISPUTED` | M6 |
-| **FR-53** | Ulasan & Reputasi Bintang Transaksi C2C | Rating 1-5 bintang + komentar ulasan penjual pasca pesanan selesai | M6 |
-| **FR-54** | Animasi Roda Putar Roulette Hibrida & Haptic | Wheel of Fortune grafis + haptic tick + tombol putar manual | M6 |
-| **FR-55** | Shader Hologram 3D Reflektif Garment Passport | Transformasi matriks 3D & efek foil gradien saat HP dimiringkan | M6 |
-| **FR-56** | Notifikasi Penurunan Harga (Price Drop Alert) | Push notification otomatis ke semua akun yang me-wishlist produk | M6 |
-| **FR-57** | Tawar Balik (Counter-Offer) & Filter Lowball | Penjual tawar balik + auto-decline tawaran di bawah ambang batas | M6 |
-| **FR-58** | Beli Borongan Hemat Ongkir (Bundle & Save) | Multi-item checkout dari 1 seller: 1x ongkir + diskon kombo 10% | M6 |
-| **FR-59** | Bukti Pengepakan Sebelum Kirim (Packing Proof) | Wajib unggah 1 foto paket terbungkus sebelum input nomor resi | M6 |
-| **FR-60** | Mode Libur Toko Penjual (Seller Vacation Mode) | Sakelar profil: bekukan tombol checkout sementara + pengumuman | M6 |
+| **NFR-01** | Performance — API | Respons API baca (katalog, detail, riwayat) < 500 ms pada database demo; batas keras timeout klien 15 detik | `api_service.dart` (`_timeoutDuration = 15s`) |
+| **NFR-02** | Performance — Unggah Media | Unggah multipart selesai < 35 detik; kompresi klien quality 75 sebelum kirim; server menolak berkas > 2 MB | `api_service.dart` (25s/35s), `image_compress_util.dart`, `upload.middleware.js` |
+| **NFR-03** | Performance — Mobile & Memori | Tidak ada OOM saat membuka galeri 5 foto: thumbnail ter-cache, `PageController`/`AnimationController` di-dispose | `cached_network_image`, `product_detail_screen.dart` (`dispose`), `lbs_map_view.dart` |
+| **NFR-04** | Security — Kredensial & Sesi | Password di-hash `bcrypt` cost 10; JWT kedaluwarsa 7 hari; server hanya menyimpan `tokenHash` SHA-256; logout langsung mencabut sesi | `bcrypt.hash(..., 10)`, `JWT_EXPIRES_IN=7d`, `auth.middleware.js` |
+| **NFR-05** | Security — OTP | OTP 6 digit kriptografis (`crypto.randomInt`), berlaku 5 menit, sekali pakai (`isUsed`), terisolasi per target + purpose; kode lama dianulir | `otp_codes`, `POST /api/auth/otp/send` |
+| **NFR-06** | Security — Rate Limiting | Auth maksimum 20 percobaan / 15 menit (produksi); AI 15 / 5 menit; visual search 40 / 5 menit; respons `429` dengan kode mesin | `rateLimit.middleware.js` |
+| **NFR-07** | Security — Validasi & Media | Semua body divalidasi Zod; hanya `jpg/jpeg/png/webp`; maksimum 5 foto per listing; dokumen KYC disimpan privat dan URL-nya tidak pernah dikirim ke klien | `validate.middleware.js`, `product.routes.js`, `uploadKyc`, `user.routes.js` (`kycDocumentUrl: null`) |
+| **NFR-08** | Concurrency & Atomicity | Checkout tunggal, checkout borongan, lelang, sengketa, dan pencairan dana wajib berada dalam satu `prisma.$transaction`; penguncian produk memakai `updateMany` bersyarat `status = AVAILABLE` | `order.routes.js`, `auction.service.js` (`lockAuction` dengan row lock) |
+| **NFR-09** | Data Integrity & Auditability | Rantai blok deterministik SHA-256, `@@unique([productId, blockIndex])`, `currentHash` unik; verifikasi ulang menghasilkan `TAMPERED` bila satu kolom diubah | `blockchain.util.js`, `GET /api/blockchain/:productId/verify` |
+| **NFR-10** | Availability & Graceful Degradation | Kegagalan Gemini, kurs, atau koneksi tidak menghasilkan halaman kosong: AI fallback deterministik, kurs fallback statis, banner offline, tombol "Coba Lagi" | `config/gemini.js`, `util.routes.js` (`DEFAULT_FX_RATES`), `offline_banner.dart` |
+| **NFR-11** | Reliability — Scheduler & SLA | Sinkronisasi lelang tiap 30 detik; sapuan order tiap 60 detik; auto-release 48 jam; batas bayar lelang 24 jam; QR COD 5 menit; batas konfirmasi order 3 hari | `auctionScheduler.js`, `orderScheduler.js`, `orderRules.util.js` |
+| **NFR-12** | Portability & Compatibility | Berjalan di Android & iOS; backend Node.js 20, Flutter SDK 3.13; mendukung emulator (`10.0.2.2`), HP fisik (`adb reverse`), dan Render (`https://hearts-api.onrender.com`); `usesCleartextTraffic` hanya untuk dev | `package.json` (`engines`), `pubspec.yaml`, `api_constants.dart`, `README.md` |
+| **NFR-13** | Maintainability, Usability & Academic Honesty | Envelope JSON seragam (`success/data/error`), struktur route–service–middleware, indeks pada relasi panas, 3 script verifikasi/evaluasi; UI memakai token `DESIGN.md`, Bahasa Indonesia, target sentuh ≥ 44 px; escrow adalah simulasi in-app, hash chain bukan Web3, zero Firebase; data KTP diminimalkan | `response.util.js`, `schema.prisma` (`@@index`), `scripts/`, `app_theme.dart`, Bagian 0.7 |
 
 ---
 
-## 10. Milestone 6: Real-World C2C Marketplace Maturity & Trust Architecture (FR-42 to FR-60)
+## 12. Lampiran: Riwayat Perubahan PRD (v2.0 → v3.0)
 
-Bagian ini mendefinisikan spesifikasi detail dari **19 Kebutuhan Fungsional Lanjutan (FR-42 s.d. FR-60)** yang mengangkat aplikasi dari prototype akademik menjadi **Marketplace C2C Nyata** berstandar industri dengan pilar *Trust, Safety, Communication, dan Humanized Experience*.
+### 12.1 Ringkasan
+- **10 fitur baru** masuk daftar FR (lelang, admin, Safe COD, visual search, price estimate, notification center, lifecycle escrow lanjutan, Style Studio, profil publik, Cloudinary).
+- **5 FR lama dihapus**, **3 FR digabung**, **4 FR direvisi cakupannya**.
+- Penomoran disusun ulang per pilar sehingga **FR-01 – FR-81** berurutan tanpa lubang.
+- **NFR dilengkapi** dari 3 item (NFR-11–13) menjadi **NFR-01 – NFR-13**.
 
-### 10.1 Pilar Kepercayaan & Identitas (Trust & Identity)
-- **FR-42 (Registrasi No. HP & OTP Push Simulator):**
-  - Input form pendaftaran mewajibkan nomor ponsel berformat Indonesia (`+62` atau `08...`).
-  - Saat pendaftaran, backend men-generate 6-digit cryptographic OTP acak dengan masa berlaku 5 menit.
-  - Untuk kenyamanan uji coba di perangkat fisik tanpa biaya SMS gateway berbayar, OTP ditembakkan langsung ke layar ponsel penguji via `NotificationService.showInstantNotification` ("*Kode OTP Verifikasi Hearts Collective Anda: XXXXXX*").
-- **FR-43 (Verifikasi Seller KYC via Gemini AI Vision):**
-  - Penjual dapat mengunggah foto kartu identitas (KTP/Passport) di tab Profil.
-  - Backend memanggil Google Gemini Vision (`@google/genai`) untuk mengekstrak dan memverifikasi keabsahan dokumen (deteksi NIK dan nama).
-  - Akun yang terverifikasi mendapatkan **Trust Badge "Centang Biru / Verified Seller"** di profil dan kartu katalog produk.
-- **FR-44 (Lupa Kata Sandi & Pemulihan Akun via OTP):**
-  - Alur reset password di LoginScreen: Masukkan email/no HP/username $\to$ terima OTP $\to$ input kata sandi baru $\to$ perbarui hash bcrypt di database.
-- **FR-45 (Manajemen Perubahan Kata Sandi Akun):**
-  - Pengguna terautentikasi dapat mengubah kata sandi lama secara mandiri melalui menu profil dengan proteksi verifikasi `bcrypt.compare` dan pembaharuan hash kata sandi baru.
+### 12.2 FR yang Dihapus / Diganti
 
-### 10.2 Pilar Komunikasi & Transaksi C2C (Communication & Negotiation)
-- **FR-46 (In-App C2C Chat Engine):**
-  - Pembeli dapat mengetuk tombol *"Tanya Penjual"* di `ProductDetailScreen` untuk langsung membuka ruang percakapan dengan penjual barang tersebut.
-  - Riwayat obrolan tersimpan persisten di PostgreSQL (`ChatConversation` & `ChatMessage`).
-  - Menampilkan ringkasan kartu produk di bagian atas obrolan (*pinned product preview*), timestamp pesan, dan badge jumlah pesan belum dibaca.
-- **FR-47 (Fitur Tawar Menawar Harga / Make an Offer):**
-  - Di dalam ruang obrolan, pembeli dapat mengirimkan tawaran harga resmi (misal: Produk Rp 500.000 ditawar Rp 420.000).
-  - Penjual memiliki tombol aksi interaktif: *"Terima Tawaran"* atau *"Tolak"*.
-  - Jika diterima, status pesanan dapat langsung diarahkan ke *Checkout Sheet* dengan harga diskon yang telah disepakati.
+| FR lama | Nama lama | Alasan teknis | Pengganti |
+| :--- | :--- | :--- | :--- |
+| **FR-23** | Sensor Accelerometer: Shake-to-Thrift Roulette | `shake_roulette_view.dart` tidak lagi di-import layar mana pun; tidak ada rute UI yang memanggilnya | Digabung ke gamifikasi `FR-61` (Mystery Vault memakai gyroscope + dial sentuh) |
+| **FR-54** | Animasi Roda Putar Roulette Hibrida & Haptic | Tidak ada roda putar di kode saat ini; file roulette tidak terpakai | Digabung ke `FR-61` |
+| **FR-70** | Stabilisasi Wheel of Fortune | Objek yang distabilkan sudah tidak ada | Dihapus tanpa pengganti |
+| **FR-56** | Notifikasi Penurunan Harga (Price Drop Alert) | Wishlist disimpan lokal di Hive, tidak ada tabel wishlist di PostgreSQL dan tidak ada endpoint notifikasi massal | Dihapus. Bila dibutuhkan, perlu tabel `wishlist` server + job notifikasi |
+| **FR-51** | Payment Gateway Simulator (QRIS & Virtual Account) | Top-up masih simulasi langsung tanpa gateway; QR yang ada adalah token pembayaran COD internal, bukan QRIS/VA | Diganti `FR-50` – `FR-53` (Safe COD dengan QR internal) |
 
-### 10.3 Pilar Logistik & Pengiriman Manusiawi (Logistics & Shipping)
-- **FR-48 (Buku Alamat Terintegrasi API Wilayah Indonesia):**
-  - Mengintegrasikan API Publik terbuka bebas biaya (`https://emsifa.github.io/api-wilayah-indonesia/`).
-  - Pembeli memilih Provinsi $\to$ Kabupaten/Kota $\to$ Kecamatan secara bertingkat, lalu memasukkan alamat jalan detail dan kode pos.
-  - Alamat pengiriman tersimpan di database dan otomatis terpilih saat checkout.
-- **FR-49 (Kurir Logistik Multi-Opsi & Dynamic Shipping Cost):**
-  - Pada `CheckoutSheet`, pembeli dapat memilih jenis pengiriman:
-    1. *Reguler (JNE / SiCepat)*: Estimasi 2-3 hari.
-    2. *Instant / Same-Day (GoSend / GrabExpress)*: Untuk seller dalam satu kota.
-    3. *Safe COD / Local Pickup*: Gratis ongkir, bertransaksi di Safe COD Spot terverifikasi LBS.
-  - Ongkos kirim otomatis ditambahkan ke total kalkulasi pembayaran escrow.
-- **FR-50 (Siklus Pengiriman Resi & Lifecycle Escrow Lengkap):**
-  - Transisi status transaksi diperjelas menjadi 4 tahap aman:
-    1. `PAID_IN_ESCROW`: Pembeli telah membayar, dana ditahan di Hearts Pay Escrow.
-    2. `SHIPPED`: Penjual menginput nomor resi pengiriman kurir (misal: `JNE-8829104921`).
-    3. `COMPLETED`: Pembeli menerima barang dan menekan *"Konfirmasi Terima Barang"*, dana escrow dicairkan ke saldo penjual (`ESCROW_RELEASE`) dan Blok Kepemilikan Blockchain dicetak.
-    4. `DISPUTED`: Pembeli melaporkan barang tidak sesuai sebelum batas waktu konfirmasi.
+### 12.3 FR yang Direvisi Cakupannya
 
-### 10.4 Pilar Transparansi Finansial & Perlindungan Pembeli
-- **FR-51 (Payment Gateway Simulator dengan Scannable QRIS & Virtual Account):**
-  - Alur Top-Up dompet Hearts Pay tidak lagi otomatis masuk begitu saja, melainkan memunculkan antarmuka simulator payment gateway:
-    - *QRIS Dinamis*: Dihasilkan via API QRServer publik dengan payload nominal asli yang dapat di-scan aplikasi e-wallet.
-    - *Virtual Account (BCA / Mandiri / BRI)*: Menampilkan nomor VA 16-digit unik dengan tombol copy clipboard dan batas waktu pembayaran 15 menit.
-    - Tombol *"Simulasikan Pembayaran Berhasil"* untuk menguji alur verifikasi webhook.
-- **FR-52 (Pusat Resolusi Sengketa / Dispute Management):**
-  - Jika barang yang diterima rusak, palsu, atau tidak terkirim, pembeli dapat mengetuk *"Ajukan Komplain"*.
-  - Status pesanan berubah menjadi `DISPUTED`, dana escrow otomatis dibekukan dan tidak dapat dicairkan penjual sampai ada kesepakatan solusi (retur atau refund otomatis `ESCROW_REFUND`).
-- **FR-53 (Sistem Ulasan & Reputasi Bintang C2C):**
-  - Setelah pesanan berstatus `COMPLETED`, pembeli dapat memberikan rating 1-5 bintang beserta foto dan ulasan testimoni kondisi preloved.
-  - Skor reputasi toko penjual (misal: ⭐ 4.9 / 5.0) ditampilkan secara transparan di profil penjual dan halaman produk.
+| FR baru | Nama | Perubahan dari versi lama |
+| :--- | :--- | :--- |
+| **FR-14** | Kompresi & Unggah Media | Klaim lama "≤ 500 KB" tidak diterapkan sebagai batas keras. Nyatanya: kompresi quality 75, batas server 2 MB, transformasi Cloudinary per field. |
+| **FR-45** | Ongkir Multi-Kurir & Service Fee | Klaim lama "estimasi ongkir dinamis berbasis jarak" tidak ada. Nyatanya tarif tetap per opsi kurir yang dipilih pembeli, ditambah service fee COD Rp5.000. |
+| **FR-60** | Tawar Balik & Terima/Tolak | Klaim lama "auto-decline lowball di bawah 70% harga" tidak ada field maupun endpoint-nya. Yang berjalan: counter-offer, accept, decline. |
+| **FR-62** | Kuota & Anti-Exploit Game | Klaim lama 3 voucher per hari; implementasi saat ini **1 reward per hari** (WIB). |
+| **FR-80** | Navigasi 5 Tab | Tab Hub dihapus dari bottom nav. Sekarang: Home, Wishlist, Jual, Saran, Profil; fitur Hub dipindah ke baris "Fitur Unik" di Home. |
 
-### 10.5 Pilar Ergonomi Sensor & Estetika Gamifikasi
-- **FR-54 (Animasi Roda Putar Roulette Hibrida & Haptic Feedback):**
-  - Fitur Thrift Roulette kini menampilkan visual roda keberuntungan (*Wheel of Fortune*) yang berputar mulus.
-  - Pengguna memiliki dua opsi: menggoyang ponsel (*shake sensor*) ATAU menekan tombol *"Putar Roda"* secara manual.
-  - Terdapat efek haptic vibration (getaran mikro) di setiap putaran sektor roda.
-- **FR-55 (Hologram Paspor Digital 3D Reflektif):**
-  - Kartu *Digital Garment Passport* dilengkapi shader gradien holografik yang merespons perubahan sudut kemiringan ponsel via sensor giroskop secara dinamis, menciptakan ilusi optik stiker otentikasi mewah anti-pemalsuan.
+### 12.4 FR yang Digabung
+- **FR-01 + FR-42 + FR-68** → **FR-01**: registrasi kini mewajibkan verifikasi OTP, sehingga tiga FR terpisah menjadi satu alur.
+- **FR-15 + FR-16** → **FR-39 + FR-27**: penguncian waktu drop dan anti-race condition kini satu alur di dalam checkout, bukan dua mekanisme terpisah.
+- **FR-30 + FR-41** → **FR-41**: pencetakan blok kepemilikan dan kartu Passport tidak dipisah lagi; blok baru selalu memicu pembaruan kartu.
 
-### 10.6 Pilar Kedewasaan Ekosistem C2C Nyata (Maturity & Retention)
-- **FR-56 (Price Drop Alert ke Pemegang Wishlist):**
-  - Di pasar preloved, pembeli kerap menyimpan pakaian incaran di Wishlist sambil menunggu penjual menurunkan harga.
-  - Ketika penjual mengedit harga jual barang menjadi lebih murah (`newPrice < oldPrice`), backend otomatis memicu notifikasi push instan (`NotificationService.showInstantNotification`) kepada seluruh pengguna yang menyimpan produk tersebut di `wishlist_cart_box`: *"🔥 Penurunan Harga! [Judul Barang] turun harga menjadi [Harga Baru]!"*.
-- **FR-57 (Fitur Tawar Balik / Counter-Offer & Auto-Decline Lowball):**
-  - Di ruang obrolan C2C, penjual tidak hanya memiliki opsi menerima atau menolak tawaran pembeli, tetapi dapat mengirimkan **Tawar Balik (Counter-Offer)** secara resmi (misal: Tawaran Rp 400.000 ditawar balik menjadi Rp 430.000).
-  - Penjual juga dapat mengaktifkan proteksi filter *Auto-Decline Lowball* di form produk: tawaran yang berada di bawah ambang batas (misal: $<70\%$ harga asli) otomatis ditolak sistem dengan pesan ramah agar penjual tidak diganggu oleh tawaran tidak realistis.
-- **FR-58 (Beli Borongan Hemat Ongkir / Bundle & Save):**
-  - Pembeli yang menambahkan lebih dari satu item pakaian dari penjual yang sama ke dalam keranjang dapat melakukan checkout sekaligus (*Bundle Checkout*).
-  - Sistem otomatis menggabungkan pengiriman menjadi 1 kali ongkir tunggal (bukan dihitung terpisah per item) serta memberikan diskon apresiasi borongan otomatis sebesar 10% dari total belanjaan.
-- **FR-59 (Bukti Pengepakan Sebelum Pengiriman / Packing Proof Safeguard):**
-  - Untuk memitigasi sengketa klaim sepihak *"barang rusak saat sampai padahal kurir yang membanting"* atau tuduhan barang cacat dari awal, penjual diwajibkan mengunggah 1 foto bukti paket yang sudah dibungkus rapi dengan nomor resi tertempel sebelum status pesanan dapat dipindahkan ke `SHIPPED`.
-  - Foto bukti pengepakan ini tersimpan aman di pesanan dan dapat diakses bersama oleh pembeli dan pusat resolusi sengketa.
-- **FR-60 (Mode Libur Toko Penjual / Seller Vacation Mode):**
-  - Karena penjual C2C adalah individu perorangan yang bisa memiliki kesibukan pribadi (ujian, liburan, sakit), penjual dapat mengaktifkan toggle *"Mode Libur"* di profil.
-  - Saat aktif, tombol *Checkout* dan *Tawar Harga* pada seluruh barang milik penjual tersebut dinonaktifkan sementara dengan spanduk informasi: *"Penjual sedang libur sementara dan akan kembali melayani pesanan segera"*. Listing tetap dapat dilihat dan di-wishlist oleh calon pembeli.
+### 12.5 Pemetaan Nomor Lama ke Nomor Baru
 
----
+| Lama | Baru | Lama | Baru | Lama | Baru |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| FR-01 | FR-01 | FR-25 | FR-26 | FR-49 | FR-45 (sebagian) |
+| FR-02 | FR-02 | FR-26 | FR-26 | FR-50 | FR-47 |
+| FR-03 | FR-03 | FR-27 | FR-18 | FR-51 | Dihapus |
+| FR-04 | FR-04 | FR-28 | FR-64 | FR-52 | FR-55 |
+| FR-05 | FR-05 | FR-29 | FR-13 | FR-53 | FR-57 |
+| FR-06 | FR-69 | FR-30 | FR-41 | FR-54 | Dihapus |
+| FR-07 | FR-70 | FR-31 | FR-46 | FR-55 | FR-25 |
+| FR-08 | FR-71 | FR-32 | FR-61 | FR-56 | Dihapus |
+| FR-09 | FR-72 | FR-33 | FR-61 | FR-57 | FR-60 (sebagian) |
+| FR-10 | FR-13 | FR-34 | FR-62 | FR-58 | FR-44 |
+| FR-11 | FR-14 | FR-35 | FR-66 | FR-59 | FR-47 |
+| FR-12 | FR-16 | FR-36 | FR-67 | FR-60 | FR-10 |
+| FR-13 | FR-17 | FR-37 | FR-80 | FR-61 | FR-15 |
+| FR-14 | FR-36 | FR-38 | FR-09 | FR-62 | FR-21 |
+| FR-15 | FR-39 | FR-39 | FR-79 | FR-63 | FR-22 |
+| FR-16 | FR-27 + FR-39 | FR-40 | FR-81 | FR-64 | FR-09 + FR-11 |
+| FR-17 | FR-41 | FR-41 | FR-25 + FR-46 | FR-65 | FR-48 + FR-49 |
+| FR-18 | FR-42 | FR-42 | FR-01 | FR-66 | FR-26 |
+| FR-19 | FR-43 | FR-43 | FR-08 | FR-67 | FR-37 |
+| FR-20 | FR-23 | FR-44 | FR-06 | FR-68 | FR-01 + FR-06 |
+| FR-21 | FR-24 | FR-45 | FR-07 | FR-69 | FR-68 |
+| FR-22 | FR-24 | FR-46 | FR-58 | FR-70 | Dihapus |
+| FR-23 | Dihapus | FR-47 | FR-59 | — | — |
+| FR-24 | FR-25 | FR-48 | FR-11 | — | — |
 
-## 11. Milestone 6 Extended: Complete Marketplace Polish & Production Grade (FR-61 to FR-70)
-
-### 11.1 Functional Requirements (FR-61 to FR-70)
-- **FR-61 (Multi-Image Product Gallery & Interactive Full-Screen Pinch-to-Zoom):**
-  - Penjual dapat mengunggah hingga 5 foto pakaian (Tampak Depan, Belakang, Tag/Label Keaslian, dan Detail Minus/Cacat).
-  - Skema database `Product` mendukung array string foto `imageUrls String[]` dengan fallback kompatibilitas ke `imageUrl`.
-  - Di halaman detail produk, gambar ditampilkan dalam format carousel slider horizontal dengan dot indicator pagination.
-  - Mengetuk gambar membuka interactive fullscreen image viewer berlatar hitam pekat dengan gestur *pinch-to-zoom*, *pan*, *double-tap to reset*, dan swipe antar foto secara mulus.
-- **FR-62 (Sanitasi Katalog, Sold Out Masking, & Self-Purchase Lock):**
-  - Query eksplorasi katalog (`GET /api/products`) secara bawaan memfilter hanya barang dengan `status: 'AVAILABLE'`.
-  - Jika produk berstatus `IN_ESCROW` atau `SOLD` dibuka via tautan langsung/riwayat, antarmuka wajib menampilkan overlay gelap dan badge tegas *"TERJUAL / SOLD OUT"*.
-  - Validasi ketat mencegah penjual membeli barang dagangannya sendiri (`sellerId !== buyerId`). Tombol "Beli Sekarang" diganti menjadi tombol *"Kelola Barang Jualan Anda"*.
-- **FR-63 (Etalase Penjual & Manajemen Penuh Barang Dagangan / My Listings CRUD):**
-  - Menu khusus *"Barang Jualan Saya"* yang dapat diakses langsung dari Tab Profil.
-  - Menampilkan daftar produk yang diunggah pengguna dengan 3 filter status: *Aktif (Tersedia)*, *Sedang Dalam Transaksi (In Escrow)*, dan *Terjual (Sold)*.
-  - Penjual dapat melakukan aksi edit harga & deskripsi (`PUT /api/products/:id`) atau tarik/hapus listing (`DELETE /api/products/:id` — hanya berlaku jika status masih `AVAILABLE`).
-- **FR-64 (Edit Profil Lengkap & Buku Alamat Mandiri / Address Book):**
-  - Dialog modal *"Ubah Profil"* di `profile_screen.dart` untuk memperbarui Nama Lengkap, Nomor WhatsApp, dan Bio profil pengguna (`PUT /api/users/profile`).
-  - Halaman manajemen *"Daftar Alamat Saya"* mandiri di Profil, memungkinkan pengguna menambah, mengubah, menghapus, dan memilih alamat pengiriman utama.
-- **FR-65 (Interactive Courier Tracking Timeline & Auto-Release Escrow Timer):**
-  - Mengetuk nomor resi pengiriman (oleh pembeli maupun penjual) membuka bottom sheet *"Status Pelacakan Kurir Interaktif"* dengan visual step indicator tahapan logistik (*Drop Point* -> *Sorting Hub* -> *Kurir Mengantar* -> *Paket Diterima*).
-  - Penghitung waktu mundur otomatis (*Auto-Release Countdown* 2x24 jam): Jika pesanan sudah berstatus `SHIPPED` dan pembeli tidak mengajukan komplain dalam 48 jam, sistem otomatis mencairkan dana escrow ke dompet penjual.
-- **FR-66 (Peta LBS Radar Visual dengan Radius Transparan):**
-  - Peta OpenStreetMap di Tab Hub dilengkapi layer `CircleLayer` berwarna biru transparan (`Color(0x331D9BF0)`) dengan garis tepi halus di sekeliling koordinat GPS pengguna.
-  - Pilihan jangkauan radius interaktif (5 km, 10 km, 25 km, atau Semua Area).
-  - Marker titik lokasi pengguna memiliki efek animasi berdenyut (*pulsing blue dot*).
-- **FR-67 (Tarik Saldo Dompet Hearts Pay / Wallet Withdrawal):**
-  - Penjual yang telah mengumpulkan saldo Hearts Pay dapat mencairkan dana ke Rekening Bank (BCA, Mandiri, BRI, BNI) atau E-Wallet (GoPay, OVO).
-  - Backend mencatat mutasi debit `type: 'WITHDRAWAL'` dengan nomor rekening tujuan dan mengurangi saldo penjual secara real-time.
-- **FR-68 (Layanan Otentikasi & Verifikasi Kode OTP Instan):**
-  - Backend menghasilkan kode OTP numerik 6-digit aman secara kriptografis (`crypto.randomInt`) dengan masa berlaku 5 menit yang terisolasi per nomor HP/email/username dan tujuan penggunaan (Registrasi atau Pemulihan Akun).
-  - Terintegrasi langsung dengan Flutter Local Notifications di perangkat seluler untuk pengujian dan verifikasi instan.
-- **FR-69 (Pusat Notifikasi Terpadu / Notification Center):**
-  - Ikon Lonceng di AppBar dengan penanda lencana merah angka belum dibaca (*unread count badge*).
-  - Notifikasi terarsip rapi ke dalam 3 tab: *Transaksi* (Status Escrow, Resi Diinput, Dana Cair), *Tawaran & Chat* (Nego Masuk), dan *Promo/Drop* (Penurunan Harga di Wishlist).
-- **FR-70 (Stabilisasi Wheel of Fortune & Jaminan Pop-up Hadiah):**
-  - Perbaikan alur putaran roda roulette agar tidak pernah terjadi deadlock atau dialog gagal muncul.
-  - Jika katalog online sedang kosong atau terjadi timeout jaringan, sistem otomatis beralih ke kurasi lokal (*offline fallback*) sehingga modal kartu pemenang selalu muncul di akhir putaran.
-
-### 11.2 Non-Functional Requirements (NFR-11 to NFR-13)
-- **NFR-11 (Media Optimization & Memory Safety):** Penanganan galeri multi-foto di perangkat Android RAM rendah wajib menggunakan memory-efficient thumbnail caching dan dispose controller otomatis untuk mencegah out-of-memory crash (OOM).
-- **NFR-12 (Concurrency & Atomic Transaction Safety):** Seluruh transaksi pemesanan dan checkout multi-item wajib diisolasi menggunakan `prisma.$transaction` dengan tingkat isolasi serializable agar tidak ada 2 pembeli yang bisa men-checkout item pakaian yang sama secara bersamaan.
-- **NFR-13 (OTP Verification Security & SLA):** Validasi kode OTP wajib memverifikasi kesesuaian target, masa kedaluwarsa 5 menit, dan status pemakaian (`isUsed`), serta langsung menganulir kode-kode sebelumnya untuk target dan tujuan yang sama guna mencegah replay attack.
-
-
+### 12.6 Catatan Konsistensi Dokumen
+Bagian 1–8 dokumen ini masih menggambarkan arsitektur awal (9 grup route, `multer/uploads` lokal, 23 endpoint, tanpa lelang dan admin). Kondisi aktual: **12 grup route** (`/auth`, `/users`, `/products`, `/orders`, `/blockchain`, `/ai`, `/game`, `/utils`, `/pam-feedback`, `/chat`, `/auctions`, `/admin`) dan **18 model Prisma** (`User`, `UserSession`, `WalletTransaction`, `Product`, `Auction`, `AuctionBid`, `Order`, `SafeCodSpot`, `Notification`, `UserAddress`, `BlockchainLedger`, `GameSession`, `GameReward`, `PamFeedback`, `OtpCode`, `ChatConversation`, `ChatMessage`, `Review`). Bagian 9–11 pada dokumen ini adalah sumber kebenaran untuk kebutuhan fungsional dan non-fungsional.

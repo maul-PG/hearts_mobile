@@ -73,6 +73,9 @@ class HiveService {
       _pamGameBox.delete('claimed_vouchers_$userId'),
       _pamGameBox.delete('game_high_score_$userId'),
       _pamGameBox.delete('badge_grail_hunter_$userId'),
+      _pamGameBox.delete('dressup_avatar_$userId'),
+      _pamGameBox.delete('dressup_saved_looks_$userId'),
+      _pamGameBox.delete('dressup_use_profile_avatar_$userId'),
       _catalogBox.delete('search_history_$userId'),
       _authBox.delete('selected_currency_$userId'),
     ]);
@@ -244,6 +247,50 @@ class HiveService {
 
   static Future<void> setGrailHunterBadge(String userId, bool value) async {
     await _pamGameBox.put('badge_grail_hunter_$userId', value);
+  }
+
+  // --- Dress-Up Avatar (Keri Model) ---
+  static Map<String, dynamic>? getDressUpAvatar(String userId) {
+    final raw = _pamGameBox.get('dressup_avatar_$userId');
+    if (raw is! Map) return null;
+    return asStringMap(raw);
+  }
+
+  static Future<void> saveDressUpAvatar(
+    String userId,
+    Map<String, dynamic> state,
+  ) async {
+    await _pamGameBox.put('dressup_avatar_$userId', state);
+  }
+
+  static List<Map<String, dynamic>> getSavedLooks(String userId) {
+    try {
+      final raw = _pamGameBox.get('dressup_saved_looks_$userId', defaultValue: []) as List;
+      return raw.map((e) => asStringMap(e)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveLook(String userId, Map<String, dynamic> look) async {
+    final list = getSavedLooks(userId);
+    list.insert(0, look);
+    if (list.length > 10) list.removeLast();
+    await _pamGameBox.put('dressup_saved_looks_$userId', list);
+  }
+
+  static Future<void> deleteSavedLook(String userId, String lookId) async {
+    final list = getSavedLooks(userId);
+    list.removeWhere((item) => item['id'] == lookId);
+    await _pamGameBox.put('dressup_saved_looks_$userId', list);
+  }
+
+  static bool isDressUpAvatarUsedForProfile(String userId) {
+    return _pamGameBox.get('dressup_use_profile_avatar_$userId', defaultValue: false) == true;
+  }
+
+  static Future<void> setDressUpAvatarUsedForProfile(String userId, bool value) async {
+    await _pamGameBox.put('dressup_use_profile_avatar_$userId', value);
   }
 
   // --- Notification Center Stored Cache (FR-69) ---

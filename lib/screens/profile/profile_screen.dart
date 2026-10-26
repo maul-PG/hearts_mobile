@@ -24,6 +24,7 @@ import 'edit_profile_dialog.dart';
 import 'seller_dashboard_screen.dart';
 import 'address_management_screen.dart';
 import 'change_password_sheet.dart';
+import '../hub/dress_up_wardrobe.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -54,7 +55,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         if (mounted) {
           final messenger = ScaffoldMessenger.of(context);
-          await context.read<AuthProvider>().initAuth();
+          final authProvider = context.read<AuthProvider>();
+          final currentUid = authProvider.currentUserId;
+          if (currentUid != null) {
+            await HiveService.setDressUpAvatarUsedForProfile(currentUid, false);
+          }
+          await authProvider.initAuth();
           messenger.showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusSuccess,
@@ -124,6 +130,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         (user?['walletBalance'] as num?)?.toDouble() ?? 0.0;
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
+    final currentUserId = auth.currentUserId;
+    final useDressUpAvatar = currentUserId != null &&
+        HiveService.isDressUpAvatarUsedForProfile(currentUserId);
+    final dressUpData =
+        useDressUpAvatar ? HiveService.getDressUpAvatar(currentUserId) : null;
+    final dressUpState =
+        dressUpData != null ? KeriAvatarState.fromMap(dressUpData) : null;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -151,24 +164,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           radius: 34,
                           backgroundColor: AppColors.surface,
                           backgroundImage:
-                              avatarUrl != null && avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(
-                                  ApiConstants.resolveImageUrl(avatarUrl),
-                                )
-                              : null,
-                          child: avatarUrl == null || avatarUrl.isEmpty
-                              ? Text(
-                                  fullName.isNotEmpty
-                                      ? fullName[0].toUpperCase()
-                                      : 'U',
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: 'PlayfairDisplay',
-                                    color: AppColors.primary,
+                              dressUpState == null &&
+                                      avatarUrl != null &&
+                                      avatarUrl.isNotEmpty
+                                  ? CachedNetworkImageProvider(
+                                      ApiConstants.resolveImageUrl(avatarUrl),
+                                    )
+                                  : null,
+                          child: dressUpState != null
+                              ? SizedBox(
+                                  width: 68,
+                                  height: 68,
+                                  child: KeriAvatarWidget(
+                                    state: dressUpState,
+                                    isHeadshot: true,
                                   ),
                                 )
-                              : null,
+                              : (avatarUrl == null || avatarUrl.isEmpty
+                                  ? Text(
+                                      fullName.isNotEmpty
+                                          ? fullName[0].toUpperCase()
+                                          : 'U',
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w700,
+                                        fontFamily: 'PlayfairDisplay',
+                                        color: AppColors.primary,
+                                      ),
+                                    )
+                                  : null),
                         ),
                         if (_isUploadingAvatar)
                           const Positioned.fill(
