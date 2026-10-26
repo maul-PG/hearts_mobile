@@ -224,7 +224,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
             if (isFashion && keywords.isNotEmpty) ...[
               const SizedBox(height: 12),
               const Text(
-                'Cari di marketplace',
+                'Kata kunci marketplace',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -274,6 +274,10 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         .where((tag) => tag.isNotEmpty)
         .toList();
     final detail = [...colors, ...styleTags].join(' · ');
+    final label =
+        category.isEmpty || category.toLowerCase() == itemType.toLowerCase()
+        ? itemType
+        : '$itemType · $category';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -281,7 +285,7 @@ class _VisualSearchScreenState extends State<VisualSearchScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            category.isEmpty ? itemType : '$itemType · $category',
+            label,
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
