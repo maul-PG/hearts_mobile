@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
+import '../../core/services/biometric_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
@@ -99,17 +100,31 @@ class _TopupSheetState extends State<TopupSheet> {
     final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
     if (amount <= 0) return;
 
+    final walletOrder = context.read<WalletOrderProvider>();
+    final auth = context.read<AuthProvider>();
+
+    if (auth.biometricEnabled) {
+      final bioSuccess = await BiometricService.authenticate(
+        reason: 'Otorisasi top-up Hearts Pay sebesar ${CurrencyConverter.format(amount)}',
+      );
+      if (!bioSuccess) {
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'Verifikasi biometrik dibatalkan atau gagal. Saldo belum ditambahkan.';
+          });
+        }
+        return;
+      }
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final walletOrder = context.read<WalletOrderProvider>();
-      final auth = context.read<AuthProvider>();
-
       await walletOrder.topup(amount);
-      await auth.initAuth(); // Refresh profile balance
+      await auth.refreshProfile();
 
       final methodName = _selectedMethod == PaymentMethodType.qris
           ? 'QRIS'

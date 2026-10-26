@@ -33,7 +33,7 @@ class PrelovedProductGrid extends StatelessWidget {
   const PrelovedProductGrid({
     super.key,
     required this.products,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+    this.padding = EdgeInsets.zero,
   });
 
   final List<Map<String, dynamic>> products;
@@ -46,23 +46,26 @@ class PrelovedProductGrid extends StatelessWidget {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return GridView.builder(
-      padding: padding,
-      physics: const NeverScrollableScrollPhysics(),
-      shrinkWrap: true,
-      gridDelegate: _sliverGridDelegate,
-      itemCount: products.length,
-      itemBuilder: (context, index) {
-        final product = products[index];
-        return _PrelovedProductCard(
-          product: product,
-          index: index,
-          currency: currency,
-          fxRates: fxRates,
-          isWishlisted: cartWishlist.isWishlisted(product['id'] ?? ''),
-          onToggleWishlist: () => cartWishlist.toggleWishlist(product),
-        );
-      },
+    return ColoredBox(
+      color: AppColors.neutral,
+      child: GridView.builder(
+        padding: padding,
+        physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
+        gridDelegate: _sliverGridDelegate,
+        itemCount: products.length,
+        itemBuilder: (context, index) {
+          final product = products[index];
+          return _PrelovedProductCard(
+            product: product,
+            index: index,
+            currency: currency,
+            fxRates: fxRates,
+            isWishlisted: cartWishlist.isWishlisted(product['id'] ?? ''),
+            onToggleWishlist: () => cartWishlist.toggleWishlist(product),
+          );
+        },
+      ),
     );
   }
 }
@@ -73,7 +76,7 @@ class PrelovedProductSliverGrid extends StatelessWidget {
   const PrelovedProductSliverGrid({
     super.key,
     required this.products,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+    this.padding = EdgeInsets.zero,
   });
 
   final List<Map<String, dynamic>> products;
@@ -86,21 +89,24 @@ class PrelovedProductSliverGrid extends StatelessWidget {
     final currency = catalog.selectedCurrency;
     final fxRates = catalog.fxRates;
 
-    return SliverPadding(
-      padding: padding,
-      sliver: SliverGrid(
-        gridDelegate: _sliverGridDelegate,
-        delegate: SliverChildBuilderDelegate((context, index) {
-          final product = products[index];
-          return _PrelovedProductCard(
-            product: product,
-            index: index,
-            currency: currency,
-            fxRates: fxRates,
-            isWishlisted: cartWishlist.isWishlisted(product['id'] ?? ''),
-            onToggleWishlist: () => cartWishlist.toggleWishlist(product),
-          );
-        }, childCount: products.length),
+    return DecoratedSliver(
+      decoration: const BoxDecoration(color: AppColors.neutral),
+      sliver: SliverPadding(
+        padding: padding,
+        sliver: SliverGrid(
+          gridDelegate: _sliverGridDelegate,
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final product = products[index];
+            return _PrelovedProductCard(
+              product: product,
+              index: index,
+              currency: currency,
+              fxRates: fxRates,
+              isWishlisted: cartWishlist.isWishlisted(product['id'] ?? ''),
+              onToggleWishlist: () => cartWishlist.toggleWishlist(product),
+            );
+          }, childCount: products.length),
+        ),
       ),
     );
   }

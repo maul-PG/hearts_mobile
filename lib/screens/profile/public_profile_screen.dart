@@ -199,8 +199,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AspectRatio(
-                            aspectRatio: 1,
+                          Expanded(
                             child: image != null && image.isNotEmpty
                                 ? CachedNetworkImage(
                                     imageUrl: ApiConstants.resolveImageUrl(
@@ -249,7 +248,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               ),
                             ),
                           ),
-                          const Spacer(),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
                             child: Text(

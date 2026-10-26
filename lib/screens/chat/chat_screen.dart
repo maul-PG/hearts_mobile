@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -9,9 +10,11 @@ import '../../core/utils/map_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/wallet_order_provider.dart';
 import '../catalog/checkout_sheet.dart';
 import '../catalog/product_detail_screen.dart';
 import '../profile/public_profile_screen.dart';
+import 'cod_proposal_sheet.dart';
 
 class ChatScreen extends StatefulWidget {
   final Map<String, dynamic> conversation;
@@ -27,6 +30,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _scrollController = ScrollController();
   Timer? _pollingTimer;
   bool _isSending = false;
+  bool _isAcceptingCod = false;
 
   @override
   void initState() {
@@ -349,6 +353,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final otherAvatar = otherUser?['avatarUrl'] as String?;
 
     final messages = chatProvider.currentMessages;
+    final codOrder = chatProvider.activeCodOrder;
 
     return Scaffold(
       backgroundColor: AppColors.neutral,
@@ -406,7 +411,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: chatProvider.isLoading && messages.isEmpty
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                : messages.isEmpty
+                : messages.isEmpty && codOrder == null
                     ? Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -429,8 +434,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        itemCount: messages.length,
+                        itemCount: messages.length + (codOrder != null ? 1 : 0),
                         itemBuilder: (context, idx) {
+                          if (codOrder != null && idx == messages.length) {
+                            return _buildCodMeetupCard(
+                              codOrder: codOrder,
+                              currentUserId: currentUserId,
+                              conversation: conv,
+                            );
+                          }
                           final msg = messages[idx];
                           final isMe = msg['senderId'] == currentUserId;
                           final msgType = msg['messageType'] ?? 'TEXT';
@@ -607,6 +619,227 @@ class _ChatScreenState extends State<ChatScreen> {
           style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.secondary),
         ),
       ),
+    );
+  }
+
+  Future<void> _openCodProposal(
+    String orderId,
+    DateTime? deadlineAt,
+    Map<String, dynamic> conversation,
+  ) async {
+    final chatProvider = context.read<ChatProvider>();
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => CodProposalSheet(
+        orderId: orderId,
+        deadlineAt: deadlineAt,
+      ),
+    );
+    if (result != true || !mounted) return;
+
+    final conversationId = conversation['id']?.toString();
+    if (conversationId != null) {
+      await chatProvider.loadMessages(conversationId);
+    }
+    if (!mounted) return;
+    _scrollToBottom();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Usulan Safe COD dikirim ke chat.')),
+    );
+  }
+
+  Future<void> _acceptCodMeetup(
+    String orderId,
+    Map<String, dynamic> conversation,
+  ) async {
+    final walletOrder = context.read<WalletOrderProvider>();
+    final chatProvider = context.read<ChatProvider>();
+    setState(() => _isAcceptingCod = true);
+    try {
+      await walletOrder.acceptCodMeetup(orderId);
+      final conversationId = conversation['id']?.toString();
+      if (conversationId != null) {
+        await chatProvider.loadMessages(conversationId);
+      }
+      if (!mounted) return;
+      _scrollToBottom();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jadwal Safe COD disetujui.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isAcceptingCod = false);
+    }
+  }
+
+  Widget _buildCodMeetupCard({
+    required Map<String, dynamic> codOrder,
+    required String? currentUserId,
+    required Map<String, dynamic> conversation,
+  }) {
+    final orderId = codOrder['id']?.toString() ?? '';
+    final orderStatus = codOrder['status']?.toString();
+    final meetupStatus = codOrder['codMeetupStatus']?.toString();
+    final spot = asStringMapOrNull(codOrder['codSpot']);
+    final spotName = spot?['name']?.toString() ?? 'Safe COD Spot';
+    final spotAddress = spot?['address']?.toString();
+    final meetupAt = DateTime.tryParse(codOrder['codMeetupAt']?.toString() ?? '')?.toLocal();
+    final deadlineAt = DateTime.tryParse(codOrder['codDeadlineAt']?.toString() ?? '')?.toLocal();
+    final proposerId = codOrder['codProposerId']?.toString();
+    final isSeller = conversation['sellerId']?.toString() == currentUserId;
+    final isPaid = orderStatus == 'COD_PAID' || orderStatus == 'COD_PROOF_UPLOADED';
+    final isAccepted = meetupStatus == 'ACCEPTED';
+    final isProposed = meetupStatus == 'PROPOSED';
+    final canPropose = isSeller && !isAccepted && !isProposed && !isPaid;
+    final canAccept = isProposed && currentUserId != null && proposerId != currentUserId;
+    final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+
+    final accent = isAccepted
+        ? AppColors.statusSuccess
+        : isProposed
+            ? AppColors.statusWarning
+            : AppColors.secondary;
+    final badgeLabel = isAccepted
+        ? 'DISETUJUI'
+        : isProposed
+            ? 'MENUNGGU KONFIRMASI'
+            : 'BELUM DIATUR';
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.neutral,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.2),
+      ),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.handshake_outlined, size: 16, color: accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'SAFE COD · TITIK TEMU',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    badgeLabel,
+                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: accent),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              spotName,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+            if (spotAddress != null && spotAddress.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                spotAddress,
+                style: const TextStyle(fontSize: 11, color: AppColors.secondary, height: 1.3),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.event_outlined, size: 14, color: AppColors.secondary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    meetupAt != null ? dateFormat.format(meetupAt) : 'Waktu belum diusulkan',
+                    style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (isAccepted)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.statusSuccess.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Text(
+                  isPaid
+                      ? (isSeller
+                          ? 'Pembayaran COD sudah diterima. Serahkan barang, lalu tunggu konfirmasi buyer.'
+                          : 'Pembayaran COD sudah diterima. Unggah bukti COD lewat halaman Pesanan & Transaksi.')
+                      : 'Titik dan waktu disetujui. Pindai QR pembayaran di halaman Pesanan & Transaksi saat bertemu.',
+                  style: const TextStyle(fontSize: 11, color: AppColors.statusSuccess, height: 1.35),
+                ),
+              )
+            else if (isProposed)
+              canAccept
+                  ? SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(42),
+                        ),
+                        onPressed: _isAcceptingCod
+                            ? null
+                            : () => _acceptCodMeetup(orderId, conversation),
+                        child: _isAcceptingCod
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.neutral,
+                                ),
+                              )
+                            : const Text('Setujui usulan titik & waktu'),
+                      ),
+                    )
+                  : Text(
+                      'Menunggu konfirmasi ${isSeller ? 'pembeli' : 'penjual'}.',
+                      style: const TextStyle(fontSize: 11, color: AppColors.secondary),
+                    )
+            else if (canPropose)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(42),
+                  ),
+                  onPressed: () => _openCodProposal(orderId, deadlineAt, conversation),
+                  icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                  label: const Text('Usulkan titik & waktu'),
+                ),
+              )
+            else
+              const Text(
+                'Menunggu penjual mengusulkan titik & waktu temu.',
+                style: TextStyle(fontSize: 11, color: AppColors.secondary),
+              ),
+          ],
+        ),
     );
   }
 

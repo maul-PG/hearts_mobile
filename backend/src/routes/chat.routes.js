@@ -277,6 +277,24 @@ router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
       sender: m.sender,
     }));
 
+    const codOrder = conversation.productId
+      ? await prisma.order.findFirst({
+          where: {
+            productId: conversation.productId,
+            buyerId: conversation.buyerId,
+            sellerId: conversation.sellerId,
+            fulfillmentMethod: 'COD',
+            status: { in: ['PAID_IN_ESCROW', 'COD_PAID', 'COD_PROOF_UPLOADED'] },
+          },
+          orderBy: { createdAt: 'desc' },
+          include: { codSpot: true },
+        })
+      : null;
+
+    const codProposal = codOrder && Array.isArray(codOrder.trackingEvents)
+      ? [...codOrder.trackingEvents].reverse().find((event) => event?.status === 'MEETUP_PROPOSED')
+      : null;
+
     return sendSuccess(res, {
       conversation: {
         ...conversation,
@@ -286,6 +304,15 @@ router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
         } : null,
       },
       messages: formattedMessages,
+      codOrder: codOrder ? {
+        id: codOrder.id,
+        status: codOrder.status,
+        codMeetupStatus: codOrder.codMeetupStatus,
+        codMeetupAt: codOrder.codMeetupAt,
+        codDeadlineAt: codOrder.codDeadlineAt,
+        codSpot: codOrder.codSpot,
+        codProposerId: codProposal?.proposerId ?? null,
+      } : null,
     });
   } catch (error) {
     if (error instanceof ApiError) {

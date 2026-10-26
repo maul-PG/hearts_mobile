@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../core/services/biometric_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
@@ -83,6 +84,21 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
       return;
     }
 
+    final walletOrder = context.read<WalletOrderProvider>();
+    final auth = context.read<AuthProvider>();
+
+    if (auth.biometricEnabled) {
+      final bioSuccess = await BiometricService.authenticate(
+        reason: 'Otorisasi penarikan saldo Hearts Pay sebesar ${CurrencyConverter.format(amount)}',
+      );
+      if (!bioSuccess) {
+        if (mounted) {
+          setState(() => _errorMessage = 'Verifikasi biometrik dibatalkan atau gagal. Penarikan belum diproses.');
+        }
+        return;
+      }
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -93,9 +109,6 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
       final destinationType = isBank ? 'BANK' : 'EWALLET';
       final destinationName = isBank ? _selectedBank : _selectedEWallet;
 
-      final walletOrder = context.read<WalletOrderProvider>();
-      final auth = context.read<AuthProvider>();
-
       await walletOrder.withdraw(
         amountIdr: amount,
         destinationType: destinationType,
@@ -104,7 +117,7 @@ class _WithdrawSheetState extends State<WithdrawSheet> with SingleTickerProvider
         accountHolderName: accountHolder,
       );
 
-      await auth.initAuth(); // Refresh profile balance
+      await auth.refreshProfile(); // Refresh profile balance
 
       await NotificationService.showInstantNotification(
         title: '💸 Penarikan Saldo Berhasil!',

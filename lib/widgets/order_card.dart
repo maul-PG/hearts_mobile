@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/api_constants.dart';
-import '../core/services/api_service.dart';
 import '../core/services/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/currency_converter.dart';
@@ -11,6 +11,7 @@ import '../core/utils/map_utils.dart';
 import '../providers/wallet_order_provider.dart';
 import '../screens/catalog/product_detail_screen.dart';
 import '../screens/profile/relist_dialog.dart';
+import 'countdown_text.dart';
 
 class OrderCard extends StatelessWidget {
   const OrderCard({
@@ -22,7 +23,6 @@ class OrderCard extends StatelessWidget {
     required this.onDispute,
     required this.onComplete,
     required this.onReview,
-    required this.onProposeMeetup,
     required this.onUploadCodProof,
     required this.onUploadDeliveredProof,
     required this.onCancel,
@@ -39,7 +39,6 @@ class OrderCard extends StatelessWidget {
   final VoidCallback onDispute;
   final VoidCallback onComplete;
   final VoidCallback onReview;
-  final VoidCallback onProposeMeetup;
   final VoidCallback onUploadCodProof;
   final VoidCallback onUploadDeliveredProof;
   final void Function({bool isCod}) onCancel;
@@ -59,6 +58,15 @@ class OrderCard extends StatelessWidget {
         (order['shippingCostIdr'] as num?)?.toDouble() ?? 0.0;
     final String? courierName = order['courierName'];
     final String? trackingNumber = order['trackingNumber'];
+    final DateTime? deliveredDate =
+        DateTime.tryParse(order['deliveredAt']?.toString() ?? '')?.toLocal();
+    final DateTime? autoReleaseDeadline =
+        deliveredDate?.add(const Duration(hours: 48));
+    final DateTime? codMeetupAt =
+        DateTime.tryParse(order['codMeetupAt']?.toString() ?? '')?.toLocal();
+    final String codMeetupLabel = codMeetupAt != null
+        ? DateFormat('dd MMM yyyy, HH:mm').format(codMeetupAt)
+        : 'waktu menunggu konfirmasi';
     final Map<String, dynamic>? address =
         asStringMapOrNull(order['shippingAddress']);
 
@@ -323,74 +331,97 @@ class OrderCard extends StatelessWidget {
             ),
           ],
 
-          // Auto-Release Escrow Timer (FR-65)
+          // Auto-Release Escrow Timer (48 jam dihitung dari deliveredAt)
           if (status == 'SHIPPED' ||
-              status == 'DELIVERED_PENDING_CONFIRMATION') ...[
-            () {
-              final DateTime shippedDate =
-                  DateTime.tryParse(order['shippedAt']?.toString() ?? '') ??
-                      DateTime.tryParse(order['createdAt']?.toString() ?? '') ??
-                      DateTime.now();
-              final autoReleaseDeadline =
-                  shippedDate.add(const Duration(hours: 48));
-              final remaining = autoReleaseDeadline.difference(DateTime.now());
-              final timerText = remaining.isNegative
-                  ? 'Masa tunggu 48 jam berakhir. Dana otomatis siap dicairkan ke penjual.'
-                  : 'Dana otomatis dicairkan ke penjual dalam ${remaining.inHours} jam ${remaining.inMinutes.remainder(60)} menit jika tidak ada komplain.';
-
-              return Column(
-                children: [
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.timer_outlined,
-                          size: 15,
-                          color: Color(0xFFB45309),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'AUTO-RELEASE ESCROW 48 JAM',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                  color: Color(0xFFB45309),
-                                ),
+              (status == 'DELIVERED_PENDING_CONFIRMATION' &&
+                  autoReleaseDeadline != null)) ...[
+            Column(
+              children: [
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.timer_outlined,
+                        size: 15,
+                        color: Color(0xFFB45309),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'AUTO-RELEASE ESCROW 48 JAM',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: Color(0xFFB45309),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                timerText,
-                                style: const TextStyle(
+                            ),
+                            const SizedBox(height: 2),
+                            if (status == 'DELIVERED_PENDING_CONFIRMATION' &&
+                                autoReleaseDeadline != null)
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Dana otomatis dicairkan ke penjual dalam ',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF78350F),
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  CountdownText(
+                                    targetUtc: autoReleaseDeadline.toUtc(),
+                                    nowProvider: () => DateTime.now().toUtc(),
+                                    completedText: 'batas waktu tercapai',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      fontFamily: 'monospace',
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                  const Text(
+                                    ' jika tidak ada komplain.',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF78350F),
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              const Text(
+                                'Dana otomatis dicairkan ke penjual 48 jam setelah paket dikonfirmasi diterima.',
+                                style: TextStyle(
                                   fontSize: 10,
                                   color: Color(0xFF78350F),
                                   height: 1.2,
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              );
-            }(),
+                ),
+              ],
+            ),
           ],
 
           // Dispute banner if status is DISPUTED (FR-52)
@@ -467,49 +498,40 @@ class OrderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              if (order['codMeetupStatus'] == 'ACCEPTED')
+              if (order['codMeetupStatus'] == 'ACCEPTED') ...[
                 Text(
-                  'Titik dan waktu disetujui · ${order['codMeetupAt'] ?? ''}',
+                  'Titik dan waktu disetujui · $codMeetupLabel',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.statusSuccess,
                   ),
                 ),
-              if (order['codMeetupStatus'] != 'ACCEPTED')
-                OutlinedButton.icon(
-                  onPressed: onProposeMeetup,
-                  icon: const Icon(Icons.place_outlined),
-                  label: const Text('Usulkan Safe COD & waktu temu'),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  onPressed: onScanCodQr,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('Pindai QR pembayaran seller'),
                 ),
-              if (order['codMeetupStatus'] == 'PROPOSED')
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await ApiService.post(
-                        '${ApiConstants.orders}/$orderId/cod/meetup/accept',
-                      );
-                      await context.read<WalletOrderProvider>().loadOrders();
-                    } catch (error) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error.toString())),
-                        );
-                      }
-                    }
-                  },
-                  child: const Text('Setujui usulan titik & waktu'),
+                const SizedBox(height: 4),
+                const Text(
+                  'Minta seller menampilkan QR, lalu pindai untuk membayar di tempat.',
+                  style: TextStyle(fontSize: 10, color: AppColors.secondary),
                 ),
-              const SizedBox(height: 6),
-              ElevatedButton.icon(
-                onPressed: onScanCodQr,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Pindai QR pembayaran seller'),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Minta seller menampilkan QR, lalu pindai untuk membayar di tempat.',
-                style: TextStyle(fontSize: 10, color: AppColors.secondary),
-              ),
+              ] else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'Titik & waktu temu diatur lewat Chat C2C. Buka chat untuk melihat usulan seller dan mengonfirmasinya.',
+                    style: TextStyle(fontSize: 10, color: AppColors.secondary, height: 1.35),
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               OutlinedButton(
                 onPressed: () => onCancel(isCod: true),
@@ -524,12 +546,29 @@ class OrderCard extends StatelessWidget {
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('Foto barang + buyer dari kamera'),
               ),
-            if (!isCod && status == 'SHIPPED')
+            if (!isCod && status == 'SHIPPED') ...[
               ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 40),
+                ),
                 onPressed: onUploadDeliveredProof,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Foto barang diterima'),
+                icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                label: const Text(
+                  'Foto barang diterima',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
+              const SizedBox(height: 6),
+              const Text(
+                'Konfirmasi penerimaan tersedia setelah foto bukti barang diterima diunggah.',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.secondary,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (isCod && status == 'COD_PROOF_UPLOADED')
               const Text(
                 'Foto diterima. Menunggu konfirmasi seller atau system.',
@@ -572,8 +611,24 @@ class OrderCard extends StatelessWidget {
               ),
             ],
 
-            if (status == 'SHIPPED' ||
-                status == 'DELIVERED_PENDING_CONFIRMATION') ...[
+            if (status == 'SHIPPED') ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 38),
+                  side: const BorderSide(color: AppColors.tertiary),
+                  foregroundColor: AppColors.tertiary,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: onDispute,
+                icon: const Icon(Icons.report_problem_outlined, size: 14),
+                label: const Text(
+                  'Ajukan Komplain',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+
+            if (status == 'DELIVERED_PENDING_CONFIRMATION') ...[
               Row(
                 children: [
                   Expanded(
@@ -744,12 +799,33 @@ class OrderCard extends StatelessWidget {
 
           // ACTIONS: SELLER VIEW
           if (!isBuyer) ...[
-            if (isCod && status == 'PAID_IN_ESCROW')
-              ElevatedButton.icon(
-                onPressed: onSellerCodQr,
-                icon: const Icon(Icons.qr_code_2),
-                label: const Text('Tampilkan QR pembayaran'),
-              ),
+            if (isCod && status == 'PAID_IN_ESCROW') ...[
+              if (order['codMeetupStatus'] == 'ACCEPTED') ...[
+                ElevatedButton.icon(
+                  onPressed: onSellerCodQr,
+                  icon: const Icon(Icons.qr_code_2),
+                  label: const Text('Tampilkan QR pembayaran'),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tampilkan QR agar buyer dapat memindai dan membayar di tempat.',
+                  style: TextStyle(fontSize: 10, color: AppColors.secondary),
+                ),
+              ] else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.neutral,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Text(
+                    'Titik & waktu temu belum disetujui. Usulkan lewat Chat C2C, lalu tunggu konfirmasi buyer.',
+                    style: TextStyle(fontSize: 10, color: AppColors.secondary, height: 1.35),
+                  ),
+                ),
+            ],
             if (isCod && status == 'COD_PAID')
               const Text(
                 'Pembayaran dikonfirmasi buyer. Serahkan barang, lalu tunggu foto bukti buyer.',
@@ -762,26 +838,6 @@ class OrderCard extends StatelessWidget {
                 },
                 icon: const Icon(Icons.verified_outlined),
                 label: const Text('Konfirmasi COD & cairkan dana'),
-              ),
-            if (isCod &&
-                status == 'PAID_IN_ESCROW' &&
-                order['codMeetupStatus'] == 'PROPOSED')
-              TextButton(
-                onPressed: () async {
-                  try {
-                    await ApiService.post(
-                      '${ApiConstants.orders}/$orderId/cod/meetup/accept',
-                    );
-                    await context.read<WalletOrderProvider>().loadOrders();
-                  } catch (error) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(error.toString())),
-                      );
-                    }
-                  }
-                },
-                child: const Text('Setujui usulan titik & waktu COD'),
               ),
             if (!isCod &&
                 status == 'PAID_IN_ESCROW' &&
@@ -908,71 +964,6 @@ class OrderCard extends StatelessWidget {
                   'Bukti Packing & Input Resi',
                   style: TextStyle(fontSize: 12),
                 ),
-              ),
-            ],
-
-            if (status == 'SHIPPED') ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        side: const BorderSide(color: Color(0xFF1D4ED8)),
-                        foregroundColor: const Color(0xFF1D4ED8),
-                      ),
-                      onPressed: onOpenTracking,
-                      icon: const Icon(
-                        Icons.local_shipping_outlined,
-                        size: 15,
-                      ),
-                      label: const Text(
-                        'Lacak Pengiriman',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        side: const BorderSide(color: AppColors.border),
-                        foregroundColor: AppColors.primary,
-                      ),
-                      onPressed: () {
-                        final proof = order['packingProofUrl']?.toString();
-                        if (proof != null && proof.isNotEmpty) {
-                          onShowPackingProof(proof, trackingNumber ?? '');
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Foto bukti packing tidak tersedia.',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(
-                        Icons.inventory_2_outlined,
-                        size: 15,
-                      ),
-                      label: const Text(
-                        'Bukti Pengepakan',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
 

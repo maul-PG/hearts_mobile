@@ -7,12 +7,14 @@ class ChatProvider with ChangeNotifier {
   List<Map<String, dynamic>> _conversations = [];
   List<Map<String, dynamic>> _currentMessages = [];
   Map<String, dynamic>? _activeConversation;
+  Map<String, dynamic>? _activeCodOrder;
   bool _isLoading = false;
   String? _errorMessage;
 
   List<Map<String, dynamic>> get conversations => _conversations;
   List<Map<String, dynamic>> get currentMessages => _currentMessages;
   Map<String, dynamic>? get activeConversation => _activeConversation;
+  Map<String, dynamic>? get activeCodOrder => _activeCodOrder;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -71,6 +73,9 @@ class ChatProvider with ChangeNotifier {
 
   /// Load messages for a specific conversation
   Future<void> loadMessages(String conversationId) async {
+    if (_activeConversation?['id']?.toString() != conversationId) {
+      _activeCodOrder = null;
+    }
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -84,6 +89,9 @@ class ChatProvider with ChangeNotifier {
         if (res['conversation'] != null) {
           _activeConversation = Map<String, dynamic>.from(res['conversation'] as Map);
         }
+        _activeCodOrder = res['codOrder'] != null
+            ? Map<String, dynamic>.from(res['codOrder'] as Map)
+            : null;
         if (res['messages'] != null) {
           _currentMessages = (res['messages'] as List)
               .map((e) => Map<String, dynamic>.from(e as Map))

@@ -54,7 +54,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         if (mounted) {
           final messenger = ScaffoldMessenger.of(context);
-          await context.read<AuthProvider>().initAuth();
+          await context.read<AuthProvider>().refreshProfile();
           messenger.showSnackBar(
             const SnackBar(
               backgroundColor: AppColors.statusSuccess,

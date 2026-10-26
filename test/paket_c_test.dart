@@ -57,12 +57,11 @@ void main() {
     test('FR-65: Courier tracking logistics stages sequence', () {
       const stages = [
         'Drop Point Logistik',
-        'Sorting Center Jakarta Hub',
-        'Hub Gudang Tujuan',
+        'Transit Hub Regional',
         'Kurir Sedang Mengantar',
         'Paket Diterima (Terkirim)',
       ];
-      expect(stages.length, equals(5));
+      expect(stages.length, equals(4));
       expect(stages.first, equals('Drop Point Logistik'));
       expect(stages.last, equals('Paket Diterima (Terkirim)'));
     });
@@ -125,8 +124,7 @@ void main() {
       expect(find.text('JNE EXPRESS'), findsOneWidget);
       expect(find.text('AUTO-RELEASE ESCROW 48 JAM'), findsOneWidget);
       expect(find.text('Drop Point Logistik'), findsOneWidget);
-      expect(find.text('Sorting Center Jakarta Hub'), findsOneWidget);
-      expect(find.text('Hub Gudang Tujuan'), findsOneWidget);
+      expect(find.text('Transit Hub Regional'), findsOneWidget);
       expect(find.text('Kurir Sedang Mengantar'), findsOneWidget);
       expect(find.text('Paket Diterima (Terkirim)'), findsOneWidget);
     });

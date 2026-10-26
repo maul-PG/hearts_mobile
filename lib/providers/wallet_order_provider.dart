@@ -202,6 +202,26 @@ class WalletOrderProvider with ChangeNotifier {
     await loadWalletTransactions();
   }
 
+  Future<void> proposeCodMeetup(
+    String orderId,
+    String codSpotId,
+    DateTime scheduledAt,
+  ) async {
+    await ApiService.post(
+      '${ApiConstants.orders}/$orderId/cod/meetup',
+      body: {
+        'codSpotId': codSpotId,
+        'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+      },
+    );
+    await loadOrders();
+  }
+
+  Future<void> acceptCodMeetup(String orderId) async {
+    await ApiService.post('${ApiConstants.orders}/$orderId/cod/meetup/accept');
+    await loadOrders();
+  }
+
   Future<void> acceptDeliveryOrder(String orderId) async {
     await ApiService.post('${ApiConstants.orders}/$orderId/accept');
     await loadOrders();

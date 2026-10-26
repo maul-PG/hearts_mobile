@@ -486,8 +486,8 @@ router.post('/:id/cod/confirm-payment', requireAuth, async (req, res) => {
   try {
     const order = await prisma.order.findUnique({ where: { id: req.params.id } });
     if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.');
-    if (order.sellerId !== req.user.id || order.status !== 'PAID_IN_ESCROW' || order.fulfillmentMethod !== 'COD' || !order.codPaymentToken) {
-      throw new ApiError(409, 'INVALID_COD_STATUS', 'QR COD tidak aktif atau bukan milik penjual ini.');
+    if (order.sellerId !== req.user.id || order.status !== 'PAID_IN_ESCROW' || order.fulfillmentMethod !== 'COD' || !order.codPaymentToken || order.codMeetupStatus !== 'ACCEPTED') {
+      throw new ApiError(409, 'INVALID_COD_STATUS', 'QR COD tidak aktif, bukan milik penjual ini, atau titik dan waktu temu belum disetujui.');
     }
     const updated = await prisma.order.update({ where: { id: order.id }, data: { codPaymentToken: crypto.randomBytes(24).toString('hex'), codQrDisplayedAt: new Date() } });
     await createNotification(prisma, {
@@ -511,6 +511,7 @@ router.post('/:id/cod/qr-scan', requireAuth, async (req, res) => {
     const order = await prisma.order.findFirst({ where: { codPaymentToken: token, fulfillmentMethod: 'COD', status: 'PAID_IN_ESCROW' } });
     if (!order) throw new ApiError(404, 'INVALID_COD_QR', 'QR tidak aktif, kedaluwarsa, atau sudah digunakan.');
     if (order.buyerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN_NOT_BUYER', 'QR pembayaran hanya dapat digunakan buyer order ini.');
+    if (order.codMeetupStatus !== 'ACCEPTED') throw new ApiError(409, 'COD_MEETUP_NOT_ACCEPTED', 'Titik dan waktu Safe COD belum disetujui kedua pihak.');
     if (!order.codQrDisplayedAt || Date.now() - order.codQrDisplayedAt.getTime() > 5 * 60 * 1000) throw new ApiError(409, 'COD_QR_EXPIRED', 'QR kedaluwarsa. Minta seller menampilkan QR baru.');
     assertOrderTransition(order.status, 'COD_PAID');
     const changed = await prisma.order.updateMany({ where: { id: order.id, status: 'PAID_IN_ESCROW', codPaymentToken: token }, data: { status: 'COD_PAID', codPaymentToken: null, codQrDisplayedAt: null } });
@@ -616,10 +617,10 @@ router.post('/:id/cod/meetup', requireAuth, async (req, res) => {
     const schema = z.object({ codSpotId: z.string().uuid(), scheduledAt: z.coerce.date() });
     const { codSpotId, scheduledAt } = schema.parse(req.body);
     const order = await prisma.order.findUnique({ where: { id: req.params.id } });
-    if (!order || order.fulfillmentMethod !== 'COD' || !['PAID_IN_ESCROW', 'COD_PAID'].includes(order.status)) throw new ApiError(409, 'INVALID_COD_STATUS', 'Jadwal COD tidak dapat diubah untuk order ini.');
-    if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak transaksi dapat mengatur titik COD.');
+    if (!order || order.fulfillmentMethod !== 'COD' || order.status !== 'PAID_IN_ESCROW' || order.codMeetupStatus === 'ACCEPTED') throw new ApiError(409, 'INVALID_COD_STATUS', 'Jadwal COD tidak dapat diubah untuk order ini.');
+    if (order.sellerId !== req.user.id) throw new ApiError(403, 'SELLER_ONLY', 'Hanya penjual yang dapat mengusulkan titik dan waktu Safe COD.');
     if (order.codDeadlineAt && scheduledAt > order.codDeadlineAt) throw new ApiError(400, 'COD_DEADLINE_EXCEEDED', 'Jadwal harus berada dalam 3 hari sejak checkout.');
-    if (order.codDeadlineAt && scheduledAt < new Date()) throw new ApiError(400, 'INVALID_MEETUP_TIME', 'Jadwal COD harus berada di waktu mendatang.');
+    if (scheduledAt <= new Date()) throw new ApiError(400, 'INVALID_MEETUP_TIME', 'Jadwal COD harus berada di waktu mendatang.');
     const spot = await prisma.safeCodSpot.findFirst({ where: { id: codSpotId, isActive: true } });
     if (!spot) throw new ApiError(400, 'INVALID_COD_SPOT', 'Safe COD Spot tidak aktif.');
     const previousEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
@@ -627,14 +628,14 @@ router.post('/:id/cod/meetup', requireAuth, async (req, res) => {
     await createNotification(prisma, {
       userId: order.buyerId === req.user.id ? order.sellerId : order.buyerId,
       title: 'Usulan jadwal COD',
-      body: `Ada usulan COD di ${spot.name}. Setujui atau usulkan waktu lain lewat chat.`,
+      body: `Ada usulan COD di ${spot.name}. Setujui lewat chat agar QR pembayaran dapat ditampilkan.`,
       metadata: { orderId: order.id },
     });
     const conversation = await prisma.chatConversation.findUnique({ where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } } });
     if (conversation) {
-      const content = `SYSTEM • Usulan COD: ${spot.name}, ${scheduledAt.toISOString()}. Pihak lain, setujui atau usulkan waktu baru lewat chat. Batas checkout tetap ${order.codDeadlineAt?.toISOString()}.`;
-      await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderId: order.buyerId, messageType: 'SYSTEM', content } });
-      await prisma.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: order.buyerId } });
+      const content = `SYSTEM • Usulan COD: ${spot.name}, ${scheduledAt.toISOString()}. Pembeli, setujui usulan ini lewat chat. Batas checkout tetap ${order.codDeadlineAt?.toISOString()}.`;
+      await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderId: req.user.id, messageType: 'SYSTEM', content } });
+      await prisma.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: req.user.id } });
     }
     return sendSuccess(res, { orderId: order.id, codSpot: spot, scheduledAt, deadlineAt: order.codDeadlineAt });
   } catch (error) {
@@ -648,19 +649,30 @@ router.post('/:id/cod/meetup', requireAuth, async (req, res) => {
 router.post('/:id/cod/meetup/accept', requireAuth, async (req, res) => {
   try {
     const order = await prisma.order.findUnique({ where: { id: req.params.id }, include: { codSpot: true } });
-    if (!order || order.fulfillmentMethod !== 'COD' || order.codMeetupStatus !== 'PROPOSED') throw new ApiError(409, 'NO_COD_MEETUP_PROPOSAL', 'Tidak ada jadwal COD yang menunggu persetujuan.');
-    if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak transaksi dapat menyetujui.');
+    if (!order || order.fulfillmentMethod !== 'COD' || order.status !== 'PAID_IN_ESCROW' || order.codMeetupStatus !== 'PROPOSED') throw new ApiError(409, 'NO_COD_MEETUP_PROPOSAL', 'Tidak ada jadwal COD yang menunggu persetujuan.');
+    if (order.buyerId !== req.user.id && order.sellerId !== req.user.id) throw new ApiError(403, 'FORBIDDEN', 'Hanya pihak transaksi yang dapat menyetujui.');
     const events = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
     const proposal = [...events].reverse().find((event) => event.status === 'MEETUP_PROPOSED');
     const proposer = proposal?.proposerId;
     if (proposer === req.user.id) throw new ApiError(403, 'CANNOT_ACCEPT_OWN_PROPOSAL', 'Pihak yang mengusulkan tidak dapat menyetujui usulnya sendiri.');
     const updated = await prisma.order.update({ where: { id: order.id }, data: { codMeetupStatus: 'ACCEPTED' } });
+    const meetupLabel = updated.codMeetupAt
+      ? new Date(updated.codMeetupAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' })
+      : '-';
     await createNotification(prisma, {
       userId: order.buyerId === req.user.id ? order.sellerId : order.buyerId,
       title: 'Jadwal COD disetujui',
-      body: `Jadwal temu COD order #${order.id.slice(0, 8)} disetujui. Bertemu di ${order.codSpot?.name ?? 'Safe COD Spot'}.`,
+      body: `Jadwal temu COD order #${order.id.slice(0, 8)} disetujui. Bertemu di ${order.codSpot?.name ?? 'Safe COD Spot'} pada ${meetupLabel}.`,
       metadata: { orderId: order.id },
     });
+    const conversation = await prisma.chatConversation.findUnique({
+      where: { buyerId_sellerId_productId: { buyerId: order.buyerId, sellerId: order.sellerId, productId: order.productId } },
+    });
+    if (conversation) {
+      const content = `SYSTEM • Jadwal COD disetujui: ${order.codSpot?.name ?? 'Safe COD Spot'}, ${meetupLabel}. Pembeli dapat memindai QR pembayaran saat bertemu.`;
+      await prisma.chatMessage.create({ data: { conversationId: conversation.id, senderId: req.user.id, messageType: 'SYSTEM', content } });
+      await prisma.chatConversation.update({ where: { id: conversation.id }, data: { lastMessage: content, lastSenderId: req.user.id } });
+    }
     return sendSuccess(res, { orderId: updated.id, meetupAt: updated.codMeetupAt, codSpot: order.codSpot, status: updated.codMeetupStatus });
   } catch (error) {
     if (error instanceof ApiError) return sendError(res, error.statusCode, error.code, error.message);

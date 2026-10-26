@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/map_utils.dart';
+import '../../widgets/countdown_text.dart';
 
 /// Interactive Courier Tracking Sheet (FR-65)
 class CourierTrackingSheet extends StatefulWidget {
@@ -42,89 +43,88 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
     final String trackingNumber = order['trackingNumber'] ?? 'JNE-HEARTS-EXP';
     final Map<String, dynamic>? address = asStringMapOrNull(order['shippingAddress']);
 
-    // Parse shipped / creation time
-    DateTime shippedDate = DateTime.tryParse(order['shippedAt']?.toString() ?? '') ??
-        DateTime.tryParse(order['createdAt']?.toString() ?? '') ??
-        DateTime.now().subtract(const Duration(hours: 8));
+    DateTime? parseDate(Object? value) =>
+        DateTime.tryParse(value?.toString() ?? '')?.toLocal();
 
-    final autoReleaseDeadline = shippedDate.add(const Duration(hours: 48));
-    final remainingEscrow = autoReleaseDeadline.difference(DateTime.now());
-    final hoursElapsed = DateTime.now().difference(shippedDate).inHours;
+    final DateTime? deliveredDate = parseDate(order['deliveredAt']);
+    final DateTime? completedDate = parseDate(order['completedAt']);
+    final DateTime? deliveredAt = completedDate ?? deliveredDate;
 
-    // Determine current active timeline step (0..4)
-    int currentStep = 0;
-    if (status == 'COMPLETED') {
-      currentStep = 4;
-    } else if (status == 'DELIVERED_PENDING_CONFIRMATION') {
-      currentStep = 4;
-    } else if (status == 'SHIPPED') {
-      if (hoursElapsed < 4) {
-        currentStep = 1;
-      } else if (hoursElapsed < 16) {
-        currentStep = 2;
-      } else if (hoursElapsed < 32) {
-        currentStep = 3;
-      } else {
-        currentStep = 4;
+    final rawEvents = order['trackingEvents'];
+    final List<Map<String, dynamic>> events = rawEvents is List
+        ? rawEvents
+              .whereType<Map>()
+              .map((event) => asStringMap(event))
+              .toList()
+        : <Map<String, dynamic>>[];
+    Map<String, dynamic>? eventWithStatus(String eventStatus) {
+      for (var i = events.length - 1; i >= 0; i--) {
+        if (events[i]['status']?.toString().toUpperCase() == eventStatus) {
+          return events[i];
+        }
       }
+      return null;
     }
 
+    final bool isDelivered =
+        status == 'DELIVERED_PENDING_CONFIRMATION' || status == 'COMPLETED';
+
     final dateFormat = DateFormat('dd MMM yyyy, HH:mm');
+    String eventTime(Map<String, dynamic>? event) {
+      final DateTime? occurredAt = parseDate(event?['occurredAt']);
+      return occurredAt != null
+          ? dateFormat.format(occurredAt)
+          : 'Menunggu update kurir';
+    }
+
+    final Map<String, dynamic>? pickupEvent = eventWithStatus('PICKED_UP');
+    final Map<String, dynamic>? transitEvent = eventWithStatus('IN_TRANSIT');
+    final Map<String, dynamic>? outForDeliveryEvent =
+        eventWithStatus('OUT_FOR_DELIVERY');
 
     final List<Map<String, dynamic>> timelineSteps = [
       {
         'title': 'Drop Point Logistik',
         'subtitle': 'Paket diserahkan oleh penjual ke agen / counter logistik.',
-        'location': 'Jakarta Selatan',
-        'time': dateFormat.format(shippedDate),
+        'location':
+            pickupEvent?['location']?.toString() ?? 'Titik pickup seller',
+        'time': eventTime(pickupEvent),
         'icon': Icons.inventory_2_outlined,
+        'done': pickupEvent != null,
       },
       {
-        'title': 'Sorting Center Jakarta Hub',
-        'subtitle': 'Paket telah tiba di fasilitas penyortiran utama dan diproses transit.',
-        'location': 'Jakarta Sorting Facility',
-        'time': dateFormat.format(shippedDate.add(const Duration(hours: 4))),
+        'title': 'Transit Hub Regional',
+        'subtitle': 'Paket sedang diproses dan bergerak antar hub logistik.',
+        'location':
+            transitEvent?['location']?.toString() ?? 'Transit hub regional',
+        'time': eventTime(transitEvent),
         'icon': Icons.hub_outlined,
-      },
-      {
-        'title': 'Hub Gudang Tujuan',
-        'subtitle': 'Paket tiba di hub gateway transit kota penerima.',
-        'location': address != null ? '${address['regencyName'] ?? 'Kota Tujuan'}' : 'Hub Kota Tujuan',
-        'time': dateFormat.format(shippedDate.add(const Duration(hours: 18))),
-        'icon': Icons.warehouse_outlined,
+        'done': transitEvent != null,
       },
       {
         'title': 'Kurir Sedang Mengantar',
         'subtitle': 'Kurir pengantar membawa paket menuju alamat penerima.',
-        'location': address != null ? '${address['districtName'] ?? 'Kecamatan Tujuan'}' : 'Wilayah Pengiriman',
-        'time': dateFormat.format(shippedDate.add(const Duration(hours: 28))),
+        'location': outForDeliveryEvent?['location']?.toString() ??
+            (address != null
+                ? '${address['districtName'] ?? 'Kecamatan Tujuan'}'
+                : 'Wilayah Pengiriman'),
+        'time': eventTime(outForDeliveryEvent),
         'icon': Icons.two_wheeler_outlined,
+        'done': outForDeliveryEvent != null,
       },
       {
         'title': 'Paket Diterima (Terkirim)',
         'subtitle': 'Paket berhasil diterima di alamat tujuan. Escrow siap dicairkan.',
-        'location': address != null ? '${address['recipientName']} (Penerima)' : 'Alamat Tujuan',
-        'time': status == 'COMPLETED'
-            ? dateFormat.format(DateTime.tryParse(order['completedAt']?.toString() ?? '') ?? shippedDate.add(const Duration(hours: 36)))
-            : 'Estimasi Hari Ini',
+        'location': address != null
+            ? '${address['recipientName']} (Penerima)'
+            : 'Alamat Tujuan',
+        'time': isDelivered
+            ? (deliveredAt != null ? dateFormat.format(deliveredAt) : 'Terkirim')
+            : 'Menunggu konfirmasi penerimaan',
         'icon': Icons.check_circle_outline,
+        'done': isDelivered,
       },
     ];
-    final events = order['trackingEvents'];
-    if (events is List && events.isNotEmpty) {
-      for (var i = 0; i < events.length && i < timelineSteps.length - 1; i++) {
-        final event = asStringMap(events[i]);
-        timelineSteps[i] = {
-          ...timelineSteps[i],
-          'title': event['status']?.toString() ?? timelineSteps[i]['title'],
-          'subtitle': event['location']?.toString() ?? timelineSteps[i]['subtitle'],
-          'location': event['location']?.toString() ?? timelineSteps[i]['location'],
-          'time': event['occurredAt'] != null
-              ? dateFormat.format(DateTime.tryParse(event['occurredAt'].toString())?.toLocal() ?? shippedDate)
-              : timelineSteps[i]['time'],
-        };
-      }
-    }
 
     return Container(
       constraints: BoxConstraints(
@@ -178,31 +178,35 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              courierName.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                                color: AppColors.primary,
+                            Expanded(
+                              child: Text(
+                                courierName.toUpperCase(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.8,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: status == 'COMPLETED'
+                                color: isDelivered
                                     ? AppColors.statusSuccess.withValues(alpha: 0.15)
                                     : const Color(0xFF1D4ED8).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(AppRadius.sm),
                               ),
                               child: Text(
-                                status == 'COMPLETED' ? 'DELIVERED' : 'IN TRANSIT',
+                                isDelivered ? 'DELIVERED' : 'IN TRANSIT',
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: status == 'COMPLETED' ? AppColors.statusSuccess : const Color(0xFF1D4ED8),
+                                  color: isDelivered ? AppColors.statusSuccess : const Color(0xFF1D4ED8),
                                 ),
                               ),
                             ),
@@ -259,8 +263,10 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Auto-Release Escrow Timer Banner
-                  if (status == 'SHIPPED') ...[
+                  // Auto-Release Escrow Timer Banner (48 jam dihitung dari deliveredAt)
+                  if (status == 'SHIPPED' ||
+                      (status == 'DELIVERED_PENDING_CONFIRMATION' &&
+                          deliveredDate != null)) ...[
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
@@ -288,12 +294,37 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                Text(
-                                  remainingEscrow.isNegative
-                                      ? 'Masa tunggu 48 jam telah berakhir. Dana escrow siap dicairkan otomatis ke penjual.'
-                                      : 'Dana otomatis dicairkan ke penjual dalam ${remainingEscrow.inHours} jam ${remainingEscrow.inMinutes.remainder(60)} menit jika tidak ada komplain.',
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.3),
-                                ),
+                                if (status == 'DELIVERED_PENDING_CONFIRMATION' &&
+                                    deliveredDate != null)
+                                  Wrap(
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      const Text(
+                                        'Dana otomatis dicairkan ke penjual dalam ',
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.3),
+                                      ),
+                                      CountdownText(
+                                        targetUtc: deliveredDate.toUtc().add(const Duration(hours: 48)),
+                                        nowProvider: () => DateTime.now().toUtc(),
+                                        completedText: 'batas waktu tercapai',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          fontFamily: 'monospace',
+                                          color: Color(0xFFB45309),
+                                        ),
+                                      ),
+                                      const Text(
+                                        ' jika tidak ada komplain.',
+                                        style: TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.3),
+                                      ),
+                                    ],
+                                  )
+                                else
+                                  const Text(
+                                    'Dana otomatis dicairkan ke penjual 48 jam setelah paket dikonfirmasi diterima. Hitung mundur dimulai saat bukti penerimaan diunggah.',
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.3),
+                                  ),
                               ],
                             ),
                           ),
@@ -354,13 +385,15 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                     itemCount: timelineSteps.length,
                     itemBuilder: (context, index) {
                       final step = timelineSteps[index];
-                      final bool isDone = index <= currentStep;
-                      final bool isCurrent = index == currentStep;
+                      final bool isDone = step['done'] == true;
+                      final bool isCurrent = !isDone &&
+                          (index == 0 ||
+                              timelineSteps[index - 1]['done'] == true);
                       final bool isLast = index == timelineSteps.length - 1;
 
                       final Color stepColor = isDone
-                          ? (isCurrent && status == 'SHIPPED' ? const Color(0xFF1D4ED8) : AppColors.statusSuccess)
-                          : AppColors.border;
+                          ? AppColors.statusSuccess
+                          : (isCurrent ? const Color(0xFF1D4ED8) : AppColors.border);
 
                       return IntrinsicHeight(
                         child: Row(
@@ -383,14 +416,19 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                                   child: Icon(
                                     isDone ? (index == timelineSteps.length - 1 ? Icons.check : step['icon'] as IconData) : step['icon'] as IconData,
                                     size: 14,
-                                    color: isDone ? Colors.white : AppColors.secondary,
+                                    color: isDone
+                                        ? Colors.white
+                                        : (isCurrent ? const Color(0xFF1D4ED8) : AppColors.secondary),
                                   ),
                                 ),
                                 if (!isLast)
                                   Expanded(
                                     child: Container(
                                       width: 2,
-                                      color: index < currentStep ? AppColors.statusSuccess : AppColors.border,
+                                      color: isDone &&
+                                              timelineSteps[index + 1]['done'] == true
+                                          ? AppColors.statusSuccess
+                                          : AppColors.border,
                                     ),
                                   ),
                               ],
@@ -404,8 +442,11 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 2,
                                       children: [
                                         Text(
                                           step['title'] as String,
@@ -419,7 +460,7 @@ class _CourierTrackingSheetState extends State<CourierTrackingSheet> {
                                           step['time'] as String,
                                           style: TextStyle(
                                             fontSize: 10,
-                                            fontFamily: 'monospace',
+                                            fontFamily: isDone ? 'monospace' : null,
                                             color: isCurrent ? const Color(0xFF1D4ED8) : AppColors.secondary,
                                             fontWeight: isCurrent ? FontWeight.w700 : FontWeight.normal,
                                           ),

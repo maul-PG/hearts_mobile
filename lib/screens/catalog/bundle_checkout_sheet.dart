@@ -272,7 +272,7 @@ class _BundleCheckoutSheetState extends State<BundleCheckoutSheet> {
         await cartProvider.removeFromCart(id);
       }
 
-      await auth.initAuth();
+      await auth.refreshProfile();
 
       if (mounted) {
         Navigator.pop(context, true); // Close checkout sheet

@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/notification_service.dart';
-import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/image_compress_util.dart';
@@ -272,7 +271,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         );
 
         await NotificationService.showInstantNotification(
-          title: 'Ã°Å¸â€œÂ¦ Pesanan Telah Dikirim!',
+          title: 'Pesanan Telah Dikirim!',
           body: 'Resi $tracking untuk "$productTitle" berhasil disimpan dengan bukti pengepakan. Menunggu konfirmasi pembeli.',
         );
 
@@ -310,37 +309,58 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
             Text('Ajukan Komplain Pesanan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Jika "$productTitle" cacat tersembunyi, palsu, atau rusak di perjalanan, Anda dapat mengajukan sengketa. Status pesanan akan berubah menjadi DISPUTED dan pencairan dana escrow dibekukan seketika.',
-              style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: reasonController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Jelaskan Alasan Komplain',
-                hintText: 'Contoh: Ada sobekan pada jahitan kerah yang tidak dijelaskan di deskripsi...',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Jika "$productTitle" cacat tersembunyi, palsu, atau rusak di perjalanan, Anda dapat mengajukan sengketa. Status pesanan akan berubah menjadi DISPUTED dan pencairan dana escrow dibekukan seketika.',
+                style: const TextStyle(fontSize: 12, color: AppColors.secondary, height: 1.4),
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Jelaskan Alasan Komplain',
+                  hintText: 'Contoh: Ada sobekan pada jahitan kerah yang tidak dijelaskan di deskripsi...',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.tertiary),
-            onPressed: () {
-              if (reasonController.text.trim().length >= 3) {
-                Navigator.pop(ctx, reasonController.text.trim());
-              } else {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Alasan komplain minimal 3 karakter.')));
-              }
-            },
-            child: const Text('Kirim Komplain & Bekukan Escrow'),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.tertiary,
+                    minimumSize: const Size.fromHeight(42),
+                  ),
+                  onPressed: () {
+                    if (reasonController.text.trim().length >= 3) {
+                      Navigator.pop(ctx, reasonController.text.trim());
+                    } else {
+                      ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Alasan komplain minimal 3 karakter.')));
+                    }
+                  },
+                  child: const Text(
+                    'Kirim Komplain & Bekukan Escrow',
+                    style: TextStyle(fontSize: 11),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -352,7 +372,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         await walletOrder.disputeOrder(orderId, submitted);
 
         await NotificationService.showInstantNotification(
-          title: 'Ã°Å¸â€ºÂ¡Ã¯Â¸Â Sengketa Komplain Dibuka',
+          title: 'Sengketa Komplain Dibuka',
           body: 'Pesanan #${orderId.substring(0, 8)} kini berstatus DISPUTED. Dana escrow dibekukan dari pencairan otomatis.',
         );
 
@@ -449,7 +469,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
                           }
                           Navigator.pop(ctx, true);
                         },
-                        child: const Text('Kirim Ulasan Ã¢Â­Â'),
+                        child: const Text('Kirim Ulasan'),
                       ),
                     ),
                   ],
@@ -471,7 +491,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         );
 
         await NotificationService.showInstantNotification(
-          title: 'Ã¢Â­Â Ulasan Berhasil Dikirim!',
+          title: 'Ulasan Berhasil Dikirim!',
           body: 'Terima kasih atas ulasan bintang $selectedRating Anda untuk "$productTitle".',
         );
 
@@ -549,11 +569,30 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           'Apakah Anda sudah menerima "$productTitle" dalam kondisi sesuai deskripsi? Dana escrow akan dicairkan ke penjual dan blok kepemilikan baru akan dicetak ke blockchain.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.statusSuccess),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, Konfirmasi & Cairkan'),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.statusSuccess,
+                    minimumSize: const Size.fromHeight(42),
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Ya, Konfirmasi & Cairkan',
+                    style: TextStyle(fontSize: 11),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -565,12 +604,12 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final auth = context.read<AuthProvider>();
 
         final res = await walletOrder.completeOrder(orderId);
-        await auth.initAuth();
+        await auth.refreshProfile();
 
         final blockIndex = res['newBlock']?['blockIndex'] ?? 1;
 
         await NotificationService.showInstantNotification(
-          title: 'Ã°Å¸â€œÅ“ Blockchain Block #$blockIndex Dicetak!',
+          title: 'Blockchain Block #$blockIndex Dicetak!',
           body: 'Pesanan selesai. Hak kepemilikan "$productTitle" resmi berpindah ke akun Anda di blockchain.',
         );
 
@@ -600,19 +639,22 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('QR pembayaran internal', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text('Total ${CurrencyConverter.format((qr['amountIdr'] as num?)?.toDouble() ?? 0)} Ã‚Â· berlaku untuk order ini Ã‚Â· demo internal, bukan QRIS bank.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.secondary)),
-          const SizedBox(height: 14),
-          QrImageView(data: token, size: 220),
-          SelectableText(token, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-          const SizedBox(height: 16),
-          const Text('Buyer memindai QR ini dari perangkatnya untuk mengotorisasi dana held.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.secondary)),
-        ]),
-      )),
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('QR pembayaran internal', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('Total ${CurrencyConverter.format((qr['amountIdr'] as num?)?.toDouble() ?? 0)} · berlaku untuk order ini · demo internal, bukan QRIS bank.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.secondary)),
+            const SizedBox(height: 14),
+            QrImageView(data: token, size: min(220.0, MediaQuery.of(ctx).size.width * 0.6)),
+            SelectableText(token, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+            const SizedBox(height: 16),
+            const Text('Buyer memindai QR ini dari perangkatnya untuk mengotorisasi dana held.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+          ]),
+        ),
+      ),
     );
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -647,9 +689,10 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
   Future<void> _uploadCodProof(Map<String, dynamic> order) async {
     final picked = await ImagePicker().pickImage(source: ImageSource.camera);
     if (picked == null || !mounted) return;
+    final walletOrder = context.read<WalletOrderProvider>();
     try {
       final image = await ImageCompressUtil.compressImage(File(picked.path));
-      await context.read<WalletOrderProvider>().uploadCodProof(order['id'].toString(), image);
+      await walletOrder.uploadCodProof(order['id'].toString(), image);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti COD terkirim. Menunggu konfirmasi seller.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -659,30 +702,12 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
   Future<void> _uploadDeliveredProof(Map<String, dynamic> order) async {
     final picked = await ImagePicker().pickImage(source: ImageSource.camera);
     if (picked == null || !mounted) return;
+    final walletOrder = context.read<WalletOrderProvider>();
     try {
       final file = await ImageCompressUtil.compressImage(File(picked.path));
-      await context.read<WalletOrderProvider>().uploadDeliveredProof(order['id'].toString(), file);
+      await walletOrder.uploadDeliveredProof(order['id'].toString(), file);
       await NotificationService.showInstantNotification(title: 'Bukti penerimaan tersimpan', body: 'Dana tetap di escrow selama masa komplain 48 jam.');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bukti penerimaan tersimpan. Masa komplain 48 jam dimulai.')));
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
-    }
-  }
-
-  Future<void> _proposeCodMeetup(Map<String, dynamic> order) async {
-    final spots = await ApiService.get(ApiConstants.safeCodSpots) as Map<String, dynamic>?;
-    final list = spots?['spots'];
-    if (!mounted || list is! List || list.isEmpty) return;
-    final selected = await showModalBottomSheet<Map<String, dynamic>>(context: context, showDragHandle: true, builder: (ctx) => ListView(shrinkWrap: true, children: [
-      const ListTile(title: Text('Pilih Safe COD Spot')),
-      for (final value in list) ListTile(title: Text(value['name'].toString()), subtitle: Text(value['address'].toString()), onTap: () => Navigator.pop(ctx, Map<String, dynamic>.from(value as Map))),
-    ]));
-    if (selected == null || !mounted) return;
-    final now = DateTime.now().add(const Duration(hours: 24));
-    try {
-      await ApiService.post('${ApiConstants.orders}/${order['id']}/cod/meetup', body: {'codSpotId': selected['id'], 'scheduledAt': now.toUtc().toIso8601String()});
-      await context.read<WalletOrderProvider>().loadOrders();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usulan Safe COD dikirim ke chat system.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
@@ -699,11 +724,30 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           'Pesanan akan dibatalkan, dana akan otomatis di-refund penuh ke saldo Hearts Pay Anda, dan status barang kembali menjadi tersedia.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Kembali')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.tertiary),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Batalkan & Refund'),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Kembali'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.tertiary,
+                    minimumSize: const Size.fromHeight(42),
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Batalkan & Refund',
+                    style: TextStyle(fontSize: 11),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -715,7 +759,7 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
         final auth = context.read<AuthProvider>();
 
         await walletOrder.cancelOrder(orderId, isCod: isCod);
-        await auth.initAuth();
+        await auth.refreshProfile();
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -810,7 +854,6 @@ class _MyOrdersSheetState extends State<MyOrdersSheet> with SingleTickerProvider
           onDispute: () => _handleDisputeOrder(orderId, title),
           onComplete: () => _handleCompleteOrder(orderId, title),
           onReview: () => _handleReviewOrder(orderId, title),
-          onProposeMeetup: () => _proposeCodMeetup(order),
           onUploadCodProof: () => _uploadCodProof(order),
           onUploadDeliveredProof: () => _uploadDeliveredProof(order),
           onCancel: ({bool isCod = false}) =>
