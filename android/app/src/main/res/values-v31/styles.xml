@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ splash screen. Matches the Flutter splash so the
-         transition from the system splash into the app is invisible. -->
+    <!-- Android 12+ splash screen. Uses launch_background (splash_bg_burgundy)
+         so the window background uses the burgundy gradient asset. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/brand_burgundy</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/brand_burgundy</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_burgundy</item>

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Native launch screen. Uses the brand burgundy so the hand-off into the
-     Flutter splash screen is seamless. -->
+<!-- Native launch screen using the actual burgundy gradient background asset
+     (splash_bg_burgundy.png from logo_bg_burgundy.png) so the first frame
+     matches the Flutter splash canvas without any solid-red jump. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/brand_burgundy" />
+    <item android:drawable="@drawable/brand_gradient_bg" />
+    <item>
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/splash_bg_burgundy" />
+    </item>
 </layer-list>

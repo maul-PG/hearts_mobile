@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#800020</color>
-    <color name="brand_burgundy">#800020</color>
+    <color name="ic_launcher_background">#740016</color>
+    <color name="brand_burgundy">#740016</color>
     <color name="brand_surface">#F5F5F2</color>
 </resources>

@@ -91,6 +91,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/logo/
     - assets/images/dress_up/base/
     - assets/images/dress_up/bottoms/
     - assets/images/dress_up/eyebrows/
@@ -119,7 +120,7 @@ flutter:
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/images/logoHeartsCollectivde.png"
-  adaptive_icon_background: "#800020"
-  adaptive_icon_foreground: "assets/images/tranparanH.png"
+  image_path: "assets/logo/logo_primary.png"
+  adaptive_icon_background: "#740016"
+  adaptive_icon_foreground: "assets/logo/logo_primary.png"
   remove_alpha_ios: true

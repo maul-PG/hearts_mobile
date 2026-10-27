@@ -4,6 +4,8 @@ import 'package:heatscollection/core/constants/api_constants.dart';
 import 'package:heatscollection/core/theme/app_theme.dart';
 import 'package:heatscollection/core/utils/currency_converter.dart';
 import 'package:heatscollection/core/utils/time_converter.dart';
+import 'package:heatscollection/screens/splash/splash_screen.dart';
+import 'package:heatscollection/widgets/app_ui.dart';
 
 void main() {
   test('CurrencyConverter formats IDR correctly', () {
@@ -45,5 +47,49 @@ void main() {
     final relative = ApiConstants.resolveImageUrl('/uploads/sample.jpg');
     expect(relative.contains('/uploads/sample.jpg'), isTrue);
     expect(relative.startsWith('http'), isTrue);
+  });
+
+  testWidgets('SplashScreen choreographs 3-act motion on empty gradient canvas', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SplashScreen(autoNavigate: false),
+      ),
+    );
+
+    expect(find.text('Hearts Collective'), findsOneWidget);
+    expect(find.text('Preloved, reloved'), findsOneWidget);
+    expect(find.text('Menyiapkan kanvas...'), findsOneWidget);
+    expect(find.byKey(const Key('splash_loading_indicator')), findsOneWidget);
+
+    // Act 2 mid-flight (~1600ms)
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(find.text('Memuat koleksi terkurasi...'), findsOneWidget);
+    expect(find.byType(Image), findsWidgets);
+
+    // Act 3 bow release & settled state (~3400ms total)
+    await tester.pump(const Duration(milliseconds: 1850));
+    expect(find.text('Siap dijelajahi'), findsOneWidget);
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const Key('splash_loading_indicator')),
+    );
+    expect(progress.value, closeTo(1.0, 0.01));
+  });
+
+  testWidgets('BrandedLoader renders gradient canvas, Cupid mark, and label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BrandedLoader(label: 'Memuat sesi...'),
+        ),
+      ),
+    );
+
+    expect(find.text('Memuat sesi...'), findsOneWidget);
+    expect(find.byType(Image), findsNWidgets(2));
+    await tester.pumpAndSettle();
   });
 }

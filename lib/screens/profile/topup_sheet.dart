@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/api_constants.dart';
 import '../../core/services/biometric_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -31,9 +29,9 @@ class _TopupSheetState extends State<TopupSheet> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  // 15-minute countdown timer (FR-51)
+  // 5-minute countdown timer (FR-51)
   Timer? _countdownTimer;
-  int _remainingSeconds = 15 * 60; // 900 seconds = 15:00
+  int _remainingSeconds = 5 * 60; // 300 seconds = 05:00
 
   final List<double> _presetAmounts = [50000, 100000, 250000, 500000, 1000000, 2500000];
 
@@ -46,7 +44,7 @@ class _TopupSheetState extends State<TopupSheet> {
 
   void _startTimer() {
     _countdownTimer?.cancel();
-    _remainingSeconds = 15 * 60;
+    _remainingSeconds = 5 * 60;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_remainingSeconds > 0) {
         setState(() => _remainingSeconds--);
@@ -71,13 +69,6 @@ class _TopupSheetState extends State<TopupSheet> {
     } else {
       return '88708$suffix'; // Mandiri company code + user suffix
     }
-  }
-
-  String _getQrisPayload(double amount) {
-    // Generate valid scannable QR payload containing Heartspay order data
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final amt = amount.toStringAsFixed(0);
-    return '00020101021226680016ID.CO.HEARTS.WWW0118936009990000000001520458125303360540$amt-ORDER-$timestamp';
   }
 
   void _proceedToPayment() {
@@ -365,9 +356,9 @@ class _TopupSheetState extends State<TopupSheet> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: _remainingSeconds < 180 ? AppColors.tertiary.withValues(alpha: 0.1) : AppColors.surface,
+            color: _remainingSeconds < 60 ? AppColors.tertiary.withValues(alpha: 0.1) : AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: _remainingSeconds < 180 ? AppColors.tertiary : AppColors.border),
+            border: Border.all(color: _remainingSeconds < 60 ? AppColors.tertiary : AppColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -375,7 +366,7 @@ class _TopupSheetState extends State<TopupSheet> {
               Icon(
                 Icons.timer_outlined,
                 size: 16,
-                color: _remainingSeconds < 180 ? AppColors.tertiary : AppColors.primary,
+                color: _remainingSeconds < 60 ? AppColors.tertiary : AppColors.primary,
               ),
               const SizedBox(width: 6),
               Text(
@@ -384,7 +375,7 @@ class _TopupSheetState extends State<TopupSheet> {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   fontFamily: 'monospace',
-                  color: _remainingSeconds < 180 ? AppColors.tertiary : AppColors.primary,
+                  color: _remainingSeconds < 60 ? AppColors.tertiary : AppColors.primary,
                 ),
               ),
             ],
@@ -405,34 +396,22 @@ class _TopupSheetState extends State<TopupSheet> {
         const SizedBox(height: 16),
 
         if (isQris) ...[
-          // Scannable Real QR Code generated via QRServer API
+          // Static cropped square QRIS code (never flickers on timer tick)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(color: AppColors.border, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
             child: Column(
               children: [
-                CachedNetworkImage(
-                  imageUrl: ApiConstants.qrCodeUrl(_getQrisPayload(amount), size: 220),
+                Image.asset(
+                  'assets/images/qris_topup.png',
                   width: 200,
                   height: 200,
                   fit: BoxFit.contain,
-                  placeholder: (_, _) => const SizedBox(
-                    width: 200,
-                    height: 200,
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  ),
-                  errorWidget: (_, _, _) => const Icon(Icons.qr_code, size: 100),
+                  gaplessPlayback: true,
                 ),
                 const SizedBox(height: 8),
                 const Row(

@@ -508,33 +508,7 @@ async function main() {
     },
   });
 
-  // 7. Seed 2 Initial PAM Feedbacks
-  console.log('📝 Seeding 2 initial PAM Feedbacks...');
-  await prisma.pamFeedback.createMany({
-    data: [
-      {
-        clientId: 'c0000001-0000-0000-0000-000000000001',
-        userId: buyer1.id,
-        studentName: 'Santosa Adhi Nugroho',
-        studentNim: '123210088',
-        impressionText: 'Materi perkuliahan Pemrograman Aplikasi Mobile sangat relevan dengan industri nyata. Pengalaman membangun arsitektur C2C marketplace dengan offline-first SQLite/Hive dan enkripsi kriptografi sangat menantang dan memuaskan.',
-        suggestionText: 'Diharapkan penambahan sesi workshop mendalam mengenai optimasi performa widget rendering dan integrasi state management berskala besar.',
-        rating: 5,
-        updatedAt: new Date(),
-      },
-      {
-        clientId: 'c0000002-0000-0000-0000-000000000002',
-        userId: seller1.id,
-        studentName: 'Archie Pradipta',
-        studentNim: '123210099',
-        impressionText: 'Dosen pengampu sangat suportif dalam membimbing implementasi fitur mutakhir seperti sensor hardware accelerometer, gyroscope, serta integrasi Gemini AI pada aplikasi mobile.',
-        suggestionText: 'Waktu pengerjaan proyek akhir dapat diperpanjang beberapa hari agar pengujian end-to-end multi-device lebih komprehensif.',
-        rating: 5,
-        updatedAt: new Date(),
-      },
-    ],
-  });
-
+  // 7. PAM Feedbacks: dipertahankan kosong sesuai permintaan (tidak diisi seed default)
   console.log('✨ Database seeding completed successfully!');
 }
 
