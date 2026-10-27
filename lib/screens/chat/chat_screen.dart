@@ -121,14 +121,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'TAWAR HARGA BARANG (MAKE AN OFFER)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                          fontFamily: 'PlayfairDisplay',
-                          color: AppColors.primary,
+                      const Expanded(
+                        child: Text(
+                          'TAWAR HARGA (MAKE AN OFFER)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                            fontFamily: 'PlayfairDisplay',
+                            color: AppColors.primary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       IconButton(
@@ -899,18 +903,25 @@ class _ChatScreenState extends State<ChatScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.local_offer_rounded, size: 16, color: badgeColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      message['content']?.toString().startsWith('Tawar Balik') == true
-                          ? 'TAWAR BALIK RESMI'
-                          : 'TAWARAN HARGA RESMI',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
-                    ),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.local_offer_rounded, size: 16, color: badgeColor),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          message['content']?.toString().startsWith('Tawar Balik') == true
+                              ? 'TAWAR BALIK RESMI'
+                              : 'TAWARAN HARGA RESMI',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
@@ -1007,7 +1018,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.secondary)),
                     SizedBox(width: 8),
-                    Text('Menunggu persetujuan dari pihak lawan...', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                    Expanded(
+                      child: Text('Menunggu persetujuan dari pihak lawan...', style: TextStyle(fontSize: 11, color: AppColors.secondary)),
+                    ),
                   ],
                 ),
               ],
@@ -1037,9 +1050,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       }
                     },
                     icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                    label: Text(
-                      'BELI SEKARANG (HARGA NEGO: ${CurrencyConverter.format(offerPrice)})',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                    label: Flexible(
+                      child: Text(
+                        'BELI SEKARANG (HARGA NEGO: ${CurrencyConverter.format(offerPrice)})',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),
