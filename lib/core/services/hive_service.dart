@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../models/notification_item.dart';
 import '../utils/map_utils.dart';
+import 'preferences_service.dart';
 
 class HiveService {
   static const String _keyName = 'hive_aes_key';
@@ -11,6 +13,7 @@ class HiveService {
   static const String wishlistCartBox = 'wishlist_cart_box';
   static const String catalogCacheBox = 'catalog_cache_box';
   static const String pamAndGameBox = 'pam_and_game_box';
+  static const String notificationItemsBox = 'notification_items_box';
 
   static final FlutterSecureStorage _secureStorage = const FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -20,10 +23,14 @@ class HiveService {
   static late Box _wishlistCartBox;
   static late Box _catalogBox;
   static late Box _pamGameBox;
+  static late Box<NotificationItem> _notificationBox;
 
   /// Initializes Encrypted Hive with 32-byte AES key from Secure Storage (Zero-Codegen)
   static Future<void> initHive() async {
     await Hive.initFlutter();
+    if (!Hive.isAdapterRegistered(NotificationItemAdapter.typeIdValue)) {
+      Hive.registerAdapter(NotificationItemAdapter());
+    }
 
     // Check or generate 32-byte AES encryption key
     String? base64Key = await _secureStorage.read(key: _keyName);
@@ -41,11 +48,15 @@ class HiveService {
 
     final cipher = HiveAesCipher(keyBytes);
 
-    // Open 4 encrypted boxes
+    // Open 4 encrypted untyped boxes + 1 typed NotificationItem box
     _authBox = await Hive.openBox(authPrefBox, encryptionCipher: cipher);
     _wishlistCartBox = await Hive.openBox(wishlistCartBox, encryptionCipher: cipher);
     _catalogBox = await Hive.openBox(catalogCacheBox, encryptionCipher: cipher);
     _pamGameBox = await Hive.openBox(pamAndGameBox, encryptionCipher: cipher);
+    _notificationBox = await Hive.openBox<NotificationItem>(
+      notificationItemsBox,
+      encryptionCipher: cipher,
+    );
   }
 
   // --- Auth & Preferences Helpers ---
@@ -65,11 +76,15 @@ class HiveService {
 
   /// Hapus SEMUA data per-user dari Hive (dipanggil saat logout)
   static Future<void> clearAllUserData(String userId) async {
+    final userNotifKeys = _notificationBox.keys
+        .where((k) => k.toString().startsWith('$userId::'))
+        .toList();
     await Future.wait([
       _wishlistCartBox.delete('wishlist_items_$userId'),
       _wishlistCartBox.delete('cart_items_$userId'),
       _pamGameBox.delete('pam_feedbacks_$userId'),
       _pamGameBox.delete('user_notifications_$userId'),
+      _notificationBox.deleteAll(userNotifKeys),
       _pamGameBox.delete('claimed_vouchers_$userId'),
       _pamGameBox.delete('game_high_score_$userId'),
       _pamGameBox.delete('badge_grail_hunter_$userId'),
@@ -78,6 +93,7 @@ class HiveService {
       _pamGameBox.delete('dressup_use_profile_avatar_$userId'),
       _catalogBox.delete('search_history_$userId'),
       _authBox.delete('selected_currency_$userId'),
+      PreferencesService.clearUserPreferences(userId),
     ]);
   }
 
@@ -293,19 +309,66 @@ class HiveService {
     await _pamGameBox.put('dressup_use_profile_avatar_$userId', value);
   }
 
-  // --- Notification Center Stored Cache (FR-69) ---
-  static List<Map<String, dynamic>> getStoredNotifications(String userId) {
+  // --- Notification Center Stored Cache (Typed Hive Box + TypeAdapter) ---
+  static List<NotificationItem> getStoredNotificationItems(String userId) {
     try {
-      final raw = _pamGameBox.get('user_notifications_$userId', defaultValue: []) as List;
-      return raw.map((e) => asStringMap(e)).toList();
+      final prefix = '$userId::';
+      final keys = _notificationBox.keys
+          .map((k) => k.toString())
+          .where((k) => k.startsWith(prefix))
+          .toList()
+        ..sort();
+      if (keys.isNotEmpty) {
+        return keys
+            .map((k) => _notificationBox.get(k))
+            .whereType<NotificationItem>()
+            .toList();
+      }
+      // One-time migration from legacy untyped map list in _pamGameBox
+      final legacyRaw =
+          _pamGameBox.get('user_notifications_$userId', defaultValue: [])
+              as List;
+      if (legacyRaw.isEmpty) return [];
+      return legacyRaw
+          .map((e) => NotificationItem.fromMap(asStringMap(e)))
+          .toList();
     } catch (_) {
       return [];
     }
   }
 
-  static Future<void> saveStoredNotifications(String userId, List<Map<String, dynamic>> list) async {
+  static Future<void> saveStoredNotificationItems(
+    String userId,
+    List<NotificationItem> items,
+  ) async {
     try {
-      await _pamGameBox.put('user_notifications_$userId', list);
+      final prefix = '$userId::';
+      final existingKeys = _notificationBox.keys
+          .where((k) => k.toString().startsWith(prefix))
+          .toList();
+      if (existingKeys.isNotEmpty) {
+        await _notificationBox.deleteAll(existingKeys);
+      }
+      final entries = <String, NotificationItem>{
+        for (int i = 0; i < items.length; i++)
+          '$prefix${i.toString().padLeft(4, '0')}::${items[i].id}': items[i],
+      };
+      await _notificationBox.putAll(entries);
+      await _pamGameBox.delete('user_notifications_$userId');
     } catch (_) {}
+  }
+
+  static List<Map<String, dynamic>> getStoredNotifications(String userId) {
+    return getStoredNotificationItems(userId)
+        .map((item) => item.toMap())
+        .toList();
+  }
+
+  static Future<void> saveStoredNotifications(
+    String userId,
+    List<Map<String, dynamic>> list,
+  ) async {
+    final items = list.map(NotificationItem.fromMap).toList();
+    await saveStoredNotificationItems(userId, items);
   }
 }

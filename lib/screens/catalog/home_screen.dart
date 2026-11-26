@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/preferences_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/currency_converter.dart';
@@ -594,19 +595,38 @@ class _HomeScreenState extends State<HomeScreen> {
                                           right: -5,
                                           child: GestureDetector(
                                             onTap: () async {
-                                              await NotificationService.scheduleDropNotification(
+                                              final itemKey =
+                                                  (item['id'] ?? item['title'] ?? '')
+                                                      .toString();
+                                              final status =
+                                                  await NotificationService.scheduleDropNotification(
                                                 productTitle: item['title'],
                                                 dropTimeUtc: targetTime,
+                                                id: NotificationService
+                                                    .dropNotificationId(itemKey),
                                               );
+                                              await PreferencesService
+                                                  .markDropReminderActive(
+                                                    itemKey,
+                                                  );
+                                              if (mounted) {
+                                                setState(() {});
+                                              }
                                               if (context.mounted) {
+                                                final message = switch (status) {
+                                                  DropScheduleStatus.scheduledBeforeRelease =>
+                                                    'Pengingat drop dijadwalkan 5 menit sebelum rilis',
+                                                  DropScheduleStatus.scheduledAtRelease =>
+                                                    'Rilis < 5 menit lagi; pengingat dijadwalkan tepat saat rilis',
+                                                  DropScheduleStatus.alreadyStarted =>
+                                                    'Drop sudah dimulai! Cek item sekarang',
+                                                };
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                      const SnackBar(
-                                                        content: Text(
-                                                          'Pengingat drop aktif via notifikasi lokal',
-                                                        ),
-                                                      ),
-                                                    );
+                                                  SnackBar(
+                                                    content: Text(message),
+                                                  ),
+                                                );
                                               }
                                             },
                                             child: Container(
@@ -620,9 +640,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       .withValues(alpha: 0.4),
                                                 ),
                                               ),
-                                              child: const Icon(
-                                                Icons
-                                                    .notifications_active_outlined,
+                                              child: Icon(
+                                                PreferencesService.isDropReminderActive(
+                                                      (item['id'] ?? item['title'] ?? '').toString(),
+                                                    )
+                                                    ? Icons.notifications_active
+                                                    : Icons.notifications_active_outlined,
                                                 size: 13,
                                                 color: AppColors.tertiary,
                                               ),

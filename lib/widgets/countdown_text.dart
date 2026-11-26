@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// A countdown that only rebuilds its own label every second.
+/// A countdown that only rebuilds its own [Text] via [ValueNotifier] every second.
 ///
 /// Keeping the ticker local prevents an entire catalog page from rebuilding
 /// once per second, which is the usual source of jank in countdown-based UI.
@@ -32,13 +32,13 @@ class CountdownText extends StatefulWidget {
 
 class _CountdownTextState extends State<CountdownText> {
   Timer? _timer;
-  late String _label;
+  late final ValueNotifier<String> _labelNotifier;
   bool _completedFired = false;
 
   @override
   void initState() {
     super.initState();
-    _label = _buildLabel();
+    _labelNotifier = ValueNotifier<String>(_buildLabel());
     _completedFired = _remainingSeconds() <= 0;
     _startTimer();
   }
@@ -47,8 +47,8 @@ class _CountdownTextState extends State<CountdownText> {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = _buildLabel();
-      if (next != _label && mounted) {
-        setState(() => _label = next);
+      if (next != _labelNotifier.value && mounted) {
+        _labelNotifier.value = next;
       }
       if (_remainingSeconds() <= 0) {
         _timer?.cancel();
@@ -91,7 +91,7 @@ class _CountdownTextState extends State<CountdownText> {
   void didUpdateWidget(covariant CountdownText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.targetUtc != widget.targetUtc) {
-      _label = _buildLabel();
+      _labelNotifier.value = _buildLabel();
       _completedFired = false;
       _startTimer();
     }
@@ -100,11 +100,20 @@ class _CountdownTextState extends State<CountdownText> {
   @override
   void dispose() {
     _timer?.cancel();
+    _labelNotifier.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Text(_label, style: widget.style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return ValueListenableBuilder<String>(
+      valueListenable: _labelNotifier,
+      builder: (_, label, _) => Text(
+        label,
+        style: widget.style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
   }
 }

@@ -2,61 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/models/notification_item.dart';
 import '../core/services/hive_service.dart';
 import '../core/constants/api_constants.dart';
 import '../core/services/api_service.dart';
 import '../core/services/notification_service.dart';
 
-class NotificationItem {
-  final String id;
-  final String title;
-  final String body;
-  final String category; // 'transaksi', 'tawaran_chat', 'promo_drop'
-  final DateTime timestamp;
-  bool isRead;
-  final Map<String, dynamic>? metadata;
-
-  NotificationItem({
-    required this.id,
-    required this.title,
-    required this.body,
-    required this.category,
-    required this.timestamp,
-    this.isRead = false,
-    this.metadata,
-  });
-
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'title': title,
-      'body': body,
-      'category': category,
-      'timestamp': timestamp.toIso8601String(),
-      'isRead': isRead,
-      'metadata': metadata,
-    };
-  }
-
-  factory NotificationItem.fromMap(Map<String, dynamic> map) {
-    return NotificationItem(
-      id: map['id']?.toString() ?? '',
-      title: map['title']?.toString() ?? '',
-      body: map['body']?.toString() ?? '',
-      category: map['category']?.toString() ?? 'transaksi',
-      timestamp: map['timestamp'] != null || map['createdAt'] != null
-          ? DateTime.tryParse(
-                  (map['timestamp'] ?? map['createdAt']).toString(),
-                ) ??
-                DateTime.now()
-          : DateTime.now(),
-      isRead: map['isRead'] == true,
-      metadata: map['metadata'] != null
-          ? Map<String, dynamic>.from(map['metadata'] as Map)
-          : null,
-    );
-  }
-}
+export '../core/models/notification_item.dart';
 
 class NotificationProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
@@ -112,11 +64,9 @@ class NotificationProvider extends ChangeNotifier {
     _currentUserId = userId;
     try {
       if (userId != null) {
-        final stored = HiveService.getStoredNotifications(userId);
+        final stored = HiveService.getStoredNotificationItems(userId);
         if (stored.isNotEmpty) {
-          _notifications = stored
-              .map((e) => NotificationItem.fromMap(e))
-              .toList();
+          _notifications = stored;
         } else {
           _seedInitialNotifications();
         }
@@ -349,9 +299,9 @@ class NotificationProvider extends ChangeNotifier {
   Future<void> _persist() async {
     if (_currentUserId != null) {
       try {
-        await HiveService.saveStoredNotifications(
+        await HiveService.saveStoredNotificationItems(
           _currentUserId!,
-          _notifications.map((n) => n.toMap()).toList(),
+          _notifications,
         );
       } catch (_) {}
     }

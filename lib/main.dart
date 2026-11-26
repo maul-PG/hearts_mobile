@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/services/hive_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/preferences_service.dart';
 import 'core/services/sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/time_converter.dart';
@@ -21,6 +22,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Core Services
+  await PreferencesService.init();
   await HiveService.initHive();
   await NotificationService.init();
   TimeConverter.initTimeZones();

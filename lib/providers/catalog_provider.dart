@@ -9,6 +9,7 @@ import '../core/constants/product_sizes.dart';
 import '../core/services/api_service.dart';
 import '../core/services/hive_service.dart';
 import '../core/services/notification_service.dart';
+import '../core/services/preferences_service.dart';
 import '../core/utils/currency_converter.dart';
 
 class CatalogProvider with ChangeNotifier {
@@ -144,7 +145,9 @@ class CatalogProvider with ChangeNotifier {
 
   void loadCurrencyForUser(String userId) {
     _currentUserId = userId;
-    _selectedCurrency = HiveService.getSelectedCurrency(userId);
+    _selectedCurrency =
+        PreferencesService.getSelectedCurrency(userId) ??
+        HiveService.getSelectedCurrency(userId);
     notifyListeners();
   }
 
@@ -343,6 +346,7 @@ class CatalogProvider with ChangeNotifier {
     if (_selectedCurrency != currency) {
       _selectedCurrency = currency;
       if (userId != null) {
+        PreferencesService.setSelectedCurrency(userId, currency);
         HiveService.setSelectedCurrency(userId, currency);
       }
       notifyListeners();

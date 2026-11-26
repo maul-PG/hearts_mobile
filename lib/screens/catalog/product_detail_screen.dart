@@ -6,6 +6,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/preferences_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_converter.dart';
 import '../../core/utils/map_utils.dart';
@@ -30,10 +31,9 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
-  // Gyroscope tilt variables (FR-24)
+  // Gyroscope tilt notifier (FR-24) — avoids rebuilding the full detail screen
   StreamSubscription<GyroscopeEvent>? _gyroscopeSubscription;
-  double _tiltX = 0.0;
-  double _tiltY = 0.0;
+  final ValueNotifier<Offset> _tiltNotifier = ValueNotifier<Offset>(Offset.zero);
 
   bool _isVerifyingChain = false;
   List<Map<String, dynamic>> _blockchainBlocks = [];
@@ -63,11 +63,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     try {
       _gyroscopeSubscription = gyroscopeEventStream().listen((event) {
         if (!mounted) return;
-        setState(() {
-          // Accumulate and clamp tilt smoothly
-          _tiltX = (_tiltX + event.y * 1.5).clamp(-16.0, 16.0);
-          _tiltY = (_tiltY + event.x * 1.5).clamp(-16.0, 16.0);
-        });
+        final current = _tiltNotifier.value;
+        _tiltNotifier.value = Offset(
+          (current.dx + event.y * 1.5).clamp(-16.0, 16.0),
+          (current.dy + event.x * 1.5).clamp(-16.0, 16.0),
+        );
       });
     } catch (_) {
       // Gyroscope unavailable on emulator / desktop fallback
@@ -233,6 +233,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   void dispose() {
     _gyroscopeSubscription?.cancel();
+    _tiltNotifier.dispose();
     _carouselController.dispose();
     super.dispose();
   }
@@ -339,8 +340,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         child: ClipRect(
                           child: Container(
                             color: AppColors.muted,
-                            child: Transform.translate(
-                              offset: Offset(_tiltX, _tiltY),
+                            child: ValueListenableBuilder<Offset>(
+                              valueListenable: _tiltNotifier,
+                              builder: (_, tilt, child) => Transform.translate(
+                                offset: tilt,
+                                child: child,
+                              ),
                               child: Transform.scale(
                                 scale: 1.12, // Slight zoom allows smooth parallax movement without edge gaps
                                 child: CachedNetworkImage(
@@ -504,9 +509,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       children: [
                         const Icon(Icons.screen_rotation_rounded, size: 12, color: AppColors.neutral),
                         const SizedBox(width: 6),
-                        Text(
-                          'Hologram 3D: ${_tiltX.toStringAsFixed(1)}° / ${_tiltY.toStringAsFixed(1)}°',
-                          style: const TextStyle(fontSize: 10, color: AppColors.neutral, fontFamily: 'monospace'),
+                        ValueListenableBuilder<Offset>(
+                          valueListenable: _tiltNotifier,
+                          builder: (_, tilt, _) => Text(
+                            'Hologram 3D: ${tilt.dx.toStringAsFixed(1)}° / ${tilt.dy.toStringAsFixed(1)}°',
+                            style: const TextStyle(fontSize: 10, color: AppColors.neutral, fontFamily: 'monospace'),
+                          ),
                         ),
                       ],
                     ),
@@ -635,19 +643,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ],
 
                   // 4. Digital Garment Passport Card (3D Hologram Matrix4 + Reflective Foil Shader) (FR-24, FR-29, FR-31, FR-41, FR-55)
-                  Transform(
+                  ValueListenableBuilder<Offset>(
+                    valueListenable: _tiltNotifier,
+                    builder: (_, tilt, _) {
+                      final tiltX = tilt.dx;
+                      final tiltY = tilt.dy;
+                      return Transform(
                     alignment: FractionalOffset.center,
                     transform: Matrix4.identity()
                       ..setEntry(3, 2, 0.0012) // 3D Perspective projection
-                      ..rotateX((_tiltY * 0.012).clamp(-0.25, 0.25)) // 3D Pitch tilt
-                      ..rotateY((-_tiltX * 0.012).clamp(-0.25, 0.25)), // 3D Roll tilt
+                      ..rotateX((tiltY * 0.012).clamp(-0.25, 0.25)) // 3D Pitch tilt
+                      ..rotateY((-tiltX * 0.012).clamp(-0.25, 0.25)), // 3D Roll tilt
                     child: GestureDetector(
                       onPanUpdate: (details) {
                         // Gesture tilt fallback for emulator & desktop (FR-55)
-                        setState(() {
-                          _tiltX = (_tiltX + details.delta.dx * 0.25).clamp(-16.0, 16.0);
-                          _tiltY = (_tiltY + details.delta.dy * 0.25).clamp(-16.0, 16.0);
-                        });
+                        final current = _tiltNotifier.value;
+                        _tiltNotifier.value = Offset(
+                          (current.dx + details.delta.dx * 0.25).clamp(-16.0, 16.0),
+                          (current.dy + details.delta.dy * 0.25).clamp(-16.0, 16.0),
+                        );
                       },
                       child: Container(
                         width: double.infinity,
@@ -659,7 +673,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.08),
                               blurRadius: 16,
-                              offset: Offset((-_tiltX * 0.5).clamp(-8.0, 8.0), (_tiltY * 0.5).clamp(-8.0, 8.0)),
+                              offset: Offset((-tiltX * 0.5).clamp(-8.0, 8.0), (tiltY * 0.5).clamp(-8.0, 8.0)),
                             ),
                           ],
                         ),
@@ -672,8 +686,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 child: Container(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
-                                      begin: Alignment(-1.2 + (_tiltX / 8.0), -1.2 + (_tiltY / 8.0)),
-                                      end: Alignment(1.2 + (_tiltX / 8.0), 1.2 + (_tiltY / 8.0)),
+                                      begin: Alignment(-1.2 + (tiltX / 8.0), -1.2 + (tiltY / 8.0)),
+                                      end: Alignment(1.2 + (tiltX / 8.0), 1.2 + (tiltY / 8.0)),
                                       colors: const [
                                         Color(0x28E63946), // Ruby Red
                                         Color(0x35F4A261), // Warm Gold
@@ -696,8 +710,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 child: Container(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
-                                      begin: Alignment(-1.8 + (_tiltX / 5.0), -1.8 + (_tiltY / 5.0)),
-                                      end: Alignment(1.8 + (_tiltX / 5.0), 1.8 + (_tiltY / 5.0)),
+                                      begin: Alignment(-1.8 + (tiltX / 5.0), -1.8 + (tiltY / 5.0)),
+                                      end: Alignment(1.8 + (tiltX / 5.0), 1.8 + (tiltY / 5.0)),
                                       colors: [
                                         Colors.white.withValues(alpha: 0.0),
                                         Colors.white.withValues(alpha: 0.28),
@@ -735,8 +749,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
-                                        begin: Alignment(-_tiltX / 10.0, -_tiltY / 10.0),
-                                        end: Alignment(_tiltX / 10.0, _tiltY / 10.0),
+                                        begin: Alignment(-tiltX / 10.0, -tiltY / 10.0),
+                                        end: Alignment(tiltX / 10.0, tiltY / 10.0),
                                         colors: const [
                                           Color(0xFFFFDF73),
                                           Color(0xFF80E27E),
@@ -850,7 +864,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
                 ),
-              ),
+              );
+                    },
+                  ),
                   const SizedBox(height: 22),
 
                   // Description (dengan "Baca selengkapnya")
@@ -1312,13 +1328,29 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   }
                                 : isDropLocked
                                     ? () async {
-                                        await NotificationService.scheduleDropNotification(
+                                        final productKey = id.isNotEmpty ? id : title;
+                                        final status =
+                                            await NotificationService.scheduleDropNotification(
                                           productTitle: title,
                                           dropTimeUtc: dropTimeUtc,
+                                          id: NotificationService.dropNotificationId(
+                                            productKey,
+                                          ),
+                                        );
+                                        await PreferencesService.markDropReminderActive(
+                                          productKey,
                                         );
                                         if (context.mounted) {
+                                          final message = switch (status) {
+                                            DropScheduleStatus.scheduledBeforeRelease =>
+                                              'Pengingat drop dijadwalkan. Anda diberi tahu 5 menit sebelum rilis.',
+                                            DropScheduleStatus.scheduledAtRelease =>
+                                              'Rilis kurang dari 5 menit lagi. Pengingat dijadwalkan saat rilis.',
+                                            DropScheduleStatus.alreadyStarted =>
+                                              'Drop sudah dimulai! Anda bisa langsung membeli item ini.',
+                                          };
                                           ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(content: Text('Pengingat drop aktif. Anda diberi tahu 5 menit sebelum rilis.')),
+                                            SnackBar(content: Text(message)),
                                           );
                                         }
                                       }

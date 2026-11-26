@@ -42,10 +42,11 @@ dependencies:
   path_provider: ^2.1.3
   cached_network_image: ^3.3.1
 
-  # Local DB & Security (Encrypted Zero-Codegen Hive)
+  # Local DB & Security (Encrypted Zero-Codegen Hive + Non-Sensitive Prefs)
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   flutter_secure_storage: ^9.2.2
+  shared_preferences: ^2.5.5
   local_auth: ^2.2.0
 
   # Timezone, Sensors & LBS Map
